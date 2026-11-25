@@ -1,9 +1,14 @@
 [package]
-name = "pack"
+name = "eng-pack"
 version.workspace = true
 edition.workspace = true
 publish = false
 description = "Command-line tool for content packs: keygen, build, verify, serve, fetch."
+
+# The command stays `pack`.
+[[bin]]
+name = "pack"
+path = "src/main.rs"
 
 [dependencies]
 eng-content-packs.workspace = true
