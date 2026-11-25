@@ -1,0 +1,21 @@
+[package]
+name = "eng-module-host"
+description = "A bytes-to-bytes module: a built-in function, or a WebAssembly program run in a sandbox (wasmtime JIT, or the wasmi interpreter where JIT is not allowed) with a fuel budget per call and a memory cap."
+version.workspace = true
+edition.workspace = true
+
+[features]
+# The interpreter is always built (iOS needs it, other platforms can pick it); the feature is
+# kept so that manifests asking for it still build.
+interpreter = []
+
+[dependencies]
+eng-codec = { workspace = true }
+wasmi = "2"
+
+# No JIT on iOS: wasmtime is not even built there.
+[target.'cfg(not(target_os = "ios"))'.dependencies]
+wasmtime = { version = "51", default-features = false, features = ["cranelift", "runtime", "std"] }
+
+[dev-dependencies]
+wat = "1"
