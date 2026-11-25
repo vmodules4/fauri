@@ -2,7 +2,7 @@
 
 use bevy::prelude::*;
 use bevy_mod_xr::hands::{HAND_JOINT_COUNT, HandBone};
-use m3_interact::Handedness;
+use eng_input_core::Handedness;
 
 /// Which device currently speaks for a hand.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

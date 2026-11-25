@@ -8,7 +8,7 @@ use bevy_mod_xr::{
     session::{XrState, XrTrackingRoot},
     spaces::XrSpaceLocationFlags,
 };
-use m3_interact::Handedness;
+use eng_input_core::Handedness;
 
 use crate::{
     PINCH_STRENGTH_CLOSED, PINCH_STRENGTH_OPEN, SHOULDER_OFFSET,

@@ -12,8 +12,8 @@ pub struct Interactable {
     pub half_extents: Vec3,
     pub enabled: bool,
     /// Poke only: how far (local units along -Z) a fingertip pushes the front face in before
-    /// it selects. 0 selects on touch (the board); a button's key travel makes it a physical
-    /// push button.
+    /// it selects. 0 selects on touch (a flat surface, e.g. a game board); a button's key travel
+    /// makes it a physical push button.
     pub poke_travel: f32,
 }
 

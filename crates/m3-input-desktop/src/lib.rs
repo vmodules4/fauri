@@ -1,9 +1,9 @@
 //! Flat-screen pointer backend: the mouse cursor and touch-screen fingers become camera-ray
 //! [`Pointer`]s. This is the whole "2D control scheme" - the game itself stays 3D and only
-//! sees `m3-interact` messages.
+//! sees `eng-input-core` messages.
 
 use bevy::{input::touch::Touches, prelude::*, window::PrimaryWindow};
-use m3_interact::{InteractSet, Pointer, PointerDevice};
+use eng_input_core::{InteractSet, Pointer, PointerDevice};
 
 /// Marks the camera whose viewport the mouse / touches are projected through.
 #[derive(Component, Default)]

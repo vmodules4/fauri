@@ -1,13 +1,13 @@
 //! Device-agnostic 3D interaction.
 //!
-//! Everything interactive in the game (menu buttons, the board, booster buttons) is a 3D
+//! Everything interactive in an app (menu buttons, a game board, in-world controls) is a 3D
 //! [`Interactable`]. Input devices never talk to gameplay directly: each device backend only
 //! spawns and updates [`Pointer`] entities:
 //!
-//! * desktop mouse / touch screen -> a camera ray pointer (`m3-input-desktop`)
-//! * XR controller                -> an aim-pose ray pointer, trigger = press (`m3-input-xr`)
-//! * XR hand, far                 -> an aim ray pointer, pinch = press (`m3-input-xr`)
-//! * XR hand / controller, near   -> an index-fingertip *poke* pointer (`m3-input-xr`)
+//! * desktop mouse / touch screen -> a camera ray pointer (`eng-input-desktop`)
+//! * XR controller                -> an aim-pose ray pointer, trigger = press (`eng-input-xr`)
+//! * XR hand, far                 -> an aim ray pointer, pinch = press (`eng-input-xr`)
+//! * XR hand / controller, near   -> an index-fingertip *poke* pointer (`eng-input-xr`)
 //!
 //! A poke pointer works the way the Meta Interaction SDK `PokeInteractor` does: it hovers a
 //! surface it is in front of, touches it when the fingertip reaches the front face, pushes it

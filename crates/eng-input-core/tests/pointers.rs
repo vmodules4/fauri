@@ -2,7 +2,7 @@
 //! mouse, an XR controller ray, a pinch ray and a poking fingertip go through.
 
 use bevy::prelude::*;
-use m3_interact::{
+use eng_input_core::{
     Handedness, InteractPlugin, InteractState, Interactable, Interaction3d, Phase, Pointer, PointerDevice, PointerMode,
     PointerState,
 };

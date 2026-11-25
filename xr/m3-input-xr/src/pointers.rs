@@ -1,15 +1,15 @@
-//! The `m3_interact::Pointer`s of this backend, driven from [`XrHands`].
+//! The `eng_input_core::Pointer`s of this backend, driven from [`XrHands`].
 
 use bevy::prelude::*;
 use bevy_mod_xr::hands::HandBone;
-use m3_interact::{Handedness, Pointer, PointerDevice, PointerMode, PointerState};
+use eng_input_core::{Handedness, Pointer, PointerDevice, PointerMode, PointerState};
 
 use crate::{
     FINGERTIP_RADIUS, NEAR_ENTER, NEAR_EXIT, PINCH_OFF, PINCH_ON, RAY_LENGTH, TRIGGER_OFF, TRIGGER_ON,
     hand_state::{ActiveSource, HANDS, XrHands, side_index},
 };
 
-/// Marks the `m3_interact::Pointer` entities this backend drives.
+/// Marks the `eng_input_core::Pointer` entities this backend drives.
 #[derive(Component)]
 pub struct XrPointer {
     pub hand: Handedness,

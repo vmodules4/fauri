@@ -7,7 +7,7 @@ mod highlight;
 mod text;
 
 use bevy::prelude::*;
-use m3_interact::{InteractPlugin, InteractState, Interactable, Interaction3d};
+use eng_input_core::{InteractPlugin, InteractState, Interactable, Interaction3d};
 
 pub use highlight::{Highlight, HoverOutlineMaterial, OutlineUniform};
 pub use text::{Label3d, TextAlign, TextMesher};

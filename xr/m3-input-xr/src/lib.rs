@@ -1,4 +1,4 @@
-//! XR pointer backend. Turns OpenXR input into `m3_interact::Pointer`s - the game itself is
+//! XR pointer backend. Turns OpenXR input into `eng_input_core::Pointer`s - the game itself is
 //! unchanged, it only ever sees `Interaction3d` messages:
 //!
 //! * **Controllers**: aim-pose ray, trigger = press.
@@ -33,7 +33,7 @@ use bevy_mod_xr::{
     session::{XrSessionCreated, session_available},
     spaces::XrSpaceSyncSet,
 };
-use m3_interact::InteractSet;
+use eng_input_core::InteractSet;
 
 mod actions;
 mod hand_state;

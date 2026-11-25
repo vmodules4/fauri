@@ -7,7 +7,7 @@ use bevy_mod_openxr::{
     action_set_syncing::OxrSyncActionSet, resources::OxrInstance, session::OxrSession,
 };
 use bevy_mod_xr::spaces::XrSpace;
-use m3_interact::Handedness;
+use eng_input_core::Handedness;
 use openxr::Posef;
 
 use crate::hand_state::HANDS;

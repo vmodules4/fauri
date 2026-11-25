@@ -1,6 +1,6 @@
 [package]
 name = "m3-input-xr"
-description = "XR pointer backend for m3-interact: controller aim rays, hand pinch rays and index-fingertip poke."
+description = "XR pointer backend for eng-input-core: controller aim rays, hand pinch rays and index-fingertip poke."
 workspace = "../../../xr"
 version.workspace = true
 edition.workspace = true
@@ -9,5 +9,5 @@ edition.workspace = true
 bevy = { workspace = true }
 bevy_mod_xr = { workspace = true }
 bevy_mod_openxr = { workspace = true }
-m3-interact = { workspace = true }
+eng-input-core = { workspace = true }
 openxr = "0.21"

@@ -1,9 +1,9 @@
 [package]
 name = "m3-input-desktop"
-description = "Mouse and touch-screen pointer backend for m3-interact (Windows / Steam flat mode / Android / iOS)."
+description = "Mouse and touch-screen pointer backend for eng-input-core (Windows / Steam flat mode / Android / iOS)."
 version.workspace = true
 edition.workspace = true
 
 [dependencies]
 bevy = { workspace = true }
-m3-interact = { workspace = true }
+eng-input-core = { workspace = true }

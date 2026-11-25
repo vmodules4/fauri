@@ -1,5 +1,5 @@
 [package]
-name = "m3-interact"
+name = "eng-input-core"
 description = "Device-agnostic 3D interaction: pointers (mouse / touch / XR controller ray / hand pinch / finger poke) against 3D interactables."
 version.workspace = true
 edition.workspace = true
