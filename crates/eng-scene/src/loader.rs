@@ -148,8 +148,8 @@ impl AssetLoader for MaterialFileLoader {
         let mut material = jackdaw_bsn::bsn_value_to_reflect(&value, TypeId::of::<StandardMaterial>(), &registry, Some(&assets))
             .and_then(|reflected| StandardMaterial::from_reflect(reflected.as_ref()))
             .ok_or_else(|| BsnFileError::Parse("not a StandardMaterial".into()))?;
-        // `cull_mode` is not reflected, so files cannot carry it: every double-sided material
-        // of this game is meant to be seen from both sides.
+        // `cull_mode` is not reflected, so files cannot carry it: a double-sided material
+        // is taken to be meant to be seen from both sides.
         if material.double_sided {
             material.cull_mode = None;
         }

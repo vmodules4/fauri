@@ -1,9 +1,9 @@
-//! Scenes, prefabs and materials authored in the Jackdaw editor, in the game.
+//! Scenes, prefabs and materials authored in the Jackdaw editor, in the running app.
 //!
 //! The editor writes `.bsn` text: scenes (`assets/scenes`), prefabs (`assets/prefabs`, placed
 //! in scenes with `IsA`) and material files (`assets/materials`). This crate reads them with
 //! Jackdaw's own parser and prefab resolver, but not its runtime: everything goes through the
-//! asset server (so it works from inside an APK), and nothing is linked that a match-3 game
+//! asset server (so it works from inside an APK), and nothing is linked that the app
 //! does not draw (the editor runtime brings Bevy UI, text shaping, animation, basis textures).
 //!
 //! * [`SceneInstance`]`(handle)` on an entity spawns the scene's entities under it once the
@@ -29,7 +29,7 @@ impl Plugin for ScenePlugin {
         }
         app.init_asset::<SceneFile>()
             .init_asset_loader::<loader::SceneFileLoader>()
-            // What scene files spell besides the game's own components. The engine registers
+            // What scene files spell besides the app's own components. The engine registers
             // few of these itself in this build (no `reflect_auto_register`).
             .register_type::<Name>()
             .register_type::<Transform>()
