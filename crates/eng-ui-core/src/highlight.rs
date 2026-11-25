@@ -23,7 +23,7 @@ use crate::text::{Label3d, LabelOutline};
 /// white on a non-HDR target - and a width of 5 pixels.
 const OUTLINE_COLOR: Vec4 = Vec4::new(1.0, 1.0, 1.0, 0.298);
 const OUTLINE_WIDTH_PIXELS: f32 = 5.0;
-/// Board pieces are small: half the width.
+/// Small models (pieces on a game board, say): half the width.
 const THIN_OUTLINE_WIDTH_PIXELS: f32 = 2.5;
 /// Colour multiplier of a highlighted model.
 const DARKEN: f32 = 0.8;

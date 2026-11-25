@@ -1,5 +1,5 @@
 [package]
-name = "m3-ui3d"
+name = "eng-ui-core"
 description = "World-space 3D UI widgets (pressable buttons, mesh text labels) driven by eng-input-core pointers."
 version.workspace = true
 edition.workspace = true

@@ -1,4 +1,4 @@
-//! World-space 3D UI. There is no screen-space canvas anywhere in the game: buttons are solid
+//! World-space 3D UI. There is no screen-space canvas anywhere in the app: buttons are solid
 //! objects that pointers (mouse ray, controller ray, pinch ray, fingertip poke) physically
 //! press, and text is tessellated glyph geometry. The same widgets therefore work unchanged on
 //! a monitor, a phone and in a headset.
