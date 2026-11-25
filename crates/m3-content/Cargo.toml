@@ -1,0 +1,12 @@
+[package]
+name = "m3-content"
+version.workspace = true
+edition.workspace = true
+description = "Signed content packs: manifest, verification, local cache, download over TCP or HTTP(S). No engine."
+
+[dependencies]
+ed25519-dalek = "2"
+sha2 = "0.10"
+getrandom = "0.3"
+# HTTP(S) downloads from a web server / CDN (rustls: no OpenSSL to ship).
+ureq = { version = "2", default-features = false, features = ["tls"] }

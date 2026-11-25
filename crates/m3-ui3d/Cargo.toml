@@ -1,0 +1,11 @@
+[package]
+name = "m3-ui3d"
+description = "World-space 3D UI widgets (pressable buttons, mesh text labels) driven by m3-interact pointers."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bevy = { workspace = true }
+m3-interact = { workspace = true }
+ttf-parser = "0.25"
+lyon_tessellation = "1.0"

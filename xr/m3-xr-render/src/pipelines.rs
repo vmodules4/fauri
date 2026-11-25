@@ -1,0 +1,205 @@
+//! Shaders (WGSL compiled to SPIR-V with naga at start-up), descriptor layouts and the
+//! pipelines of the native pass.
+
+use std::collections::HashMap;
+use std::ffi::CStr;
+
+use ash::vk;
+
+use crate::convert::{SkinVertex, Vertex};
+use crate::material::{Blend, Cull, PipelineKey, PushConstants};
+use crate::shaders::{SKY, standard};
+use crate::spirv::{modules, modules_with};
+
+const ENTRY_VERTEX: &CStr = c"vertex";
+pub const ENTRY_FRAGMENT: &CStr = c"fragment";
+/// `standard.wgsl`'s variant with `discard`, for `AlphaMode::Mask`.
+const ENTRY_MASKED: &CStr = c"fragment_masked";
+/// Its variant with alpha 1, for opaque materials (the image's alpha is its coverage).
+const ENTRY_OPAQUE: &CStr = c"fragment_opaque";
+
+/// What a pipeline reads per vertex.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Vertices {
+    /// No buffers (the sky's full-screen triangle).
+    None,
+    Standard,
+    /// Plus joint indices and weights in buffer 1.
+    Skinned,
+}
+
+#[derive(Clone, Copy)]
+pub struct State {
+    pub blend: Blend,
+    pub cull: Cull,
+    pub depth_write: bool,
+    pub color_write: bool,
+}
+
+pub struct Pipelines {
+    pub frame_layout: vk::DescriptorSetLayout,
+    pub material_layout: vk::DescriptorSetLayout,
+    pub layout: vk::PipelineLayout,
+    standard: [vk::ShaderModule; 2],
+    masked: [vk::ShaderModule; 2],
+    opaque: [vk::ShaderModule; 2],
+    pub sky: vk::Pipeline,
+    by_key: HashMap<PipelineKey, vk::Pipeline>,
+    pub render_pass: vk::RenderPass,
+    pub samples: vk::SampleCountFlags,
+    cache: vk::PipelineCache,
+}
+
+pub fn set_layout(device: &ash::Device, bindings: &[vk::DescriptorType]) -> vk::DescriptorSetLayout {
+    let all = vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT;
+    let bindings: Vec<_> = bindings
+        .iter()
+        .enumerate()
+        .map(|(i, &kind)| vk::DescriptorSetLayoutBinding::default().binding(i as u32).descriptor_type(kind).descriptor_count(1).stage_flags(all))
+        .collect();
+    unsafe { device.create_descriptor_set_layout(&vk::DescriptorSetLayoutCreateInfo::default().bindings(&bindings), None).expect("set layout") }
+}
+
+pub fn pipeline_layout(device: &ash::Device, sets: &[vk::DescriptorSetLayout]) -> vk::PipelineLayout {
+    let push = vk::PushConstantRange::default()
+        .stage_flags(vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT)
+        .size(size_of::<PushConstants>() as u32);
+    let info = vk::PipelineLayoutCreateInfo::default().set_layouts(sets).push_constant_ranges(std::slice::from_ref(&push));
+    unsafe { device.create_pipeline_layout(&info, None).expect("pipeline layout") }
+}
+
+impl Pipelines {
+    /// # Safety
+    /// `render_pass` must outlive the pipelines. `f16`: the device has `SHADER_F16`.
+    pub unsafe fn new(device: &ash::Device, render_pass: vk::RenderPass, samples: vk::SampleCountFlags, f16: bool, lighting: u32, cache: vk::PipelineCache) -> Self {
+        use vk::DescriptorType as D;
+        let frame_layout = set_layout(device, &[D::UNIFORM_BUFFER]);
+        let material_layout = set_layout(device, &[D::SAMPLED_IMAGE, D::SAMPLED_IMAGE, D::SAMPLER]);
+        let layout = pipeline_layout(device, &[frame_layout, material_layout]);
+        let mut pipelines = Self {
+            frame_layout,
+            material_layout,
+            layout,
+            standard: unsafe { modules(device, &standard(f16, lighting)) },
+            masked: unsafe { modules_with(device, &standard(f16, lighting), ENTRY_MASKED) },
+            opaque: unsafe { modules_with(device, &standard(f16, lighting), ENTRY_OPAQUE) },
+            sky: vk::Pipeline::null(),
+            by_key: HashMap::new(),
+            render_pass,
+            samples,
+            cache,
+        };
+        let sky = unsafe { modules(device, SKY) };
+        let state = State { blend: Blend::Opaque, cull: Cull::None, depth_write: false, color_write: true };
+        pipelines.sky = unsafe { pipelines.build(device, layout, sky, ENTRY_FRAGMENT, Vertices::None, state) };
+        pipelines
+    }
+
+    pub fn get(&mut self, device: &ash::Device, key: PipelineKey) -> vk::Pipeline {
+        if let Some(&pipeline) = self.by_key.get(&key) {
+            return pipeline;
+        }
+        let state = State { blend: key.blend, cull: key.cull, depth_write: !key.blend.translucent(), color_write: true };
+        let (modules, entry) = match key.blend {
+            Blend::Mask => (self.masked, ENTRY_MASKED),
+            Blend::Opaque => (self.opaque, ENTRY_OPAQUE),
+            _ => (self.standard, ENTRY_FRAGMENT),
+        };
+        let pipeline = unsafe { self.build(device, self.layout, modules, entry, Vertices::Standard, state) };
+        self.by_key.insert(key, pipeline);
+        pipeline
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub unsafe fn build(
+        &self,
+        device: &ash::Device,
+        layout: vk::PipelineLayout,
+        modules: [vk::ShaderModule; 2],
+        fragment: &CStr,
+        vertices: Vertices,
+        state: State,
+    ) -> vk::Pipeline {
+        let stages = [
+            vk::PipelineShaderStageCreateInfo::default().stage(vk::ShaderStageFlags::VERTEX).module(modules[0]).name(ENTRY_VERTEX),
+            vk::PipelineShaderStageCreateInfo::default().stage(vk::ShaderStageFlags::FRAGMENT).module(modules[1]).name(fragment),
+        ];
+        let buffers = [
+            vk::VertexInputBindingDescription::default().binding(0).stride(size_of::<Vertex>() as u32),
+            vk::VertexInputBindingDescription::default().binding(1).stride(size_of::<SkinVertex>() as u32),
+        ];
+        let attribute = |location: u32, binding: u32, format: vk::Format, offset: u32| {
+            vk::VertexInputAttributeDescription::default().location(location).binding(binding).format(format).offset(offset)
+        };
+        let attributes = [
+            attribute(0, 0, vk::Format::R32G32B32_SFLOAT, 0),
+            attribute(1, 0, vk::Format::R32G32B32_SFLOAT, 12),
+            attribute(2, 0, vk::Format::R32G32_SFLOAT, 24),
+            attribute(3, 1, vk::Format::R16G16B16A16_UINT, 0),
+            attribute(4, 1, vk::Format::R32G32B32A32_SFLOAT, 8),
+        ];
+        let input = match vertices {
+            Vertices::None => vk::PipelineVertexInputStateCreateInfo::default(),
+            Vertices::Standard => vk::PipelineVertexInputStateCreateInfo::default().vertex_binding_descriptions(&buffers[..1]).vertex_attribute_descriptions(&attributes[..3]),
+            Vertices::Skinned => vk::PipelineVertexInputStateCreateInfo::default().vertex_binding_descriptions(&buffers).vertex_attribute_descriptions(&attributes),
+        };
+        let assembly = vk::PipelineInputAssemblyStateCreateInfo::default().topology(vk::PrimitiveTopology::TRIANGLE_LIST);
+        let viewport = vk::PipelineViewportStateCreateInfo::default().viewport_count(1).scissor_count(1);
+        let cull_mode = match state.cull {
+            Cull::Back => vk::CullModeFlags::BACK,
+            Cull::Front => vk::CullModeFlags::FRONT,
+            Cull::None => vk::CullModeFlags::NONE,
+        };
+        let raster = vk::PipelineRasterizationStateCreateInfo::default().cull_mode(cull_mode).front_face(vk::FrontFace::COUNTER_CLOCKWISE).line_width(1.0);
+        let multisample = vk::PipelineMultisampleStateCreateInfo::default()
+            .rasterization_samples(self.samples)
+            .alpha_to_coverage_enable(state.blend == Blend::AlphaToCoverage && self.samples != vk::SampleCountFlags::TYPE_1);
+        // Reversed depth: nearer is greater. The sky passes only where depth is still at far.
+        let depth = vk::PipelineDepthStencilStateCreateInfo::default()
+            .depth_test_enable(true)
+            .depth_write_enable(state.depth_write)
+            .depth_compare_op(vk::CompareOp::GREATER_OR_EQUAL);
+        let mut attachment = color_blend(state.blend);
+        if !state.color_write {
+            attachment = attachment.color_write_mask(vk::ColorComponentFlags::empty());
+        }
+        let blending = vk::PipelineColorBlendStateCreateInfo::default().attachments(std::slice::from_ref(&attachment));
+        let dynamic = vk::PipelineDynamicStateCreateInfo::default().dynamic_states(&[vk::DynamicState::VIEWPORT, vk::DynamicState::SCISSOR]);
+        let info = vk::GraphicsPipelineCreateInfo::default()
+            .stages(&stages)
+            .vertex_input_state(&input)
+            .input_assembly_state(&assembly)
+            .viewport_state(&viewport)
+            .rasterization_state(&raster)
+            .multisample_state(&multisample)
+            .depth_stencil_state(&depth)
+            .color_blend_state(&blending)
+            .dynamic_state(&dynamic)
+            .layout(layout)
+            .render_pass(self.render_pass);
+        let started = std::time::Instant::now();
+        let pipeline = unsafe { device.create_graphics_pipelines(self.cache, &[info], None).expect("pipeline")[0] };
+        crate::spirv::PIPELINE_MICROS.fetch_add(started.elapsed().as_micros() as u64, std::sync::atomic::Ordering::Relaxed);
+        pipeline
+    }
+}
+
+fn color_blend(blend: Blend) -> vk::PipelineColorBlendAttachmentState {
+    use vk::BlendFactor as F;
+    let state = vk::PipelineColorBlendAttachmentState::default().color_write_mask(vk::ColorComponentFlags::RGBA);
+    let (src, dst, src_alpha, dst_alpha) = match blend {
+        Blend::Opaque | Blend::Mask | Blend::AlphaToCoverage => return state,
+        Blend::Blend => (F::SRC_ALPHA, F::ONE_MINUS_SRC_ALPHA, F::ONE, F::ONE_MINUS_SRC_ALPHA),
+        Blend::Premultiplied => (F::ONE, F::ONE_MINUS_SRC_ALPHA, F::ONE, F::ONE_MINUS_SRC_ALPHA),
+        Blend::Add => (F::SRC_ALPHA, F::ONE, F::ZERO, F::ONE),
+        Blend::Multiply => (F::DST_COLOR, F::ONE_MINUS_SRC_ALPHA, F::ZERO, F::ONE),
+    };
+    state
+        .blend_enable(true)
+        .src_color_blend_factor(src)
+        .dst_color_blend_factor(dst)
+        .color_blend_op(vk::BlendOp::ADD)
+        .src_alpha_blend_factor(src_alpha)
+        .dst_alpha_blend_factor(dst_alpha)
+        .alpha_blend_op(vk::BlendOp::ADD)
+}

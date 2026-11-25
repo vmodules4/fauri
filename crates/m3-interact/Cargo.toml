@@ -1,0 +1,8 @@
+[package]
+name = "m3-interact"
+description = "Device-agnostic 3D interaction: pointers (mouse / touch / XR controller ray / hand pinch / finger poke) against 3D interactables."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bevy = { workspace = true }

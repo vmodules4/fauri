@@ -1,0 +1,18 @@
+[package]
+name = "m3-xr-render"
+description = "Native Vulkan renderer for the XR shell: both eyes in one multiview render pass with tile-resident MSAA, straight into the OpenXR swapchain."
+workspace = "../../../xr"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bevy = { workspace = true }
+bevy_mod_xr = { workspace = true }
+bevy_mod_openxr = { workspace = true }
+# The same versions wgpu 29 / wgpu-hal 29 use, so their raw handles are these types.
+wgpu = "29"
+ash = "0.38"
+gpu-allocator = { version = "0.28", default-features = false, features = ["vulkan"] }
+naga = { version = "29", features = ["wgsl-in", "spv-out"] }
+bytemuck = { version = "1", features = ["derive"] }
+openxr = "0.21"

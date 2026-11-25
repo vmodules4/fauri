@@ -1,0 +1,53 @@
+//! Device-agnostic 3D interaction.
+//!
+//! Everything interactive in the game (menu buttons, the board, booster buttons) is a 3D
+//! [`Interactable`]. Input devices never talk to gameplay directly: each device backend only
+//! spawns and updates [`Pointer`] entities:
+//!
+//! * desktop mouse / touch screen -> a camera ray pointer (`m3-input-desktop`)
+//! * XR controller                -> an aim-pose ray pointer, trigger = press (`m3-input-xr`)
+//! * XR hand, far                 -> an aim ray pointer, pinch = press (`m3-input-xr`)
+//! * XR hand / controller, near   -> an index-fingertip *poke* pointer (`m3-input-xr`)
+//!
+//! A poke pointer works the way the Meta Interaction SDK `PokeInteractor` does: it hovers a
+//! surface it is in front of, touches it when the fingertip reaches the front face, pushes it
+//! in up to the interactable's [`Interactable::poke_travel`] (buttons visibly sink under the
+//! finger) and selects at the bottom of that travel. It also reports how close it is to
+//! anything interactive ([`PointerState::proximity`]), so that a backend can switch between
+//! far (ray) and near (poke) input by itself.
+//!
+//! This crate turns pointers + interactables into [`Interaction3d`] messages (enter / leave /
+//! down / drag / up / click). Gameplay and UI only ever read those messages, so adding a new
+//! platform means writing a new pointer backend and nothing else.
+
+mod hit;
+mod interactable;
+mod message;
+mod pointer;
+mod process;
+
+use bevy::prelude::*;
+
+pub use interactable::{InteractState, Interactable};
+pub use message::{Interaction3d, Phase};
+pub use pointer::{Handedness, Pointer, PointerDevice, PointerHit, PointerMode, PointerState, PokeContact};
+
+/// System ordering for a frame of interaction, all in `PreUpdate`.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum InteractSet {
+    /// Device backends write [`Pointer::ray`] / [`Pointer::pressed`] here.
+    Input,
+    /// This crate resolves hits and writes [`Interaction3d`] messages.
+    Process,
+}
+
+pub struct InteractPlugin;
+
+impl Plugin for InteractPlugin {
+    fn build(&self, app: &mut App) {
+        app.register_type::<Interactable>()
+            .add_message::<Interaction3d>()
+            .configure_sets(PreUpdate, (InteractSet::Input, InteractSet::Process).chain())
+            .add_systems(PreUpdate, process::process_pointers.in_set(InteractSet::Process));
+    }
+}

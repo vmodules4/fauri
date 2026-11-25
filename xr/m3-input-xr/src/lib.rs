@@ -1,0 +1,113 @@
+//! XR pointer backend. Turns OpenXR input into `m3_interact::Pointer`s - the game itself is
+//! unchanged, it only ever sees `Interaction3d` messages:
+//!
+//! * **Controllers**: aim-pose ray, trigger = press.
+//! * **Hand tracking, far**: ray from the hand, thumb-index pinch = press.
+//! * **Near, hand or controller**: the index fingertip is a *poke* pointer that physically
+//!   pushes buttons in and drags board pieces.
+//!
+//! Far and near are switched automatically per hand, like the Meta Interaction SDK interactor
+//! groups / the XRI `NearFarInteractor`: once the fingertip is within [`NEAR_ENTER`] of
+//! anything interactive the ray of that hand goes away and only the fingertip acts; it comes
+//! back beyond [`NEAR_EXIT`]. Whichever of the two is in the middle of a press keeps the hand
+//! until it lets go.
+//!
+//! Each hand has exactly **one** active source at a time ([`ActiveSource`]): the controller
+//! while the runtime reports it active, otherwise the tracked hand. The other source's
+//! pointers are off.
+//!
+//! Hand trackers are created with `XR_EXT_hand_tracking_data_source` (when the runtime has
+//! it) asking for both unobstructed and controller data, so a hand pose is reported while the
+//! player holds the controllers too - the original's "controller driven hands: Natural".
+//!
+//! Nothing is drawn here. The sampled state is published as [`XrHands`] and the pointers are
+//! tagged with [`XrPointer`]; `m3-xr-visuals` draws the hand, ray and cursor from those.
+
+
+use bevy::prelude::*;
+use bevy_mod_openxr::{
+    action_binding::OxrSendActionBindings, action_set_syncing::OxrActionSetSyncSet, session::OxrSession,
+};
+use bevy_mod_xr::{
+    hands::SpawnHandTrackerCommandExecutor,
+    session::{XrSessionCreated, session_available},
+    spaces::XrSpaceSyncSet,
+};
+use m3_interact::InteractSet;
+
+mod actions;
+mod hand_state;
+mod hand_trackers;
+mod pointers;
+mod sample;
+
+pub use crate::{
+    hand_state::{ActiveSource, HANDS, HandState, Joint, XrHands, side_index},
+    pointers::{Source, XrPointer},
+};
+use crate::{
+    actions::{PointerActions, attach_and_spawn_spaces, create_actions, suggest_bindings, sync_actions},
+    hand_trackers::use_data_source_hand_trackers,
+    pointers::{spawn_pointers, update_pointers},
+    sample::sample_devices,
+};
+
+/// Fingertip sphere radius for poking (metres): `PokeInteractor._radius` of the original rig.
+const FINGERTIP_RADIUS: f32 = 0.005;
+/// Thumb tip to index tip distance that counts as a pinch / releases it (hysteresis).
+const PINCH_ON: f32 = 0.018;
+const PINCH_OFF: f32 = 0.032;
+/// Trigger value that presses / releases.
+const TRIGGER_ON: f32 = 0.6;
+const TRIGGER_OFF: f32 = 0.35;
+const RAY_LENGTH: f32 = 5.0;
+/// Fingertip to the nearest interactable: closer than this the hand switches from its ray to
+/// direct touch (tuned on the headset; the XRI near caster uses 0.1 m), and back beyond the second value.
+pub const NEAR_ENTER: f32 = 0.20;
+pub const NEAR_EXIT: f32 = 0.25;
+/// Thumb tip to index tip distance mapped to a 0..1 pinch strength (open .. closed), the
+/// stand-in for the runtime pinch strength the original reads.
+const PINCH_STRENGTH_OPEN: f32 = 0.07;
+const PINCH_STRENGTH_CLOSED: f32 = 0.015;
+/// Hand ray: it runs from an estimated shoulder through the pinch point, which is far steadier
+/// than anything derived from the wrist alone. Shoulder offset from the head (sideways, up).
+const SHOULDER_OFFSET: Vec2 = Vec2::new(0.16, -0.22);
+
+#[derive(Default)]
+pub struct XrInputPlugin;
+
+/// The two steps of `PreUpdate` input, both inside `InteractSet::Input`. A system placed
+/// between them may replace the sampled [`XrHands`] (replays, bring-up poses).
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum XrInputSystems {
+    /// Devices are read into [`XrHands`].
+    Sample,
+    /// [`XrHands`] drives the pointers.
+    Pointers,
+}
+
+impl Plugin for XrInputPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<XrHands>()
+            .add_systems(Startup, (create_actions.run_if(session_available), spawn_pointers))
+            // After bevy_mod_openxr installed its own hand tracker factory.
+            .add_systems(
+                PostStartup,
+                use_data_source_hand_trackers.run_if(resource_exists::<SpawnHandTrackerCommandExecutor>),
+            )
+            .add_systems(OxrSendActionBindings, suggest_bindings.run_if(resource_exists::<PointerActions>))
+            .add_systems(XrSessionCreated, attach_and_spawn_spaces.run_if(resource_exists::<PointerActions>))
+            .add_systems(
+                PreUpdate,
+                (
+                    sync_actions
+                        .before(OxrActionSetSyncSet)
+                        .run_if(resource_exists::<PointerActions>.and_then(resource_exists::<OxrSession>)),
+                    (sample_devices.in_set(XrInputSystems::Sample), update_pointers.in_set(XrInputSystems::Pointers))
+                        .chain()
+                        .in_set(InteractSet::Input)
+                        .after(XrSpaceSyncSet),
+                ),
+            );
+    }
+}

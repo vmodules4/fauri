@@ -1,0 +1,12 @@
+[package]
+name = "m3-scene"
+description = "Scenes, prefabs and materials authored in the Jackdaw editor (.bsn), loaded through the asset server and spawned - without the editor's own runtime."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bevy = { workspace = true }
+# The .bsn parser and the prefab (IsA) resolver: core Bevy and two parser crates, nothing else.
+jackdaw_bsn = { workspace = true }
+jackdaw_prefab = { workspace = true }
+thiserror = "2"

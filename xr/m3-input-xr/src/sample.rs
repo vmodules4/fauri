@@ -1,0 +1,125 @@
+//! Reads the devices into [`XrHands`] every frame.
+
+use bevy::prelude::*;
+use bevy_mod_openxr::session::OxrSession;
+use bevy_mod_xr::{
+    camera::XrCamera,
+    hands::{HAND_JOINT_COUNT, HandBone, LeftHand, RightHand, XrHandBoneRadius},
+    session::{XrState, XrTrackingRoot},
+    spaces::XrSpaceLocationFlags,
+};
+use m3_interact::Handedness;
+
+use crate::{
+    PINCH_STRENGTH_CLOSED, PINCH_STRENGTH_OPEN, SHOULDER_OFFSET,
+    actions::{AimSpace, PointerActions},
+    hand_state::{ActiveSource, HANDS, HandState, Joint, XrHands, side_index},
+};
+
+type JointQuery<'w, 's, Side, Other> = Query<
+    'w,
+    's,
+    (&'static HandBone, &'static Transform, &'static XrHandBoneRadius, &'static XrSpaceLocationFlags),
+    (With<Side>, Without<Other>),
+>;
+
+/// Reads controllers and hand joints into [`XrHands`] (world space) and picks each side's
+/// active source.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn sample_devices(
+    state: Option<Res<XrState>>,
+    actions: Option<Res<PointerActions>>,
+    session: Option<Res<OxrSession>>,
+    root: Query<&GlobalTransform, With<XrTrackingRoot>>,
+    head: Query<&Transform, With<XrCamera>>,
+    aims: Query<(&AimSpace, &Transform, &XrSpaceLocationFlags)>,
+    left: JointQuery<LeftHand, RightHand>,
+    right: JointQuery<RightHand, LeftHand>,
+    mut hands: ResMut<XrHands>,
+) {
+    if !matches!(state.as_deref(), Some(XrState::Running)) {
+        for side in &mut hands.sides {
+            *side = HandState::default();
+        }
+        return;
+    }
+    // Poses are tracking-space and the rig can be moved, so go through the tracking root here
+    // rather than wait a frame for transform propagation.
+    let root = root.single().copied().unwrap_or_default();
+    let to_world = |local: &Transform| root.mul_transform(*local).compute_transform();
+    let head = head.iter().next().map(to_world);
+
+    for hand in HANDS {
+        let index = side_index(hand);
+        let side = &mut hands.sides[index];
+
+        let aim = aims
+            .iter()
+            .find(|(space, _, flags)| space.0 == hand && flags.position_tracked && flags.rotation_tracked)
+            .map(|(_, transform, _)| to_world(transform));
+        let trigger = actions.as_ref().zip(session.as_ref()).and_then(|(actions, session)| {
+            actions.select[index]
+                .state(session, openxr::Path::NULL)
+                .ok()
+                .filter(|state| state.is_active)
+                .map(|state| state.current_state)
+        });
+        side.controller = aim.zip(trigger);
+
+        let mut joints = [None; HAND_JOINT_COUNT];
+        let mut read = |(bone, transform, radius, flags): (
+            &HandBone,
+            &Transform,
+            &XrHandBoneRadius,
+            &XrSpaceLocationFlags,
+        )| {
+            if flags.position_tracked {
+                let world = to_world(transform);
+                joints[*bone as usize] =
+                    Some(Joint { position: world.translation, rotation: world.rotation, radius: radius.0 });
+            }
+        };
+        match hand {
+            Handedness::Left => left.iter().for_each(&mut read),
+            Handedness::Right => right.iter().for_each(&mut read),
+        }
+        side.joints = joints.iter().all(Option::is_some).then(|| joints.map(|joint| joint.expect("checked")));
+
+        side.hand_ray = side.joints.as_ref().map(|joints| {
+            let at = |bone: HandBone| joints[bone as usize].position;
+            let origin = (at(HandBone::IndexProximal) + at(HandBone::ThumbProximal)) * 0.5;
+            let fallback = at(HandBone::IndexProximal) - at(HandBone::Wrist);
+            let direction = match head {
+                Some(head) => {
+                    let yaw = Quat::from_rotation_y(head.rotation.to_euler(EulerRot::YXZ).0);
+                    let sign = if hand == Handedness::Left { -1.0 } else { 1.0 };
+                    let shoulder =
+                        head.translation + yaw * Vec3::new(sign * SHOULDER_OFFSET.x, SHOULDER_OFFSET.y, 0.0);
+                    origin - shoulder
+                }
+                None => fallback,
+            };
+            Ray3d::new(origin, Dir3::new(direction).or_else(|_| Dir3::new(fallback)).unwrap_or(Dir3::NEG_Z))
+        });
+
+        // One source per hand: the controller while the runtime reports it active, else the
+        // tracked hand (on Quest the two hand over to each other).
+        side.source = if side.controller.is_some() {
+            ActiveSource::Controller
+        } else if side.joints.is_some() {
+            ActiveSource::Hand
+        } else {
+            ActiveSource::None
+        };
+        side.pinch = match side.source {
+            ActiveSource::Controller => side.controller.map_or(0.0, |(_, trigger)| trigger),
+            ActiveSource::Hand => {
+                side.joint(HandBone::ThumbTip).zip(side.joint(HandBone::IndexTip)).map_or(0.0, |(thumb, index)| {
+                    let distance = thumb.position.distance(index.position);
+                    ((PINCH_STRENGTH_OPEN - distance) / (PINCH_STRENGTH_OPEN - PINCH_STRENGTH_CLOSED)).clamp(0.0, 1.0)
+                })
+            }
+            ActiveSource::None => 0.0,
+        };
+    }
+}

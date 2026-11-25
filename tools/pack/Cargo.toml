@@ -1,0 +1,9 @@
+[package]
+name = "pack"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "Command-line tool for content packs: keygen, build, verify, serve, fetch."
+
+[dependencies]
+m3-content.workspace = true
