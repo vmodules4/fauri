@@ -1,5 +1,5 @@
 [package]
-name = "m3-input-desktop"
+name = "eng-input-desktop"
 description = "Mouse and touch-screen pointer backend for eng-input-core (Windows / Steam flat mode / Android / iOS)."
 version.workspace = true
 edition.workspace = true

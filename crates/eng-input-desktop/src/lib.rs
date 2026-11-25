@@ -1,5 +1,5 @@
 //! Flat-screen pointer backend: the mouse cursor and touch-screen fingers become camera-ray
-//! [`Pointer`]s. This is the whole "2D control scheme" - the game itself stays 3D and only
+//! [`Pointer`]s. This is the whole "2D control scheme" - the app itself stays 3D and only
 //! sees `eng-input-core` messages.
 
 use bevy::{input::touch::Touches, prelude::*, window::PrimaryWindow};
