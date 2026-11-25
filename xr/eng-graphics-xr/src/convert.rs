@@ -80,7 +80,7 @@ pub fn image_data(image: &Image) -> Option<ImageData> {
         TextureFormat::Rgba8Unorm => vk::Format::R8G8B8A8_UNORM,
         TextureFormat::R8Unorm => vk::Format::R8_UNORM,
         other => {
-            // Bevy's own lookup tables and the like; the game's art is all 8-bit.
+            // Bevy's own lookup tables and the like; art is expected in 8-bit formats.
             debug!("native renderer: image format {other:?} not supported");
             return None;
         }
@@ -92,7 +92,7 @@ pub fn image_data(image: &Image) -> Option<ImageData> {
         layers: size.depth_or_array_layers,
         cube,
         format,
-        // Level 0 only: the images of this game have a single mip level.
+        // Level 0 only: source images are expected to have a single mip level.
         data: image.data.clone()?,
     })
 }

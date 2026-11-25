@@ -72,7 +72,7 @@ pub fn record(cx: Context, cb: vk::CommandBuffer, frame: &SceneFrame, uniforms: 
             mesh: (mesh.vertices.raw, None, mesh.indices.raw, mesh.count),
             push: PushConstants { model: item.model.to_cols_array_2d(), material: params },
             sort: item.model.w_axis.truncate().distance(center),
-            // Surfaces, blended ones too (the board's plate); not glows, which have none.
+            // Surfaces, blended ones too (a game board's plate, say); not glows, which have none.
             entity: (!matches!(key.blend, Blend::Add | Blend::Multiply)).then_some(item.entity),
         };
         if key.blend.translucent() { translucent.push(prepared) } else { opaque.push(prepared) }

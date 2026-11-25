@@ -1,4 +1,4 @@
-//! What the native renderer needs from the game world, copied out of it each frame.
+//! What the native renderer needs from the app's world, copied out of it each frame.
 //!
 //! Mesh, image and material data is converted when an asset appears or changes (before Bevy's
 //! own extraction can drop the CPU copy of render-only images); the draw list, lights and sky

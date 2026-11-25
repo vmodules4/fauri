@@ -1,5 +1,5 @@
 [package]
-name = "m3-xr-render"
+name = "eng-graphics-xr"
 description = "Native Vulkan renderer for the XR shell: both eyes in one multiview render pass with tile-resident MSAA, straight into the OpenXR swapchain."
 workspace = "../../../xr"
 version.workspace = true

@@ -60,7 +60,8 @@ impl Gpu {
             physical_device: physical,
             debug_settings: Default::default(),
             buffer_device_address: false,
-            // The defaults (256 MB / 64 MB blocks) reserved twice what the game's assets use.
+            // The defaults (256 MB / 64 MB blocks) reserved twice what the assets of
+            // the game this was tuned on use.
             allocation_sizes: gpu_allocator::AllocationSizes::new(32 << 20, 16 << 20),
         })
         .expect("GPU allocator");

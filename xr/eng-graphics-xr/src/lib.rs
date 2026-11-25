@@ -11,7 +11,7 @@
 //! * no intermediate texture, no copy.
 //!
 //! It uses the Vulkan device wgpu created (`as_hal`) and records into a wgpu command encoder, so
-//! the game, its assets and OpenXR session stay Bevy's. What it draws: every entity with a
+//! the app, its assets and OpenXR session stay Bevy's. What it draws: every entity with a
 //! `Mesh3d` and a `StandardMaterial` (lit like Bevy's PBR with directional lights, ambient
 //! light and emission), the camera's `Skybox`, and materials with their own shaders that are
 //! registered with a WGSL port (`NativeMaterialApp::add_native_material`, `shaders::*`).

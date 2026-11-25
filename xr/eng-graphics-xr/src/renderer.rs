@@ -145,7 +145,7 @@ pub fn render_frame(
     {
         renderer.target(&images, density.as_deref(), config, settings.samples);
     }
-    // Until the pass exists (no swapchain yet) the captured assets wait in the frame: the game's
+    // Until the pass exists (no swapchain yet) the captured assets wait in the frame: the app's
     // models load before the OpenXR session is up.
     if renderer.target.is_none() {
         return;
