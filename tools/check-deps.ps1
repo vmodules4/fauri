@@ -45,6 +45,8 @@ if (Test-Path $engine) {
 foreach ($file in $files) {
     $hits = Select-String -LiteralPath $file.FullName -Pattern $words -SimpleMatch -CaseSensitive
     foreach ($hit in $hits) {
+        # The pack manifest header is a frozen file format (it is hashed into every pack id).
+        if ($hit.Line.Contains('"m3-pack 1')) { continue }
         $relative = $file.FullName.Substring($root.Length + 1)
         $problems.Add("word: ${relative}:$($hit.LineNumber): $($hit.Line.Trim())")
     }
