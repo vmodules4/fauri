@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use common::{Scratch, entries, sample_pack, sample_source, write};
-use m3_content::{Cache, Error, Fetch, Progress, PublicKey, Server, Source, build_requiring, fetch_from, keygen};
+use eng_content_packs::{Cache, Error, Fetch, Progress, PublicKey, Server, Source, build_requiring, fetch_from, keygen};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -75,7 +75,7 @@ fn prune_keeps_the_newest_and_the_active_pack() {
         let source = scratch.path(&format!("v{version}-src"));
         sample_source(&source);
         write(&source, "version.txt", version.to_string().as_bytes());
-        let pack = m3_content::build(&source, &staging, "sample", version, &secret).unwrap();
+        let pack = eng_content_packs::build(&source, &staging, "sample", version, &secret).unwrap();
         std::fs::rename(&staging, scratch.path("cache").join(pack.id().short())).unwrap();
         ids.push(pack.id());
     }
@@ -138,7 +138,7 @@ fn http_follows_latest_and_only_downloads_new_files() {
     let source = scratch.path("v2-src");
     sample_source(&source);
     write(&source, "data/new.txt", b"a new file");
-    let second = m3_content::build(&source, &site.join("v2"), "sample", 2, &secret).unwrap();
+    let second = eng_content_packs::build(&source, &site.join("v2"), "sample", 2, &secret).unwrap();
     write(&site, "latest", b"v2\n");
     let url = format!("http://{}", serve_directory(site.clone()));
 
@@ -164,7 +164,7 @@ fn http_follows_latest_and_only_downloads_new_files() {
 
 #[test]
 fn sources_parse() {
-    assert_eq!(Source::parse("https://cdn.example.com/m3/", 1), Some(Source::Http("https://cdn.example.com/m3".into())));
+    assert_eq!(Source::parse("https://cdn.example.com/packs/", 1), Some(Source::Http("https://cdn.example.com/packs".into())));
     assert_eq!(Source::parse("127.0.0.1", 47332), Some(Source::Tcp("127.0.0.1:47332".parse().unwrap())));
     assert_eq!(Source::parse("127.0.0.1:9", 47332), Some(Source::Tcp("127.0.0.1:9".parse().unwrap())));
 }

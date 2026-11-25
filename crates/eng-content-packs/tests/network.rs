@@ -8,7 +8,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use common::{Scratch, entries, sample_pack, write};
-use m3_content::{Cache, Error, PackId, Served, Server, build, fetch, keygen};
+use eng_content_packs::{Cache, Error, PackId, Served, Server, build, fetch, keygen};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 

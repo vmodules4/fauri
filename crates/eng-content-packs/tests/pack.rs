@@ -5,7 +5,7 @@ mod common;
 use std::fs;
 
 use common::{Scratch, sample_pack, sample_source};
-use m3_content::{Cache, Error, MANIFEST_NAME, Pack, PublicKey, SecretKey, build, keygen};
+use eng_content_packs::{Cache, Error, MANIFEST_NAME, Pack, PublicKey, SecretKey, build, keygen};
 
 #[test]
 fn keys_survive_hex() {
@@ -125,6 +125,6 @@ fn cache_lists_only_valid_packs() {
     assert_eq!(versions, [2, 3, 5]);
     assert_eq!(cache.newest(&public).unwrap().id(), ids[1]);
     assert_eq!(cache.find(&ids[2], &public).unwrap().manifest().version, 3);
-    assert!(cache.find(&m3_content::PackId([9; 32]), &public).is_none());
+    assert!(cache.find(&eng_content_packs::PackId([9; 32]), &public).is_none());
     assert!(root.join("foreign").is_dir(), "invalid directories are left alone");
 }

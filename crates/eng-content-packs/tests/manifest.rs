@@ -1,6 +1,6 @@
 //! Manifest text format: round trip, strictness, path sanitisation.
 
-use m3_content::{Error, FileEntry, MAX_FILE_BYTES, Manifest, PackId};
+use eng_content_packs::{Error, FileEntry, MAX_FILE_BYTES, Manifest, PackId};
 
 fn sample() -> Manifest {
     Manifest {

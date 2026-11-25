@@ -1,4 +1,4 @@
-//! Packs on a plain web server or CDN: no game server needed, just files.
+//! Packs on a plain web server or CDN: no pack server needed, just files.
 //!
 //! ```text
 //! <url>/latest                 name of the current pack directory, e.g. "v4"

@@ -4,14 +4,14 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use m3_content::{Pack, SecretKey, build};
+use eng_content_packs::{Pack, SecretKey, build};
 
-/// `<temp>/m3-content-<pid>-<test name>`, removed when the test ends.
+/// `<temp>/eng-content-packs-<pid>-<test name>`, removed when the test ends.
 pub struct Scratch(PathBuf);
 
 impl Scratch {
     pub fn new(test: &str) -> Scratch {
-        let dir = std::env::temp_dir().join(format!("m3-content-{}-{test}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("eng-content-packs-{}-{test}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         Scratch(dir)

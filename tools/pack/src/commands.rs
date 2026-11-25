@@ -6,16 +6,18 @@ use std::net::{SocketAddr, ToSocketAddrs};
 use std::path::Path;
 use std::time::Duration;
 
-use m3_content::{Cache, DEFAULT_CONTENT_PORT, Fetch, Pack, PublicKey, SecretKey, Server, Source};
+use eng_content_packs::{Cache, Fetch, Pack, PublicKey, SecretKey, Server, Source};
 
 use crate::args::Args;
 
 const FETCH_TIMEOUT: Duration = Duration::from_secs(10);
+/// `serve` listens on this port unless `--addr` says otherwise.
+const DEFAULT_PORT: u16 = 47332;
 
 pub fn keygen(words: &[String]) -> Result<(), String> {
     let args = Args::parse(words, &[])?;
     let [secret_file, public_file] = args.positional()?;
-    let (secret, public) = m3_content::keygen();
+    let (secret, public) = eng_content_packs::keygen();
     // `create_new`: an existing secret key is never replaced, packs signed with it would be orphaned.
     let mut file = OpenOptions::new()
         .write(true)
@@ -40,7 +42,7 @@ pub fn build(words: &[String]) -> Result<(), String> {
         None => 0,
     };
     let key = read_key(args.required("key")?, SecretKey::from_hex)?;
-    let pack = m3_content::build_requiring(Path::new(source), Path::new(out), name, version, requires, &key)
+    let pack = eng_content_packs::build_requiring(Path::new(source), Path::new(out), name, version, requires, &key)
         .map_err(|error| error.to_string())?;
     println!("{}", pack.id());
     Ok(())
@@ -60,7 +62,7 @@ pub fn serve(words: &[String]) -> Result<(), String> {
     let [dir] = args.positional()?;
     let addr = match args.option("addr") {
         Some(text) => resolve(text)?,
-        None => SocketAddr::from(([0, 0, 0, 0], DEFAULT_CONTENT_PORT)),
+        None => SocketAddr::from(([0, 0, 0, 0], DEFAULT_PORT)),
     };
     let server = Server::start_with_log(addr, Path::new(dir), |client| match &client.result {
         Ok(served) => println!("{} {served:?}", client.peer),
@@ -86,7 +88,7 @@ pub fn fetch(words: &[String]) -> Result<(), String> {
     let have_id = have.map(|pack| pack.id());
     if host.starts_with("http://") || host.starts_with("https://") {
         let request = Fetch { key: &key, have: have_id, level: u32::MAX, timeout: FETCH_TIMEOUT, progress: None };
-        match m3_content::fetch_from(&Source::Http(host.trim_end_matches('/').to_owned()), &cache, &request) {
+        match eng_content_packs::fetch_from(&Source::Http(host.trim_end_matches('/').to_owned()), &cache, &request) {
             Ok(Some(pack)) => describe("fetched", &pack),
             Ok(None) => println!("up to date"),
             Err(error) => return Err(error.to_string()),
@@ -97,10 +99,10 @@ pub fn fetch(words: &[String]) -> Result<(), String> {
     // listens on one of them, so an i/o failure moves on to the next.
     let mut failure = format!("{host}: no address found");
     for addr in host.to_socket_addrs().map_err(|error| format!("{host}: {error}"))? {
-        match m3_content::fetch(addr, &cache, &key, have_id, FETCH_TIMEOUT) {
+        match eng_content_packs::fetch(addr, &cache, &key, have_id, FETCH_TIMEOUT) {
             Ok(Some(pack)) => describe("fetched", &pack),
             Ok(None) => println!("up to date"),
-            Err(m3_content::Error::Io(error)) => {
+            Err(eng_content_packs::Error::Io(error)) => {
                 failure = format!("{addr}: {error}");
                 continue;
             }
@@ -134,7 +136,7 @@ fn describe(what: &str, pack: &Pack) {
     );
 }
 
-fn read_key<K>(file: &str, parse: fn(&str) -> Result<K, m3_content::Error>) -> Result<K, String> {
+fn read_key<K>(file: &str, parse: fn(&str) -> Result<K, eng_content_packs::Error>) -> Result<K, String> {
     let text = fs::read_to_string(file).map_err(|error| format!("{file}: {error}"))?;
     parse(&text).map_err(|error| format!("{file}: {error}"))
 }

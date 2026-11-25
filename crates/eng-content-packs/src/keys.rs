@@ -7,7 +7,7 @@ use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use crate::error::Error;
 use crate::hash::{from_hex, to_hex};
 
-/// Verifies packs. Ships with the game.
+/// Verifies packs. Ships with the app.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PublicKey(VerifyingKey);
 

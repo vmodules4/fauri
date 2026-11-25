@@ -48,7 +48,7 @@ pub struct Manifest {
     pub name: String,
     pub version: u32,
     /// The lowest client content level that can use this pack (0: any). A client below it
-    /// refuses the pack and keeps what it has - "update the game" instead of a broken match.
+    /// refuses the pack and keeps what it has - "update the app" instead of broken content.
     /// Written as a `requires` line only when non-zero, so older packs keep their ids.
     pub requires: u32,
     pub files: Vec<FileEntry>,

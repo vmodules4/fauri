@@ -65,7 +65,7 @@ impl Server {
         let flag = stop.clone();
         let log: Arc<Log> = Arc::new(log);
         let thread = thread::Builder::new()
-            .name("m3-content-listener".to_owned())
+            .name("pack-listener".to_owned())
             .spawn(move || listen(listener, flag, pack, log))?;
         Ok(Server { addr, pack_id: id, stop, listener: Some(thread) })
     }
@@ -102,7 +102,7 @@ fn listen(listener: TcpListener, stop: Arc<AtomicBool>, pack: Arc<Hosted>, log: 
         }
         let slot = Slot(clients.clone());
         let (pack, log) = (pack.clone(), log.clone());
-        let spawned = thread::Builder::new().name("m3-content-client".to_owned()).spawn(move || {
+        let spawned = thread::Builder::new().name("pack-client".to_owned()).spawn(move || {
             let _slot = slot;
             let result = handle(&stream, &pack);
             log(&ClientLog { peer, result });

@@ -1,5 +1,5 @@
 //! Signed content packs: manifest format, verification, local cache, and blocking transports -
-//! the game's own TCP server and plain HTTP(S) from any web server or CDN.
+//! this crate's own TCP server and plain HTTP(S) from any web server or CDN.
 #![forbid(unsafe_code)]
 
 mod build;
@@ -33,6 +33,3 @@ pub use progress::Progress;
 pub use serve::Served;
 pub use server::{ClientLog, Server};
 pub use source::{Fetch, Source};
-
-/// TCP port a content server listens on unless told otherwise.
-pub const DEFAULT_CONTENT_PORT: u16 = 47332;

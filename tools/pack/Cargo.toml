@@ -6,4 +6,4 @@ publish = false
 description = "Command-line tool for content packs: keygen, build, verify, serve, fetch."
 
 [dependencies]
-m3-content.workspace = true
+eng-content-packs.workspace = true

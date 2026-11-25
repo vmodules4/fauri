@@ -14,7 +14,7 @@ use crate::manifest::{Manifest, PackId};
 use crate::pack::Pack;
 use crate::progress::Progress;
 
-/// A content server: the game's own TCP server (a LAN host, `pack serve`), or a directory of
+/// A content server: this crate's own TCP server (a LAN host, `pack serve`), or a directory of
 /// packs on any web server / CDN (`http(s)://host/path`, see [`crate::fetch_from`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Source {

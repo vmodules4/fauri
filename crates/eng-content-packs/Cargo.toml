@@ -1,5 +1,5 @@
 [package]
-name = "m3-content"
+name = "eng-content-packs"
 version.workspace = true
 edition.workspace = true
 description = "Signed content packs: manifest, verification, local cache, download over TCP or HTTP(S). No engine."
