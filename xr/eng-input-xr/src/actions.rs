@@ -12,6 +12,10 @@ use openxr::Posef;
 
 use crate::hand_state::HANDS;
 
+/// [`crate::XrInputPlugin::action_set`].
+#[derive(Resource)]
+pub(crate) struct ActionSetName(pub(crate) &'static str);
+
 #[derive(Resource)]
 pub(crate) struct PointerActions {
     pub(crate) set: openxr::ActionSet,
@@ -30,8 +34,8 @@ fn hand_path(hand: Handedness) -> &'static str {
     }
 }
 
-pub(crate) fn create_actions(instance: Res<OxrInstance>, mut commands: Commands) {
-    let Ok(set) = instance.create_action_set("m3_pointers", "Pointing", 0) else {
+pub(crate) fn create_actions(instance: Res<OxrInstance>, name: Res<ActionSetName>, mut commands: Commands) {
+    let Ok(set) = instance.create_action_set(name.0, "Pointing", 0) else {
         error!("could not create the OpenXR action set");
         return;
     };

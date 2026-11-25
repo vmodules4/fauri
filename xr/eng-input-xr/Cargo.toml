@@ -1,5 +1,5 @@
 [package]
-name = "m3-input-xr"
+name = "eng-input-xr"
 description = "XR pointer backend for eng-input-core: controller aim rays, hand pinch rays and index-fingertip poke."
 workspace = "../../../xr"
 version.workspace = true

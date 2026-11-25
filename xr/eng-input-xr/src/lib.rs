@@ -1,10 +1,10 @@
-//! XR pointer backend. Turns OpenXR input into `eng_input_core::Pointer`s - the game itself is
+//! XR pointer backend. Turns OpenXR input into `eng_input_core::Pointer`s - the app itself is
 //! unchanged, it only ever sees `Interaction3d` messages:
 //!
 //! * **Controllers**: aim-pose ray, trigger = press.
 //! * **Hand tracking, far**: ray from the hand, thumb-index pinch = press.
 //! * **Near, hand or controller**: the index fingertip is a *poke* pointer that physically
-//!   pushes buttons in and drags board pieces.
+//!   pushes buttons in and drags objects.
 //!
 //! Far and near are switched automatically per hand, like the Meta Interaction SDK interactor
 //! groups / the XRI `NearFarInteractor`: once the fingertip is within [`NEAR_ENTER`] of
@@ -21,7 +21,7 @@
 //! player holds the controllers too - the original's "controller driven hands: Natural".
 //!
 //! Nothing is drawn here. The sampled state is published as [`XrHands`] and the pointers are
-//! tagged with [`XrPointer`]; `m3-xr-visuals` draws the hand, ray and cursor from those.
+//! tagged with [`XrPointer`]; `eng-graphics-xr-hands` draws the hand, ray and cursor from those.
 
 
 use bevy::prelude::*;
@@ -46,7 +46,7 @@ pub use crate::{
     pointers::{Source, XrPointer},
 };
 use crate::{
-    actions::{PointerActions, attach_and_spawn_spaces, create_actions, suggest_bindings, sync_actions},
+    actions::{ActionSetName, PointerActions, attach_and_spawn_spaces, create_actions, suggest_bindings, sync_actions},
     hand_trackers::use_data_source_hand_trackers,
     pointers::{spawn_pointers, update_pointers},
     sample::sample_devices,
@@ -73,8 +73,17 @@ const PINCH_STRENGTH_CLOSED: f32 = 0.015;
 /// than anything derived from the wrist alone. Shoulder offset from the head (sideways, up).
 const SHOULDER_OFFSET: Vec2 = Vec2::new(0.16, -0.22);
 
-#[derive(Default)]
-pub struct XrInputPlugin;
+pub struct XrInputPlugin {
+    /// Name of the OpenXR action set the controller actions live in (lowercase, unique per
+    /// app); runtimes that let the user rebind controllers key the bindings by it.
+    pub action_set: &'static str,
+}
+
+impl Default for XrInputPlugin {
+    fn default() -> Self {
+        Self { action_set: "pointers" }
+    }
+}
 
 /// The two steps of `PreUpdate` input, both inside `InteractSet::Input`. A system placed
 /// between them may replace the sampled [`XrHands`] (replays, bring-up poses).
@@ -89,6 +98,7 @@ pub enum XrInputSystems {
 impl Plugin for XrInputPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<XrHands>()
+            .insert_resource(ActionSetName(self.action_set))
             .add_systems(Startup, (create_actions.run_if(session_available), spawn_pointers))
             // After bevy_mod_openxr installed its own hand tracker factory.
             .add_systems(
