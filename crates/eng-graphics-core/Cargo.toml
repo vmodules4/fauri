@@ -1,0 +1,10 @@
+[package]
+name = "eng-graphics-core"
+description = "Basic 3D presentation: Unity-style PBR materials, multi-part models, lighting and sky configured by the application, keyframe animation clips from a content table, the passthrough switch."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bevy = { workspace = true }
+serde = { workspace = true }
+eng-assets-core = { workspace = true }
