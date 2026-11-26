@@ -1,5 +1,5 @@
-//! Materials with their own shaders (hand, ray cursor, hover outline...), drawn by the native
-//! renderer with a WGSL port registered next to the material:
+//! Materials with their own shaders, drawn by the native renderer with a WGSL port that the
+//! material's crate registers:
 //!
 //! ```ignore
 //! app.add_native_material::<MyMaterial>(NativeMaterialDesc { shader: MY_WGSL, skinned: false, .. });
@@ -11,6 +11,8 @@
 
 use bevy::mesh::skinning::{SkinnedMesh, SkinnedMeshInverseBindposes};
 use bevy::prelude::*;
+use bevy::render::render_resource::ShaderType;
+use bevy::render::render_resource::encase::{UniformBuffer, internal::WriteInto};
 use bevy::render::{Extract, ExtractSchedule, RenderApp};
 
 use crate::extract::{SceneFrame, extract_frame};
@@ -29,6 +31,21 @@ pub struct CustomState {
     pub color_write: bool,
     /// Among translucent draws at the same distance, a larger order draws later.
     pub order: f32,
+}
+
+impl CustomState {
+    /// Translucent: blended, no depth writes, ordered among draws at the same place (Bevy's
+    /// `Material::depth_bias`).
+    pub const fn translucent(cull: Cull, order: f32) -> Self {
+        Self { blend: Blend::Blend, cull, depth_write: false, color_write: true, order }
+    }
+}
+
+/// A material uniform in the std140 layout the ports read (for `NativeMaterialDesc::uniform`).
+pub fn std140<T: ShaderType + WriteInto>(value: &T) -> Vec<u8> {
+    let mut buffer = UniformBuffer::new(Vec::new());
+    buffer.write(value).expect("uniform");
+    buffer.into_inner()
 }
 
 pub struct NativeMaterialDesc<M> {

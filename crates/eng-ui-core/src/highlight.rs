@@ -19,6 +19,14 @@ use bevy::{
 
 use crate::text::{Label3d, LabelOutline};
 
+/// Bevy's renderer: the shader embedded in this crate (registered by `plugin`).
+const SHADER: &str = "embedded://eng_ui_core/shaders/hover_outline.wgsl";
+
+/// The same outline for a native XR renderer: a port written against its custom-material
+/// prelude, reading [`OutlineUniform`] (std140) at group 2, binding 0. Drawn blended, front
+/// faces culled, without depth writes.
+pub const HOVER_OUTLINE_NATIVE_WGSL: &str = include_str!("shaders/native/hover_outline.wgsl");
+
 /// Linework "Free Outline Settings" of the original: colour (2, 2, 2, 0.298) - clamped to
 /// white on a non-HDR target - and a width of 5 pixels.
 const OUTLINE_COLOR: Vec4 = Vec4::new(1.0, 1.0, 1.0, 0.298);
@@ -60,6 +68,7 @@ struct HighlightAssets {
 }
 
 pub(crate) fn plugin(app: &mut App) {
+    bevy::asset::embedded_asset!(app, "shaders/hover_outline.wgsl");
     app.add_plugins(MaterialPlugin::<HoverOutlineMaterial>::default())
         .init_resource::<HighlightAssets>()
         .add_systems(Startup, |mut assets: ResMut<HighlightAssets>, mut materials: ResMut<Assets<HoverOutlineMaterial>>| {
@@ -158,11 +167,11 @@ pub struct HoverOutlineMaterial {
 
 impl Material for HoverOutlineMaterial {
     fn vertex_shader() -> ShaderRef {
-        "shaders/hover_outline.wgsl".into()
+        SHADER.into()
     }
 
     fn fragment_shader() -> ShaderRef {
-        "shaders/hover_outline.wgsl".into()
+        SHADER.into()
     }
 
     fn alpha_mode(&self) -> AlphaMode {
@@ -185,5 +194,21 @@ impl Material for HoverOutlineMaterial {
     ) -> Result<(), SpecializedMeshPipelineError> {
         descriptor.primitive.cull_mode = Some(Face::Front);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// `SHADER` is the path `embedded_asset!` derives for the file registered in `plugin`.
+    #[test]
+    fn shader_path_matches_the_embedded_one() {
+        let registered = bevy::asset::io::embedded::_embedded_asset_path(
+            "eng_ui_core",
+            "src".as_ref(),
+            file!().as_ref(),
+            "shaders/hover_outline.wgsl".as_ref(),
+        );
+        let path = format!("embedded://{}", registered.to_string_lossy().replace('\\', "/"));
+        assert_eq!(path, super::SHADER);
     }
 }

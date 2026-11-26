@@ -1,5 +1,5 @@
 // Linework Lite "Free Outline", NORMAL VECTOR (CLIP SPACE) (port of
-// assets/shaders/hover_outline.wgsl): vertices moved along the clip-space normal by a fixed
+// ../hover_outline.wgsl): vertices moved along the clip-space normal by a fixed
 // number of pixels, drawn with front faces culled.
 
 struct HoverOutline {

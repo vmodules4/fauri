@@ -14,7 +14,7 @@
 //! the app, its assets and OpenXR session stay Bevy's. What it draws: every entity with a
 //! `Mesh3d` and a `StandardMaterial` (lit like Bevy's PBR with directional lights, ambient
 //! light and emission), the camera's `Skybox`, and materials with their own shaders that are
-//! registered with a WGSL port (`NativeMaterialApp::add_native_material`, `shaders::*`).
+//! registered with a WGSL port by the crate that owns them (`NativeMaterialApp::add_native_material`).
 
 mod assets;
 mod cache;
@@ -33,7 +33,7 @@ mod pass;
 mod pipelines;
 mod renderer;
 mod sky_cube;
-pub mod shaders;
+mod shaders;
 mod spirv;
 mod stats;
 mod uniforms;
@@ -43,7 +43,8 @@ use bevy::render::{ExtractSchedule, Render, RenderApp};
 use bevy_mod_xr::camera::XrCamera;
 use bevy_mod_xr::session::XrRenderSystems;
 
-pub use custom::{CustomState, NativeMaterialApp, NativeMaterialDesc};
+pub use custom::{CustomState, NativeMaterialApp, NativeMaterialDesc, std140};
+pub use shaders::validate_custom_shader;
 pub use material::{Blend, Cull};
 
 use custom::CustomShaders;
