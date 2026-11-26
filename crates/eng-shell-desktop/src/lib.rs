@@ -1,0 +1,106 @@
+//! Desktop application shell: one window, one camera with the mouse / touch pointer backend,
+//! and the command-line tools for testing and measuring. Everything else is the game, added
+//! through a hook:
+//!
+//! ```text
+//! #[global_allocator]
+//! static ALLOCATOR: CountingAllocator = CountingAllocator; // for --perf
+//!
+//! fn main() -> AppExit {
+//!     eng_shell_desktop::mark_start();
+//!     let (shell_args, rest) = ShellArgs::parse(std::env::args().skip(1));
+//!     let options = my_game_options(rest); // the arguments the shell did not take
+//!     DesktopShell { title: "My Game".into(), .. }.run::<MyScreen>(
+//!         shell_args,
+//!         |app| { /* before the engine plugins: asset sources */ },
+//!         |app| { app.add_plugins(MyGamePlugin { options }); },
+//!     )
+//! }
+//! ```
+//!
+//! The shell's own arguments (see [`ShellArgs`]):
+//!   --windowed <w>x<h>                         window size
+//!   --perf                                     measurements in the log (see `perf`)
+//!   --screenshot <seconds>:<file.png>          save a screenshot at that time (repeatable)
+//!   --exit-after <seconds>
+//!   --tap <seconds>:<x>,<y>                    scripted click at a window pixel
+//!   --drag <seconds>:<x1>,<y1>:<x2>,<y2>       scripted press-drag-release
+
+mod alloc;
+mod automation;
+mod cli;
+mod perf;
+mod window;
+
+use bevy::prelude::*;
+use eng_app_screens::ScreenState;
+use eng_input_core::{InteractSet, Pointer, PointerDevice};
+use eng_input_desktop::PointerCamera;
+
+pub use alloc::{CountingAllocator, mark_start};
+pub use cli::ShellArgs;
+pub use perf::PerfPlugin;
+
+use automation::{ScriptPointer, script_pointer, shell_automation};
+
+/// What the shell needs to know about the application.
+#[derive(Clone, Debug)]
+pub struct DesktopShell {
+    pub title: String,
+    /// Window size unless `--windowed` says otherwise.
+    pub size: (u32, u32),
+    /// The camera: where it is and its vertical field of view.
+    pub camera: Transform,
+    pub fov_degrees: f32,
+    /// The assets folder when there is no `assets` next to the executable (development).
+    pub dev_assets: &'static str,
+    /// Environment variable that, when set, turns vsync off (frames as fast as they can go:
+    /// benchmarks measure the frame cost, not the display rate).
+    pub no_vsync_env: &'static str,
+}
+
+impl DesktopShell {
+    /// Builds and runs the app. `before_plugins` runs before the engine's plugins (asset
+    /// sources must exist by then), `game` after them. `S` is the app's screen state, for
+    /// `--perf`.
+    pub fn run<S: ScreenState>(self, args: ShellArgs, before_plugins: impl FnOnce(&mut App), game: impl FnOnce(&mut App)) -> AppExit {
+        let mut app = App::new();
+        before_plugins(&mut app);
+        let size = args.size.unwrap_or(self.size);
+        let vsync = std::env::var_os(self.no_vsync_env).is_none();
+        app.add_plugins(window::plugins(self.title.clone(), size, vsync, self.dev_assets));
+        if args.perf {
+            info!("startup: engine plugins built at {:.0} ms", alloc::since_start_ms());
+        }
+        game(&mut app);
+        if args.perf {
+            info!("startup: game plugins built at {:.0} ms", alloc::since_start_ms());
+            app.add_plugins(PerfPlugin::<S>::default());
+        }
+        let (camera, fov) = (self.camera, self.fov_degrees);
+        app.insert_resource(args.automation)
+            .add_systems(Startup, move |commands: Commands| spawn_camera(commands, camera, fov))
+            .add_systems(Update, shell_automation)
+            .add_systems(PreUpdate, script_pointer.in_set(InteractSet::Input));
+        app.run()
+    }
+}
+
+fn spawn_camera(mut commands: Commands, transform: Transform, fov_degrees: f32) {
+    commands.spawn((
+        Camera3d::default(),
+        Projection::Perspective(PerspectiveProjection {
+            fov: fov_degrees.to_radians(),
+            near: 0.02,
+            far: 200.0,
+            ..default()
+        }),
+        Msaa::Sample4,
+        // Set here, not a frame later by the game: the default tonemapper needs LUT textures
+        // this build does not carry.
+        bevy::core_pipeline::tonemapping::Tonemapping::None,
+        transform,
+        PointerCamera,
+    ));
+    commands.spawn((ScriptPointer, Pointer::ray(PointerDevice::Virtual)));
+}

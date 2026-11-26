@@ -1,0 +1,75 @@
+//! The shell's command-line arguments (listed in the crate docs); the others go to the game.
+
+use bevy::prelude::*;
+
+use crate::automation::Automation;
+
+/// What the command line asked the shell for.
+#[derive(Default)]
+pub struct ShellArgs {
+    /// `--perf`.
+    pub perf: bool,
+    /// `--windowed <w>x<h>`.
+    pub size: Option<(u32, u32)>,
+    pub(crate) automation: Automation,
+}
+
+impl ShellArgs {
+    /// Takes the shell's arguments (with their values) out of `args`; the rest is returned in
+    /// order, for the game to parse.
+    pub fn parse(args: impl IntoIterator<Item = String>) -> (Self, Vec<String>) {
+        let mut shell = Self::default();
+        let mut rest = Vec::new();
+        let mut args = args.into_iter();
+        while let Some(flag) = args.next() {
+            let mut value = || args.next().unwrap_or_else(|| panic!("{flag} needs a value"));
+            match flag.as_str() {
+                "--perf" => shell.perf = true,
+                "--windowed" => {
+                    let text = value();
+                    let (w, h) = text.split_once('x').expect("--windowed expects WxH");
+                    shell.size = Some((w.parse().expect("width"), h.parse().expect("height")));
+                }
+                "--screenshot" => {
+                    let text = value();
+                    let (at, file) = text.split_once(':').expect("--screenshot expects seconds:file");
+                    shell.automation.screenshots.push((at.parse().expect("seconds"), file.to_owned()));
+                }
+                "--exit-after" => shell.automation.exit_after = Some(value().parse().expect("seconds")),
+                "--tap" | "--drag" => {
+                    let text = value();
+                    let mut parts = text.split(':');
+                    let at: f32 = parts.next().and_then(|t| t.parse().ok()).expect("gesture time");
+                    let mut point = || {
+                        parts.next().and_then(|p| p.split_once(',')).map(|(x, y)| {
+                            Vec2::new(x.parse().expect("pixel x"), y.parse().expect("pixel y"))
+                        })
+                    };
+                    let from = point().expect("gesture needs x,y");
+                    let to = point().unwrap_or(from);
+                    shell.automation.gestures.push((at, from, to));
+                }
+                _ => rest.push(flag),
+            }
+        }
+        (shell, rest)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ShellArgs;
+
+    #[test]
+    fn shell_arguments_are_taken_and_the_rest_kept_in_order() {
+        let args = "--no-content --bot --perf --join 10.0.0.2 --screenshot 3:a.png --windowed 640x360 --seed 1 --exit-after 4"
+            .split(' ')
+            .map(str::to_owned);
+        let (shell, rest) = ShellArgs::parse(args);
+        assert!(shell.perf);
+        assert_eq!(shell.size, Some((640, 360)));
+        assert_eq!(shell.automation.screenshots, vec![(3.0, "a.png".to_owned())]);
+        assert_eq!(shell.automation.exit_after, Some(4.0));
+        assert_eq!(rest, ["--no-content", "--bot", "--join", "10.0.0.2", "--seed", "1"]);
+    }
+}

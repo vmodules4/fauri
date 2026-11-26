@@ -1,0 +1,18 @@
+[package]
+name = "eng-shell-desktop"
+description = "Desktop application shell: window and graphics backend, camera with a mouse / touch pointer, scripted pointer and screenshots for testing, frame and allocation measurements; the game adds its plugins through a hook."
+version.workspace = true
+edition.workspace = true
+
+[features]
+# The Jackdaw editor runs the app windowless inside itself (Play): the engine plugins go
+# through its runtime.
+editor = ["dep:jackdaw_runtime"]
+
+[dependencies]
+bevy = { workspace = true }
+jackdaw_runtime = { workspace = true, optional = true }
+eng-input-core = { workspace = true }
+eng-input-desktop = { workspace = true }
+eng-app-screens = { workspace = true }
+eng-assets-core = { workspace = true }
