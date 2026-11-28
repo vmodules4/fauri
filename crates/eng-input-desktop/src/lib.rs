@@ -24,7 +24,13 @@ impl Plugin for DesktopInputPlugin {
 struct MousePointer;
 
 #[derive(Component)]
-struct TouchPointer(u64);
+struct TouchPointer {
+    id: u64,
+    /// Where the finger last was: a tap can end before the pointer has seen it down.
+    position: Vec2,
+    /// The finger is up and the press has been reported; next frame the pointer goes away.
+    done: bool,
+}
 
 fn spawn_mouse_pointer(mut commands: Commands) {
     commands.spawn((MousePointer, Pointer::ray(PointerDevice::Mouse)));
@@ -51,7 +57,7 @@ fn update_touch_pointers(
     mut commands: Commands,
     camera: Single<(&Camera, &GlobalTransform), With<PointerCamera>>,
     touches: Res<Touches>,
-    mut pointers: Query<(Entity, &TouchPointer, &mut Pointer)>,
+    mut pointers: Query<(Entity, &mut TouchPointer, &mut Pointer)>,
 ) {
     let (camera, camera_transform) = *camera;
     let ray_of = |position: Vec2| camera.viewport_to_world(camera_transform, position).ok();
@@ -60,20 +66,26 @@ fn update_touch_pointers(
         let mut pointer = Pointer::ray(PointerDevice::Touch(touch.id()));
         // First frame: hover only, so the interactable gets Enter before Down.
         pointer.ray = ray_of(touch.position());
-        commands.spawn((TouchPointer(touch.id()), pointer));
+        commands.spawn((TouchPointer { id: touch.id(), position: touch.position(), done: false }, pointer));
     }
 
-    for (entity, touch_pointer, mut pointer) in &mut pointers {
-        match touches.get_pressed(touch_pointer.0) {
-            Some(touch) => {
-                pointer.ray = ray_of(touch.position());
-                pointer.pressed = true;
-            }
-            None if pointer.pressed => {
-                // One frame released (delivers Up / Click), then the pointer goes away.
-                pointer.pressed = false;
-            }
-            None => commands.entity(entity).despawn(),
+    for (entity, mut touch_pointer, mut pointer) in &mut pointers {
+        if let Some(touch) = touches.get_pressed(touch_pointer.id) {
+            touch_pointer.position = touch.position();
+            pointer.ray = ray_of(touch.position());
+            pointer.pressed = true;
+        } else if touch_pointer.done {
+            commands.entity(entity).despawn();
+        } else if pointer.pressed {
+            // One frame released (delivers Up / Click), then the pointer goes away.
+            pointer.pressed = false;
+            touch_pointer.done = true;
+        } else {
+            // A quick tap: the finger was lifted before the pointer ever reported it down (an
+            // `adb shell input tap`, or a real tap at a low frame rate). Report the press now,
+            // the release next frame.
+            pointer.ray = ray_of(touch_pointer.position);
+            pointer.pressed = true;
         }
     }
 }
