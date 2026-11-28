@@ -15,6 +15,8 @@
 #   -Assets           directory packed as the APK asset root (Bevy's Android reader opens it)
 #   -NativeLibs       extra native libraries, <dir>/arm64-v8a/*.so (default: libs/ next to this
 #                     script - the Khronos OpenXR loader)
+#   -Dex              classes.dex for an application with Java code (its manifest then says
+#                     android:hasCode="true"); none by default
 #   -Keystore         signing key store (created as a debug key when missing)
 #   -Out              the APK to write
 #   -Install          `adb install -r` on the connected headset and start the app
@@ -31,6 +33,7 @@ param(
     [string]$AndroidManifest,
     [string]$Assets,
     [string]$NativeLibs = (Join-Path $PSScriptRoot 'libs'),
+    [string]$Dex,
     [string]$Keystore,
     [string]$Out,
     [switch]$Install,
@@ -127,6 +130,10 @@ try {
     foreach ($file in Get-ChildItem $libDir -File) {
         [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
             $zip, $file.FullName, "lib/arm64-v8a/$($file.Name)", 'Optimal') | Out-Null
+    }
+    if ($Dex) {
+        [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+            $zip, (Resolve-Path $Dex).Path, 'classes.dex', 'Optimal') | Out-Null
     }
     # Assets go to the APK asset root: Bevy's Android reader opens paths relative to it.
     # (Added here and not with "aapt2 -A", which writes backslash entry names on Windows.)
