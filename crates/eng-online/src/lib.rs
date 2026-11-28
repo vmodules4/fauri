@@ -3,7 +3,11 @@
 //! The application creates a provider's [`Matchmaker`] (EOS: `eng_online_eos::EosOnline`) and
 //! inserts it as the [`Online`] resource; the game asks it to [`find`](Matchmaker::find) a rival
 //! and gets a [`Matched`](OnlineEvent::Matched) event with a link to that rival. Without the
-//! resource the game simply has no online play.
+//! resource the game simply has no online play. Voice chat with the rival: [`Voice`].
+
+mod voice;
+
+pub use voice::{Microphone, Voice, VoiceChat, VoiceState};
 
 use std::sync::Mutex;
 

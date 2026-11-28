@@ -1,0 +1,72 @@
+//! Voice chat with the rival of an online match, without naming a provider.
+//!
+//! The application inserts the provider's [`VoiceChat`] as the [`Voice`] resource (EOS:
+//! `EosOnline::voice`); the game reads [`VoiceState`] to show who is talking and offers mute
+//! buttons. The provider decides when the voice is on: with EOS, for as long as a match found by
+//! the [`Matchmaker`](crate::Matchmaker) lasts. Without the resource the game has no voice.
+
+use std::sync::Mutex;
+
+use bevy::prelude::*;
+
+/// What the microphone of this player does.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Microphone {
+    /// Not in a voice room, or not reported yet.
+    #[default]
+    Unknown,
+    /// Recording, and hearing something.
+    Recording,
+    /// Recording silence (muted by the system, or nobody talks).
+    Silent,
+    /// No microphone, no permission, or the device failed.
+    Failed,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct VoiceState {
+    /// In a voice room (with EOS: the room of the match's lobby).
+    pub connected: bool,
+    /// The rival is in the room too.
+    pub rival_present: bool,
+    pub speaking: bool,
+    pub rival_speaking: bool,
+    /// This player's voice is not sent.
+    pub muted: bool,
+    /// The rival's voice is not played.
+    pub rival_muted: bool,
+    pub microphone: Microphone,
+}
+
+/// A provider's voice chat. Calls return at once; mute settings hold across matches.
+pub trait VoiceChat: Send {
+    fn state(&self) -> VoiceState;
+    fn set_muted(&mut self, muted: bool);
+    fn set_rival_muted(&mut self, muted: bool);
+}
+
+/// The application's voice chat.
+#[derive(Resource)]
+pub struct Voice(Mutex<Box<dyn VoiceChat>>);
+
+impl Voice {
+    pub fn new(chat: impl VoiceChat + 'static) -> Self {
+        Self(Mutex::new(Box::new(chat)))
+    }
+
+    pub fn state(&self) -> VoiceState {
+        self.0.lock().map(|chat| chat.state()).unwrap_or_default()
+    }
+
+    pub fn set_muted(&self, muted: bool) {
+        if let Ok(mut chat) = self.0.lock() {
+            chat.set_muted(muted);
+        }
+    }
+
+    pub fn set_rival_muted(&self, muted: bool) {
+        if let Ok(mut chat) = self.0.lock() {
+            chat.set_rival_muted(muted);
+        }
+    }
+}
