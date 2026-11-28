@@ -13,10 +13,12 @@
 #   -AppId            Android package id (the `package` of the manifest); used by -Install
 #   -AndroidManifest  the application's AndroidManifest.xml (see AndroidManifest.template.xml)
 #   -Assets           directory packed as the APK asset root (Bevy's Android reader opens it)
-#   -NativeLibs       extra native libraries, <dir>/arm64-v8a/*.so (default: libs/ next to this
+#   -NativeLibs       extra native libraries, <dir>/<abi>/*.so (default: libs/ next to this
 #                     script - the Khronos OpenXR loader)
 #   -Dex              classes.dex for an application with Java code (its manifest then says
 #                     android:hasCode="true"); none by default
+#   -Abi              arm64-v8a (default, the headset) or x86_64 (an Android emulator)
+#   -ApiLevel         Android API level the native code is linked for (default 29)
 #   -Keystore         signing key store (created as a debug key when missing)
 #   -Out              the APK to write
 #   -Install          `adb install -r` on the connected headset and start the app
@@ -34,6 +36,8 @@ param(
     [string]$Assets,
     [string]$NativeLibs = (Join-Path $PSScriptRoot 'libs'),
     [string]$Dex,
+    [ValidateSet('arm64-v8a', 'x86_64')][string]$Abi = 'arm64-v8a',
+    [int]$ApiLevel = 29,
     [string]$Keystore,
     [string]$Out,
     [switch]$Install,
@@ -48,7 +52,9 @@ foreach ($name in 'Workspace', 'Package', 'AppId', 'AndroidManifest', 'Assets', 
 if (-not $Library) { $Library = $Package.Replace('-', '_') }
 $Workspace = (Resolve-Path $Workspace).Path
 $xr = Split-Path $Workspace -Parent
-$apiLevel = 29
+$apiLevel = $ApiLevel
+$triple = if ($Abi -eq 'x86_64') { 'x86_64-linux-android' } else { 'aarch64-linux-android' }
+$tripleEnv = $triple.Replace('-', '_')
 
 function Find-UnityAndroid {
     Get-ChildItem 'C:\Program Files\Unity\Hub\Editor' -Directory -ErrorAction SilentlyContinue |
@@ -87,37 +93,37 @@ if ($ndk -match ' ') {
     $ndk = $junction
 }
 $toolchain = "$ndk\toolchains\llvm\prebuilt\windows-x86_64\bin"
-$clang = "$toolchain\aarch64-linux-android$apiLevel-clang.cmd"
+$clang = "$toolchain\$triple$apiLevel-clang.cmd"
 
 # --- 1. native library ------------------------------------------------------------------
-$env:CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER = $clang
-$env:CC_aarch64_linux_android = $clang
-$env:CXX_aarch64_linux_android = "$toolchain\aarch64-linux-android$apiLevel-clang++.cmd"
-$env:AR_aarch64_linux_android = "$toolchain\llvm-ar.exe"
+Set-Item "env:CARGO_TARGET_$($tripleEnv.ToUpper())_LINKER" $clang
+Set-Item "env:CC_$tripleEnv" $clang
+Set-Item "env:CXX_$tripleEnv" "$toolchain\$triple$apiLevel-clang++.cmd"
+Set-Item "env:AR_$tripleEnv" "$toolchain\llvm-ar.exe"
 $env:ANDROID_NDK_HOME = $ndk
 $env:ANDROID_NDK_ROOT = $ndk
 
 $profile = if ($Debug) { 'debug' } else { 'release' }
-$cargoArgs = @('build', '--manifest-path', $Workspace, '-p', $Package, '--lib', '--target', 'aarch64-linux-android')
+$cargoArgs = @('build', '--manifest-path', $Workspace, '-p', $Package, '--lib', '--target', $triple)
 if (-not $Debug) { $cargoArgs += '--release' }
 & cargo @cargoArgs
 if ($LASTEXITCODE) { throw 'cargo build failed' }
 $soName = "lib$Library.so"
-$so = "$xr\target\aarch64-linux-android\$profile\$soName"
+$so = "$xr\target\$triple\$profile\$soName"
 
 # --- 2. APK contents --------------------------------------------------------------------
 $stage = "$xr\target\apk"
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
-$libDir = "$stage\lib\arm64-v8a"
+$libDir = "$stage\lib\$Abi"
 New-Item -ItemType Directory -Force $libDir | Out-Null
 & "$toolchain\llvm-strip.exe" --strip-unneeded -o "$libDir\$soName" $so
 if ($LASTEXITCODE) { throw 'strip failed' }
-Copy-Item "$NativeLibs\arm64-v8a\*.so" $libDir
+Copy-Item "$NativeLibs\$Abi\*.so" $libDir
 # C++ dependencies (basis-universal and meshopt, via Jackdaw's runtime) link the NDK's shared
 # C++ library, which the APK has to carry itself.
 $needed = & "$toolchain\llvm-readelf.exe" -d "$libDir\$soName"
 if ($needed -match 'libc\+\+_shared\.so') {
-    Copy-Item "$ndk\toolchains\llvm\prebuilt\windows-x86_64\sysroot\usr\lib\aarch64-linux-android\libc++_shared.so" $libDir
+    Copy-Item "$ndk\toolchains\llvm\prebuilt\windows-x86_64\sysroot\usr\lib\$triple\libc++_shared.so" $libDir
 }
 
 $unaligned = "$stage\unaligned.apk"
@@ -129,7 +135,7 @@ $zip = [System.IO.Compression.ZipFile]::Open($unaligned, 'Update')
 try {
     foreach ($file in Get-ChildItem $libDir -File) {
         [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
-            $zip, $file.FullName, "lib/arm64-v8a/$($file.Name)", 'Optimal') | Out-Null
+            $zip, $file.FullName, "lib/$Abi/$($file.Name)", 'Optimal') | Out-Null
     }
     if ($Dex) {
         [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
