@@ -13,8 +13,9 @@
 #   -AppId            Android package id (the `package` of the manifest); used by -Install
 #   -AndroidManifest  the application's AndroidManifest.xml (see AndroidManifest.template.xml)
 #   -Assets           directory packed as the APK asset root (Bevy's Android reader opens it)
+#   -ExtraAssets      another directory added at the asset root (files kept out of the repository)
 #   -NativeLibs       extra native libraries, <dir>/<abi>/*.so (default: libs/ next to this
-#                     script - the Khronos OpenXR loader)
+#                     script - the Khronos OpenXR loader); '' for none (an app without XR)
 #   -Dex              classes.dex for an application with Java code (its manifest then says
 #                     android:hasCode="true"); none by default
 #   -Abi              arm64-v8a (default, the headset) or x86_64 (an Android emulator)
@@ -34,6 +35,7 @@ param(
     [string]$AppId,
     [string]$AndroidManifest,
     [string]$Assets,
+    [string]$ExtraAssets,
     [string]$NativeLibs = (Join-Path $PSScriptRoot 'libs'),
     [string]$Dex,
     [ValidateSet('arm64-v8a', 'x86_64')][string]$Abi = 'arm64-v8a',
@@ -118,7 +120,7 @@ $libDir = "$stage\lib\$Abi"
 New-Item -ItemType Directory -Force $libDir | Out-Null
 & "$toolchain\llvm-strip.exe" --strip-unneeded -o "$libDir\$soName" $so
 if ($LASTEXITCODE) { throw 'strip failed' }
-Copy-Item "$NativeLibs\$Abi\*.so" $libDir
+if ($NativeLibs -and (Test-Path "$NativeLibs\$Abi")) { Copy-Item "$NativeLibs\$Abi\*.so" $libDir }
 # C++ dependencies (basis-universal and meshopt, via Jackdaw's runtime) link the NDK's shared
 # C++ library, which the APK has to carry itself.
 $needed = & "$toolchain\llvm-readelf.exe" -d "$libDir\$soName"
@@ -143,10 +145,12 @@ try {
     }
     # Assets go to the APK asset root: Bevy's Android reader opens paths relative to it.
     # (Added here and not with "aapt2 -A", which writes backslash entry names on Windows.)
-    $assetRoot = (Resolve-Path $Assets).Path
-    foreach ($file in Get-ChildItem $assetRoot -File -Recurse) {
-        $name = 'assets/' + $file.FullName.Substring($assetRoot.Length + 1).Replace('\', '/')
-        [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, $name, 'Optimal') | Out-Null
+    foreach ($root in @($Assets, $ExtraAssets) | Where-Object { $_ }) {
+        $assetRoot = (Resolve-Path $root).Path
+        foreach ($file in Get-ChildItem $assetRoot -File -Recurse) {
+            $name = 'assets/' + $file.FullName.Substring($assetRoot.Length + 1).Replace('\', '/')
+            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, $name, 'Optimal') | Out-Null
+        }
     }
 } finally { $zip.Dispose() }
 

@@ -9,8 +9,8 @@
 //!
 //! Everything is non-blocking from the caller's point of view (`poll()`-style), with small
 //! background threads doing the socket work, so it can be driven from a game loop on any
-//! platform. Swapping this for a relay / Steam / Meta transport later only requires
-//! reproducing the [`Link`] surface: `send(bytes)` + `poll() -> events`.
+//! platform. [`Link`] implements `eng_net_link::Link`, so a game holding a `BoxLink` plays the
+//! same over this LAN transport or any other (EOS P2P, ...).
 
 mod discovery;
 mod link;

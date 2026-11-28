@@ -10,12 +10,7 @@ use std::{
 
 use crate::MAX_FRAME;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum LinkEvent {
-    Frame(Vec<u8>),
-    /// The peer went away (closed, crashed, cable pulled). No more events follow.
-    Closed,
-}
+pub use eng_net_link::LinkEvent;
 
 /// Accepts one incoming peer.
 pub struct Listener {
@@ -133,6 +128,20 @@ impl Link {
             }
         }
         events
+    }
+}
+
+impl eng_net_link::Link for Link {
+    fn send(&self, frame: Vec<u8>) {
+        Link::send(self, frame);
+    }
+
+    fn poll(&mut self) -> Vec<LinkEvent> {
+        Link::poll(self)
+    }
+
+    fn describe(&self) -> String {
+        self.peer.to_string()
     }
 }
 

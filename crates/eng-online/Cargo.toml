@@ -1,0 +1,9 @@
+[package]
+name = "eng-online"
+description = "Online play without naming a provider: a matchmaker that finds a rival and hands over a link to it (eng-net-link); providers (eng-online-eos) implement it."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bevy = { workspace = true }
+eng-net-link = { workspace = true }
