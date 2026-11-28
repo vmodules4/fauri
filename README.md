@@ -16,7 +16,7 @@ engine/
   crates/       крейты без OpenXR (собираются корневым workspace, Cargo.toml в корне репозитория)
   xr/           крейты OpenXR и нативного рендера (собираются XR workspace, xr/Cargo.toml)
   vendor/       bevy_mod_openxr 0.6.0 с локальными доработками ([patch.crates-io] в xr/Cargo.toml)
-  tools/        pack, asset-import, quest/ (сборка APK и замеры), check-deps.ps1
+  tools/        pack, asset-import, quest/ (сборка APK и замеры), eos-probe-android, check-deps.ps1
   docs/         xr-performance.md — журнал оптимизации рендера на Quest
 ```
 
@@ -24,7 +24,8 @@ Workspace два, и оба собирают крейты и engine, и игры
 
 * **корневой** (`Cargo.toml`): `engine/crates/*`, `engine/tools/{pack,asset-import}` и крейты игры;
   десктоп-сборка, тесты, инструменты;
-* **XR** (`xr/Cargo.toml`): `engine/xr/*` и XR-приложение игры. Отдельно, потому что OpenXR,
+* **XR и Android** (`xr/Cargo.toml`): `engine/xr/*`, проба EOS для Android
+  (`engine/tools/eos-probe-android`), XR-приложение игры и её Android-приложение без XR. Отдельно, потому что OpenXR,
   Android-тулчейн, `[patch]` на `bevy_mod_openxr` и другой набор фич Bevy (`android-native-activity`,
   `tonemapping_luts`, `ktx2`…) не должны влиять на десктоп-сборку и её `Cargo.lock`. Участники вне
   `xr/` указывают `workspace = "<путь к xr>"` в `[package]`. Крейты из `engine/crates`, которые
