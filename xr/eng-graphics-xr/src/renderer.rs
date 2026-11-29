@@ -1,82 +1,61 @@
-//! The render-world side: one frame of the native renderer, recorded into a wgpu command
-//! encoder (so wgpu submits it, in order with everything else, on its own queue).
+//! The render-world side: one XR frame, both eyes into the acquired OpenXR swapchain image,
+//! recorded into a wgpu command encoder (so wgpu submits it, in order with everything else, on
+//! its own queue); then, with SpaceWarp, the motion vectors.
 
 use ash::vk;
 use ash::vk::Handle as _;
+use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
-use bevy_mod_openxr::foveation::OxrFoveationImages;
 use bevy::render::renderer::{RenderDevice, RenderQueue};
+use bevy_mod_openxr::foveation::OxrFoveationImages;
+use bevy_mod_openxr::passthrough::OxrPassthroughLayer;
 use bevy_mod_openxr::render::OxrSwapchainIndex;
 use bevy_mod_openxr::resources::{OxrCurrentSessionConfig, OxrSwapchainImages, OxrViews};
 use bevy_mod_openxr::sky_layer::OxrSkyCube;
 use bevy_mod_openxr::space_warp::OxrSpaceWarp;
 use bevy_mod_xr::session::XrRootTransform;
-use gpu_allocator::MemoryLocation;
+use eng_graphics_native::extract::SceneFrame;
+use eng_graphics_native::pass::{DensityMaps, Pass};
+use eng_graphics_native::renderer::{Renderer, Target};
+use eng_graphics_native::retained::Retained;
+use eng_graphics_native::uniforms::FrameUniforms;
+use eng_graphics_native::{CustomShaders, NativeRenderSettings};
 
-use crate::NativeRenderSettings;
-use crate::assets::GpuAssets;
-use crate::cache::PipelineCache;
-use crate::stats::Stats;
-use crate::convert::ImageData;
-use crate::custom::CustomShaders;
-use crate::customs::Customs;
-use crate::draw::Context;
-use crate::extract::SceneFrame;
-use crate::gpu::{Buffer, Gpu, GpuImage, frame_set};
+use crate::XrRenderSettings;
 use crate::motion::MotionPass;
-use crate::materials::Materials;
-use crate::pass::{DensityMaps, Pass};
-use crate::pipelines::Pipelines;
-use crate::uniforms::{FrameUniforms, eyes};
+use crate::views::eyes;
 
 type Vulkan = wgpu::hal::api::Vulkan;
 
 /// What is built for one swapchain (one session).
-struct Target {
-    pass: Pass,
-    pipelines: Pipelines,
-    customs: Customs,
+struct Swapchain {
+    target: Target,
     images: Vec<vk::Image>,
 }
 
-pub struct Renderer {
-    gpu: Gpu,
-    assets: GpuAssets,
-    materials: Option<Materials>,
-    white: Option<GpuImage>,
-    ubo: Buffer,
-    frame_set: vk::DescriptorSet,
-    target: Option<Target>,
-    /// The device has `SHADER_F16`: the lighting math runs in half precision.
-    f16: bool,
-    lighting: u32,
-    depth_format: vk::Format,
+pub(crate) struct XrRenderer {
+    core: Renderer,
+    swapchain: Option<Swapchain>,
     motion: Option<MotionPass>,
-    cache: PipelineCache,
-    stats: Stats,
 }
 
-impl Renderer {
+impl XrRenderer {
     fn new(device: &RenderDevice, settings: &NativeRenderSettings) -> Self {
-        let mut gpu = unsafe { Gpu::new(device) };
-        let usage = vk::BufferUsageFlags::UNIFORM_BUFFER | vk::BufferUsageFlags::TRANSFER_DST;
-        let ubo = gpu.buffer(size_of::<FrameUniforms>() as u64, usage, MemoryLocation::GpuOnly, "frame");
-        // wgpu's `SHADER_F16`, or just f16 arithmetic (the Quest: no 16-bit uniform buffers).
-        let f16 = settings.half_precision
-            && (device.features().contains(wgpu::Features::SHADER_F16) || bevy_mod_openxr::graphics::vulkan::SHADER_FLOAT16.load(std::sync::atomic::Ordering::Relaxed));
-        let cache = PipelineCache::new(&gpu.device);
-        Self { gpu, assets: GpuAssets::default(), materials: None, white: None, ubo, frame_set: vk::DescriptorSet::null(), target: None, f16, lighting: settings.lighting, motion: None, depth_format: if settings.depth16 { vk::Format::D16_UNORM } else { vk::Format::D32_SFLOAT }, cache, stats: Stats::default() }
+        // The Quest computes in f16 though wgpu does not report `SHADER_F16` (no 16-bit uniform
+        // buffers); the OpenXR backend enables just `shaderFloat16`.
+        let f16 = bevy_mod_openxr::graphics::vulkan::SHADER_FLOAT16.load(std::sync::atomic::Ordering::Relaxed);
+        Self { core: Renderer::new(device, settings, f16), swapchain: None, motion: None }
     }
 
     /// (Re)builds the pass when the session's swapchain changes.
-    fn target(&mut self, images: &[vk::Image], density: Option<&OxrFoveationImages>, config: &OxrCurrentSessionConfig, samples: u32) {
+    fn swapchain(&mut self, images: &[vk::Image], density: Option<&OxrFoveationImages>, config: &OxrCurrentSessionConfig, samples: u32) {
         let density_images: Vec<vk::Image> = density.iter().flat_map(|d| d.images.iter().map(|&raw| vk::Image::from_raw(raw))).collect();
         let density = density.filter(|_| density_images.len() == images.len()).map(|d| DensityMaps { images: &density_images, size: d.size });
-        if self.target.as_ref().is_some_and(|target| target.images == images && target.pass.foveated() == density.is_some()) {
+        if self.swapchain.as_ref().is_some_and(|s| s.images == images && s.target.pass.foveated() == density.is_some()) {
             return;
         }
-        if let Some(target) = self.target.take() {
-            target.pass.destroy(&mut self.gpu);
+        if let Some(old) = self.swapchain.take() {
+            self.core.drop_target(old.target);
         }
         let format = match config.format {
             wgpu::TextureFormat::Rgba8UnormSrgb => vk::Format::R8G8B8A8_SRGB,
@@ -86,55 +65,50 @@ impl Renderer {
         let samples = vk::SampleCountFlags::from_raw(samples.max(1));
         let started = std::time::Instant::now();
         let foveated = density.as_ref().map(|d| format!(", fixed foveation (density map {}x{})", d.size.x, d.size.y));
-        let pass = unsafe { Pass::new(&mut self.gpu, images, density, format, config.resolution, samples, self.depth_format) };
-        let pipelines = unsafe { Pipelines::new(&self.gpu.device, pass.render_pass, samples, self.f16, self.lighting, self.cache.raw) };
-        if self.frame_set == vk::DescriptorSet::null() {
-            self.frame_set = frame_set(&self.gpu, pipelines.frame_layout, self.ubo.raw);
-        }
-        let customs = Customs::new(&mut self.gpu, pipelines.frame_layout, pipelines.material_layout);
+        let pass = unsafe { Pass::new(&mut self.core.gpu, images, density, format, config.resolution, samples, self.core.depth_format, 2) };
+        let target = self.core.target(pass, samples);
         info!(
             "native XR renderer: {}x{} per eye, {}x MSAA in tile memory, multiview, {} lighting{}; set up in {:.1} ms",
             config.resolution.x,
             config.resolution.y,
             samples.as_raw(),
-            if self.f16 { "f16" } else { "f32" },
+            if self.core.f16 { "f16" } else { "f32" },
             foveated.unwrap_or_default(),
             started.elapsed().as_secs_f64() * 1000.0
         );
-        self.target = Some(Target { pass, pipelines, customs, images: images.to_vec() });
+        self.swapchain = Some(Swapchain { target, images: images.to_vec() });
     }
+}
 
-    /// The 1x1 white texture shown in place of missing ones (uploaded with `cb`).
-    fn white(&mut self, cb: vk::CommandBuffer) -> vk::ImageView {
-        let data = ImageData { size: UVec2::ONE, layers: 1, cube: false, format: vk::Format::R8G8B8A8_UNORM, data: vec![255; 4] };
-        let white = self.assets.upload_standalone(&mut self.gpu, cb, &data);
-        let view = white.view;
-        self.white = Some(white);
-        view
-    }
+/// What the OpenXR session has for this frame (each missing until the session is up).
+#[derive(SystemParam)]
+pub(crate) struct Session<'w> {
+    swapchain: Option<Res<'w, OxrSwapchainImages>>,
+    density: Option<Res<'w, OxrFoveationImages>>,
+    acquired: Option<Res<'w, OxrSwapchainIndex>>,
+    config: Option<Res<'w, OxrCurrentSessionConfig>>,
+    views: Option<Res<'w, OxrViews>>,
+    root: Option<Res<'w, XrRootTransform>>,
+    warp: Option<ResMut<'w, OxrSpaceWarp>>,
+    sky_cube: Option<ResMut<'w, OxrSkyCube>>,
+    room: Option<Res<'w, OxrPassthroughLayer>>,
 }
 
 /// Render world, between OpenXR's "wait image" and "release image".
 #[allow(clippy::too_many_arguments)]
-pub fn render_frame(
-    mut renderer: Local<Option<Renderer>>,
+pub(crate) fn render_frame(
+    mut renderer: Local<Option<XrRenderer>>,
     device: Res<RenderDevice>,
     queue: Res<RenderQueue>,
-    settings: Res<NativeRenderSettings>,
+    (settings, xr): (Res<NativeRenderSettings>, Res<XrRenderSettings>),
     shaders: Res<CustomShaders>,
     mut frame: ResMut<SceneFrame>,
-    swapchain: Option<Res<OxrSwapchainImages>>,
-    density: Option<Res<OxrFoveationImages>>,
-    acquired: Option<Res<OxrSwapchainIndex>>,
-    config: Option<Res<OxrCurrentSessionConfig>>,
-    views: Option<Res<OxrViews>>,
-    root: Option<Res<XrRootTransform>>,
-    mut warp: Option<ResMut<OxrSpaceWarp>>,
-    mut sky_cube: Option<ResMut<OxrSkyCube>>,
-    room: Option<Res<bevy_mod_openxr::passthrough::OxrPassthroughLayer>>,
+    retained: Res<Retained>,
+    session: Session,
 ) {
     let started = std::time::Instant::now();
-    let renderer = renderer.get_or_insert_with(|| Renderer::new(&device, &settings));
+    let Session { swapchain, density, acquired, config, views, root, mut warp, mut sky_cube, room } = session;
+    let renderer = renderer.get_or_insert_with(|| XrRenderer::new(&device, &settings));
     let images: Vec<vk::Image> = swapchain
         .iter()
         .flat_map(|images| images.0.iter())
@@ -143,19 +117,19 @@ pub fn render_frame(
     if let Some(config) = &config
         && !images.is_empty()
     {
-        renderer.target(&images, density.as_deref(), config, settings.samples);
+        renderer.swapchain(&images, density.as_deref(), config, settings.samples);
     }
     // Until the pass exists (no swapchain yet) the captured assets wait in the frame: the app's
     // models load before the OpenXR session is up.
-    if renderer.target.is_none() {
+    if renderer.swapchain.is_none() {
         return;
     }
     let index = acquired.and_then(|a| a.0).filter(|&i| (i as usize) < images.len());
     let eyes = views.as_deref().and_then(|views| eyes(views, root.as_deref()));
     // SpaceWarp: the motion vector images of this frame, if OpenXR acquired them.
     let motion_index = warp.as_ref().and_then(|warp| warp.acquired).filter(|_| index.is_some() && eyes.is_some());
-    if let (Some(warp), Some(target), Some(_)) = (&warp, &renderer.target, motion_index) {
-        MotionPass::ensure(&mut renderer.motion, &renderer.gpu, warp, target.pipelines.frame_layout, renderer.cache.raw);
+    if let (Some(warp), Some(swapchain), Some(_)) = (&warp, &renderer.swapchain, motion_index) {
+        MotionPass::ensure(&mut renderer.motion, &renderer.core.gpu, warp, swapchain.target.pipelines.frame_layout, renderer.core.cache.raw);
     }
     let root = root.as_deref().map_or(Mat4::IDENTITY, |root| root.0.to_matrix());
     let mut warp_frame = None;
@@ -173,52 +147,38 @@ pub fn render_frame(
         encoder.as_hal_mut::<Vulkan, _, _>(|hal| {
             let Some(hal) = hal else { return };
             let cb = hal.raw_handle();
-            let renderer = &mut *renderer;
-            if renderer.materials.is_none()
-                && let Some(layout) = renderer.target.as_ref().map(|target| target.pipelines.material_layout)
-            {
-                let white = renderer.white(cb);
-                renderer.materials = Some(Materials::new(&renderer.gpu, layout, white));
+            let XrRenderer { core, swapchain, motion } = &mut *renderer;
+            let Some(swapchain) = swapchain.as_mut() else { return };
+            if !core.upload(cb, &swapchain.target, captured) {
+                return;
             }
-            let Some(materials) = renderer.materials.as_mut() else { return };
-            renderer.assets.apply(&mut renderer.gpu, cb, captured, materials);
-            let cube = sky_cube.as_deref_mut().filter(|_| settings.sky_layer);
-            let sky_layer = cube.is_some_and(|cube| crate::sky_cube::update(cube, &renderer.gpu, &renderer.assets, cb, frame.sky, Quat::from_mat4(&root)));
-            let (Some(index), Some(eyes), Some(target)) = (index, &eyes, renderer.target.as_mut()) else { return };
-            let (prev, step) = renderer.motion.as_mut().map_or((None, 1.0), |motion| motion.configure(settings.motion_debug));
-            let mut uniforms = FrameUniforms::new(eyes, settings.near, &frame, target.pass.size, prev, step);
-            uniforms.motion_test = settings.motion_test.extend(uniforms.motion_test[3]).to_array();
-            let context = Context {
-                gpu: &renderer.gpu,
-                pass: &target.pass,
-                framebuffer: target.pass.framebuffer(index),
-                pipelines: &mut target.pipelines,
-                customs: &mut target.customs,
-                shaders: &shaders,
-                materials,
-                assets: &renderer.assets,
-                ubo: &renderer.ubo,
-                frame_set: renderer.frame_set,
-                motion: renderer.motion.as_mut().zip(motion_index),
-                root,
-                // Passthrough: the room is behind the image, as the sky layer would be.
-                sky_layer: sky_layer || room.as_ref().is_some_and(|room| room.active),
-                views: [eyes[0].world_from_view, eyes[1].world_from_view],
-                motion_sky: settings.motion_debug & 1 == 0,
-                near: settings.near,
-            };
-            warp_frame = crate::draw::record(context, cb, &frame, &uniforms);
+            let cube = sky_cube.as_deref_mut().filter(|_| xr.sky_layer);
+            let sky_layer = cube.is_some_and(|cube| crate::sky_cube::update(cube, &core.gpu, &core.assets, cb, frame.sky, Quat::from_mat4(&root)));
+            let (Some(index), Some(eyes)) = (index, &eyes) else { return };
+            let (prev, step) = motion.as_mut().map_or((None, 1.0), |motion| motion.configure(xr.motion_debug));
+            let mut uniforms = FrameUniforms::new(eyes, settings.near, &frame, swapchain.target.pass.size, prev, step);
+            uniforms.motion_test = xr.motion_test.extend(uniforms.motion_test[3]).to_array();
+            let framebuffer = swapchain.target.pass.framebuffer(index);
+            // Passthrough: the room is behind the image, as the sky layer would be.
+            let behind = sky_layer || room.as_ref().is_some_and(|room| room.active);
+            let Some(drawn) = core.draw(cb, &mut swapchain.target, framebuffer, &frame, &retained, &shaders, &uniforms, behind) else { return };
+            // SpaceWarp: the same surfaces again, small, as motion vectors and depth; then the sky.
+            if let (Some(motion), Some(motion_index), Some(materials)) = (motion.as_mut(), motion_index, core.materials.as_ref()) {
+                let device = &core.gpu.device;
+                motion.begin(&core.gpu, cb, motion_index, core.frame_set());
+                for (entity, model, mesh) in drawn.surfaces(&retained, &core.groups, materials) {
+                    motion.draw(device, cb, entity, model, mesh);
+                }
+                if xr.motion_debug & 1 == 0 {
+                    motion.sky(device, cb);
+                }
+                warp_frame = Some(motion.end(device, cb, [eyes[0].world_from_view, eyes[1].world_from_view], root, settings.near));
+            }
         });
     }
     queue.submit([transition.finish(), encoder.finish()]);
     if let Some(warp) = &mut warp {
         warp.frame = warp_frame;
     }
-    let renderer = &mut *renderer;
-    renderer.stats.end_frame(started, settings.log_cpu_time, &renderer.gpu, &device, &mut renderer.cache);
-    renderer.assets.end_frame(&mut renderer.gpu);
-    if let Some(materials) = &mut renderer.materials {
-        materials.end_frame(&renderer.gpu);
-    }
-    renderer.gpu.end_frame();
+    renderer.core.end_frame(started, &settings, &device);
 }

@@ -7,12 +7,13 @@ use bevy::{
     prelude::*,
     render::{
         RenderPlugin,
-        settings::{Backends, WgpuSettings},
+        settings::{Backends, WgpuFeatures, WgpuSettings},
     },
     window::{PresentMode, WindowResolution},
 };
 
-pub(crate) fn plugins(title: String, size: (u32, u32), vsync: bool, dev_assets: &str) -> PluginGroupBuilder {
+/// `native`: the native renderer draws (Vulkan, with multiview).
+pub(crate) fn plugins(title: String, size: (u32, u32), vsync: bool, dev_assets: &str, native: bool) -> PluginGroupBuilder {
     editor_link(
         DefaultPlugins
             .set(WindowPlugin {
@@ -26,7 +27,11 @@ pub(crate) fn plugins(title: String, size: (u32, u32), vsync: bool, dev_assets: 
             })
             .set(AssetPlugin { file_path: asset_dir(dev_assets), ..default() })
             .set(RenderPlugin {
-                render_creation: WgpuSettings { backends: Some(graphics_backends()), ..default() }.into(),
+                render_creation: if native {
+                    WgpuSettings { backends: Some(Backends::VULKAN), features: WgpuFeatures::MULTIVIEW, ..default() }.into()
+                } else {
+                    WgpuSettings { backends: Some(graphics_backends()), ..default() }.into()
+                },
                 ..default()
             }),
     )

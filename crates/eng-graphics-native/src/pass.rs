@@ -1,16 +1,13 @@
-//! The one render pass of a frame: both eyes at once (multiview, the swapchain's two array
+//! The one render pass of a frame: every view at once (multiview: an XR swapchain's two array
 //! layers), MSAA colour and depth that never leave tile memory, resolved straight into the
-//! OpenXR swapchain image at the end of the pass.
+//! target's image (a window's, an XR swapchain's) at the end of the pass.
 
 use ash::vk;
 use bevy::math::UVec2;
 
 use crate::gpu::{Gpu, GpuImage};
 
-/// Both eyes.
-const VIEW_MASK: u32 = 0b11;
-
-/// Fixed foveation: the fragment density map OpenXR made for each swapchain image (same order),
+/// Fixed foveation: a fragment density map for each swapchain image (same order; OpenXR makes them),
 /// 2 layers of `R8G8_UNORM`, kept in `FRAGMENT_DENSITY_MAP_OPTIMAL_EXT` layout.
 pub struct DensityMaps<'a> {
     pub images: &'a [vk::Image],
@@ -31,8 +28,10 @@ pub struct Pass {
 
 impl Pass {
     /// # Safety
-    /// `swapchain` are the session's swapchain images (2 layers each, `format`), `density` their
-    /// density maps if the swapchain is foveated.
+    /// `swapchain` are the session's swapchain images (`views` layers each, `format`), `density`
+    /// their density maps if the swapchain is foveated. A window passes no images and makes its
+    /// framebuffers with [`Pass::window_framebuffer`].
+    #[allow(clippy::too_many_arguments)]
     pub unsafe fn new(
         gpu: &mut Gpu,
         swapchain: &[vk::Image],
@@ -41,6 +40,7 @@ impl Pass {
         size: UVec2,
         samples: vk::SampleCountFlags,
         depth_format: vk::Format,
+        views: u32,
     ) -> Self {
         let multisampled = samples != vk::SampleCountFlags::TYPE_1;
         let attachment = |format: vk::Format, samples: vk::SampleCountFlags| {
@@ -53,8 +53,8 @@ impl Pass {
                 .stencil_store_op(vk::AttachmentStoreOp::DONT_CARE)
                 .initial_layout(vk::ImageLayout::UNDEFINED)
         };
-        // The swapchain image: everything in it is redrawn, only the result is stored, and it
-        // stays in the layout OpenXR and wgpu expect it in.
+        // The target image: everything in it is redrawn, only the result is stored, and it stays
+        // in the layout its owner (wgpu, OpenXR) expects it in.
         let output = attachment(format, vk::SampleCountFlags::TYPE_1)
             .load_op(if multisampled { vk::AttachmentLoadOp::DONT_CARE } else { vk::AttachmentLoadOp::CLEAR })
             .store_op(vk::AttachmentStoreOp::STORE)
@@ -94,7 +94,7 @@ impl Pass {
             .src_stage_mask(stages)
             .dst_stage_mask(stages)
             .dst_access_mask(vk::AccessFlags::COLOR_ATTACHMENT_WRITE | vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_WRITE);
-        let masks = [VIEW_MASK];
+        let masks = [(1u32 << views) - 1];
         let mut multiview = vk::RenderPassMultiviewCreateInfo::default().view_masks(&masks).correlation_masks(&masks);
         let mut info = vk::RenderPassCreateInfo::default()
             .attachments(&attachments)
@@ -112,7 +112,7 @@ impl Pass {
                 .format(format)
                 .extent(vk::Extent3D { width: size.x, height: size.y, depth: 1 })
                 .mip_levels(1)
-                .array_layers(2)
+                .array_layers(views)
                 .samples(samples)
                 .usage(usage | vk::ImageUsageFlags::TRANSIENT_ATTACHMENT)
         };
@@ -150,6 +150,20 @@ impl Pass {
             })
             .collect();
         Self { render_pass, size, color, depth, density: density.is_some(), targets }
+    }
+
+    /// A framebuffer whose output is `view` (a window's image of this pass's size and format).
+    /// The caller destroys it once the GPU is done with it.
+    ///
+    /// # Safety
+    /// `view` is a live image view of this device, of the pass's size and format.
+    pub unsafe fn window_framebuffer(&self, gpu: &Gpu, view: vk::ImageView) -> vk::Framebuffer {
+        let views = match &self.color {
+            Some(color) => vec![color.view, self.depth.view, view],
+            None => vec![view, self.depth.view],
+        };
+        let info = vk::FramebufferCreateInfo::default().render_pass(self.render_pass).attachments(&views).width(self.size.x).height(self.size.y).layers(1);
+        unsafe { gpu.device.create_framebuffer(&info, None).expect("framebuffer") }
     }
 
     pub fn foveated(&self) -> bool {

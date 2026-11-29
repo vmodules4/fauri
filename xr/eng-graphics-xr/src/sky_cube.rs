@@ -8,8 +8,8 @@ use ash::vk::Handle as _;
 use bevy::prelude::*;
 use bevy_mod_openxr::sky_layer::OxrSkyCube;
 
-use crate::assets::GpuAssets;
-use crate::gpu::Gpu;
+use eng_graphics_native::assets::GpuAssets;
+use eng_graphics_native::gpu::Gpu;
 
 fn barrier(gpu: &Gpu, cb: vk::CommandBuffer, image: vk::Image, from: vk::ImageLayout, to: vk::ImageLayout) {
     let range = vk::ImageSubresourceRange::default().aspect_mask(vk::ImageAspectFlags::COLOR).level_count(1).layer_count(6);

@@ -1,14 +1,13 @@
 //! What the native renderer needs from the app's world, copied out of it each frame.
 //!
 //! Mesh, image and material data is converted when an asset appears or changes (before Bevy's
-//! own extraction can drop the CPU copy of render-only images); the draw list, lights and sky
-//! are read every frame.
+//! own extraction can drop the CPU copy of render-only images); lights, sky and custom draws are
+//! read every frame. `StandardMaterial` draws are kept between frames (`retained`).
 
 use bevy::asset::{AssetEvent, RenderAssetUsages};
 use bevy::light::Skybox;
 use bevy::prelude::*;
 use bevy::render::Extract;
-use bevy_mod_xr::camera::XrCamera;
 
 use crate::convert::{ImageData, MeshData, image_data, mesh_data};
 use crate::custom::CustomDraw;
@@ -22,18 +21,9 @@ pub struct Captured {
     pub materials: Vec<(AssetId<StandardMaterial>, Option<MaterialData>)>,
 }
 
-pub struct DrawItem {
-    /// Main-world entity: tells the objects apart from frame to frame (motion vectors).
-    pub entity: Entity,
-    pub mesh: AssetId<Mesh>,
-    pub material: AssetId<StandardMaterial>,
-    pub model: Mat4,
-}
-
 /// The frame to draw, in the render world.
 #[derive(Resource, Default)]
 pub struct SceneFrame {
-    pub draws: Vec<DrawItem>,
     /// Draws of materials registered with `add_native_material`.
     pub custom: Vec<CustomDraw>,
     /// Joint matrices of skinned custom draws (`CustomDraw::joints` index into it).
@@ -42,17 +32,21 @@ pub struct SceneFrame {
     pub lights: Vec<(Vec3, Vec3)>,
     pub ambient: Vec3,
     pub sky: Option<(AssetId<Image>, f32)>,
+    /// A window's camera (`NativeView`): world from view, vertical field of view, near plane.
+    pub camera: Option<(Mat4, f32, f32)>,
     pub captured: Captured,
 }
+
+/// A camera the native renderer draws from: its sky is drawn, and a window target takes its
+/// pose and field of view. The XR target marks the eyes' cameras itself. A window's Bevy camera
+/// should see nothing of its own (a render layer no entity is on).
+#[derive(Component, Clone, Copy, Default)]
+pub struct NativeView;
 
 /// Materials lit per vertex instead of per pixel: flat plates, where the light barely varies
 /// across a triangle. Their pixels then cost a texture sample instead of the lighting model.
 #[derive(Resource, Default)]
 pub struct VertexLitMaterials(pub bevy::platform::collections::HashSet<AssetId<StandardMaterial>>);
-
-/// Main world: show the room around the player (the headset's cameras) instead of the sky.
-#[derive(Resource, Default, Clone, Copy, PartialEq, Eq)]
-pub struct Passthrough(pub bool);
 
 /// Hands captured assets from the main world to the render world (the same `Arc` in both).
 #[derive(Resource, Clone, Default)]
@@ -128,17 +122,15 @@ pub fn capture_assets(
     }
 }
 
-/// Render world, `ExtractSchedule`: the frame's draw list, lights and sky. Runs before the
+/// Render world, `ExtractSchedule`: the frame's lights and sky. Runs before the
 /// custom materials' extraction (which appends to the cleared lists).
 pub fn extract_frame(
     mut frame: ResMut<SceneFrame>,
     queue: Res<CapturedQueue>,
-    draws: Extract<Query<(Entity, &GlobalTransform, &Mesh3d, &MeshMaterial3d<StandardMaterial>, &InheritedVisibility)>>,
     lights: Extract<Query<(&GlobalTransform, &DirectionalLight)>>,
-    sky: Extract<Query<&Skybox, With<XrCamera>>>,
+    sky: Extract<Query<&Skybox, With<NativeView>>>,
+    camera: Extract<Query<(&GlobalTransform, &Projection), With<NativeView>>>,
     ambient: Extract<Option<Res<GlobalAmbientLight>>>,
-    passthrough: Extract<Option<Res<Passthrough>>>,
-    room: Option<ResMut<bevy_mod_openxr::passthrough::OxrPassthroughLayer>>,
 ) {
     // Appended: what the renderer could not take yet (no session) waits for it.
     let new = std::mem::take(&mut *queue.0.lock().unwrap());
@@ -147,22 +139,17 @@ pub fn extract_frame(
     frame.captured.materials.extend(new.materials);
     frame.custom.clear();
     frame.joints.clear();
-    frame.draws.clear();
-    frame.draws.extend(draws.iter().filter(|(.., visible)| visible.get()).map(|(entity, transform, mesh, material, _)| DrawItem {
-        entity,
-        mesh: mesh.id(),
-        material: material.id(),
-        model: transform.to_matrix(),
-    }));
     frame.lights = lights
         .iter()
         .map(|(transform, light)| (transform.back().as_vec3(), light.color.to_linear().to_vec3() * light.illuminance))
         .collect();
     frame.ambient = ambient.as_ref().map(|a| a.color.to_linear().to_vec3() * a.brightness).unwrap_or(Vec3::ZERO);
-    // Passthrough: asked of the compositor; the renderer follows once it is shown.
-    let wanted = passthrough.as_ref().is_some_and(|passthrough| passthrough.0);
-    if let Some(mut room) = room.filter(|room| room.wanted != wanted) {
-        room.wanted = wanted;
-    }
+    frame.camera = camera.iter().next().map(|(transform, projection)| {
+        let (fov, near) = match projection {
+            Projection::Perspective(perspective) => (perspective.fov, perspective.near),
+            _ => (std::f32::consts::FRAC_PI_4, 0.1),
+        };
+        (transform.to_matrix(), fov, near)
+    });
     frame.sky = sky.iter().next().and_then(|sky| Some((sky.image.as_ref()?.id(), sky.brightness)));
 }

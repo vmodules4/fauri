@@ -11,6 +11,8 @@ pub struct ShellArgs {
     pub perf: bool,
     /// `--windowed <w>x<h>`.
     pub size: Option<(u32, u32)>,
+    /// `--native`: the native Vulkan renderer instead of Bevy's, where the device has Vulkan.
+    pub native: bool,
     pub(crate) automation: Automation,
 }
 
@@ -25,6 +27,7 @@ impl ShellArgs {
             let mut value = || args.next().unwrap_or_else(|| panic!("{flag} needs a value"));
             match flag.as_str() {
                 "--perf" => shell.perf = true,
+                "--native" => shell.native = true,
                 "--windowed" => {
                     let text = value();
                     let (w, h) = text.split_once('x').expect("--windowed expects WxH");

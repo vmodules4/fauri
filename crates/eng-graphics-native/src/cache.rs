@@ -1,5 +1,6 @@
-//! Pipelines compiled on an earlier run, kept in the app's own storage (`pipelines.bin`):
-//! creating the pass's pipelines from scratch costs ~180 ms, spread over the first frames.
+//! Pipelines compiled on an earlier run, kept in a file the platform chooses
+//! (`NativeRenderSettings::pipeline_cache`): creating the pass's pipelines from scratch costs
+//! ~180 ms on the Quest, ~85 ms on a desktop GPU, spread over the first frames.
 //! The driver checks the data's header and starts empty if it came from another driver.
 
 use std::path::PathBuf;
@@ -15,15 +16,14 @@ pub struct PipelineCache {
 }
 
 impl PipelineCache {
-    pub fn new(device: &ash::Device) -> Self {
-        let path = file();
+    pub fn new(device: &ash::Device, path: Option<PathBuf>) -> Self {
         let data = path.as_ref().and_then(|path| std::fs::read(path).ok()).unwrap_or_default();
         let info = vk::PipelineCacheCreateInfo::default().initial_data(&data);
         let raw = unsafe { device.create_pipeline_cache(&info, None) }
             .or_else(|_| unsafe { device.create_pipeline_cache(&vk::PipelineCacheCreateInfo::default(), None) })
             .expect("pipeline cache");
         if !data.is_empty() {
-            info!("native XR renderer: pipeline cache loaded ({} KB)", data.len() / 1024);
+            info!("native renderer: pipeline cache loaded ({} KB)", data.len() / 1024);
         }
         Self { raw, path, saved: data.len() }
     }
@@ -37,20 +37,10 @@ impl PipelineCache {
         }
         match std::fs::write(path, &data) {
             Ok(()) => {
-                info!("native XR renderer: pipeline cache saved ({} KB)", data.len() / 1024);
+                info!("native renderer: pipeline cache saved ({} KB)", data.len() / 1024);
                 self.saved = data.len();
             }
-            Err(error) => warn!("native XR renderer: pipeline cache not saved: {error}"),
+            Err(error) => warn!("native renderer: pipeline cache not saved: {error}"),
         }
     }
-}
-
-/// The app's internal storage on Android; elsewhere the cache only lives for the run.
-fn file() -> Option<PathBuf> {
-    #[cfg(target_os = "android")]
-    {
-        bevy::android::ANDROID_APP.get()?.internal_data_path().map(|dir| dir.join("pipelines.bin"))
-    }
-    #[cfg(not(target_os = "android"))]
-    None
 }

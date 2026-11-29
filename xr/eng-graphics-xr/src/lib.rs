@@ -1,74 +1,35 @@
-//! Native Vulkan renderer for the XR shell.
+//! The native renderer's XR target: the OpenXR views.
 //!
-//! Bevy's renderer draws each eye with its own camera, in several render passes, into an
-//! intermediate texture that is then copied to the OpenXR swapchain. On the Quest's tiled GPU
-//! every pass boundary writes the (multisampled) tiles out to memory and reads them back, and
-//! everything is drawn twice. This draws the same scene in one render pass per frame:
-//!
-//! * both eyes at once (multiview: one draw call per object, into the swapchain's two layers);
-//! * MSAA colour and depth that live only in tile memory (lazily allocated, never stored),
-//!   resolved straight into the swapchain image at the end of the pass;
-//! * no intermediate texture, no copy.
-//!
-//! It uses the Vulkan device wgpu created (`as_hal`) and records into a wgpu command encoder, so
-//! the app, its assets and OpenXR session stay Bevy's. What it draws: every entity with a
-//! `Mesh3d` and a `StandardMaterial` (lit like Bevy's PBR with directional lights, ambient
-//! light and emission), the camera's `Skybox`, and materials with their own shaders that are
-//! registered with a WGSL port by the crate that owns them (`NativeMaterialApp::add_native_material`).
+//! The renderer itself is `eng_graphics_native` (shared with flat screens). This adds what only
+//! XR has: both eyes in one multiview pass straight into the OpenXR swapchain, the eyes' poses
+//! and fields of view from OpenXR, fixed foveation (the swapchain's fragment density maps), the
+//! sky as a compositor layer, passthrough, and Application SpaceWarp (a motion vector pass, so
+//! the compositor extrapolates every other frame). Bevy's XR cameras stay (they carry the poses
+//! and the sky) but do not render.
 
-mod assets;
-mod cache;
-mod convert;
-mod custom;
-mod customs;
-mod draw;
-mod extract;
-mod gpu;
-mod material;
-mod materials;
-mod mips;
 mod motion;
 mod motion_pipeline;
-mod pass;
-mod pipelines;
 mod renderer;
 mod sky_cube;
-mod shaders;
-mod spirv;
-mod stats;
-mod uniforms;
+mod views;
 
 use bevy::prelude::*;
-use bevy::render::{ExtractSchedule, Render, RenderApp};
+use bevy::render::{Extract, ExtractSchedule, Render};
 use bevy_mod_xr::camera::XrCamera;
 use bevy_mod_xr::session::XrRenderSystems;
+use eng_graphics_native::NativeView;
 
-pub use custom::{CustomState, NativeMaterialApp, NativeMaterialDesc, std140};
-pub use shaders::validate_custom_shader;
-pub use material::{Blend, Cull};
-
-use custom::CustomShaders;
-pub use extract::{Passthrough, VertexLitMaterials};
-use extract::{CapturedQueue, SceneFrame};
+pub use eng_graphics_native::NativeRenderSettings;
 
 /// Draw the XR views with the native renderer instead of Bevy's.
 pub struct NativeRenderPlugin {
     pub settings: NativeRenderSettings,
+    pub xr: XrRenderSettings,
 }
 
-#[derive(Resource, Clone, Copy, Debug)]
-pub struct NativeRenderSettings {
-    /// MSAA samples (1, 2 or 4); they never leave tile memory.
-    pub samples: u32,
-    /// Near clipping plane (metres).
-    pub near: f32,
-    /// Lighting math in half precision where the device supports it.
-    pub half_precision: bool,
-    /// Lighting simplifications, 0 (Bevy's model) to 3 (see `shaders/standard.wgsl`).
-    pub lighting: u32,
-    /// 16-bit depth instead of 32-bit float: at 4x MSAA the GPU's tiles hold a third more pixels
-    /// (48 tiles a frame instead of 63). Precise to 0.1 mm at arm's length, 3 cm at 10 m.
-    pub depth16: bool,
+/// What only the XR target has.
+#[derive(Resource, Clone, Copy, Debug, Default)]
+pub struct XrRenderSettings {
     /// The sky as a compositor layer of its own instead of pixels of this renderer's image.
     pub sky_layer: bool,
     /// Application SpaceWarp: draw motion vectors, so that the compositor extrapolates every
@@ -80,40 +41,29 @@ pub struct NativeRenderSettings {
     /// Debugging: a motion added to every motion vector (to see which way the compositor
     /// takes each axis).
     pub motion_test: Vec3,
-    /// Log the renderer's CPU time per frame every 5 seconds.
-    pub log_cpu_time: bool,
 }
 
-impl Default for NativeRenderSettings {
-    fn default() -> Self {
-        Self { samples: 4, near: 0.05, half_precision: true, lighting: 3, depth16: true, sky_layer: false, space_warp: false, motion_debug: 0, motion_test: Vec3::ZERO, log_cpu_time: false }
-    }
-}
+/// Main world: show the room around the player (the headset's cameras) instead of the sky.
+#[derive(Resource, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Passthrough(pub bool);
 
 impl Plugin for NativeRenderPlugin {
     fn build(&self, app: &mut App) {
-        let queue = CapturedQueue::default();
-        app.insert_resource(queue.clone()).init_resource::<VertexLitMaterials>().init_resource::<Passthrough>().add_systems(Last, (extract::capture_assets, bevy_cameras_off));
-        let Some(render_app) = app.get_sub_app_mut(RenderApp) else {
+        app.init_resource::<Passthrough>().add_systems(Last, (bevy_cameras_off, mark_views));
+        let Some(render_app) = eng_graphics_native::install(app, &self.settings) else {
             warn!("native XR renderer: no render app");
             return;
         };
         for set in IDLE_BEVY_SETS {
             render_app.configure_sets(Render, set.run_if(|| false));
         }
-        if self.settings.space_warp {
+        if self.xr.space_warp {
             render_app.init_resource::<bevy_mod_openxr::space_warp::OxrSpaceWarpRequest>();
         }
         render_app
-            .insert_resource(queue)
-            .insert_resource(self.settings)
-            .init_resource::<SceneFrame>()
-            .init_resource::<CustomShaders>()
-            .add_systems(ExtractSchedule, extract::extract_frame)
-            .add_systems(
-                Render,
-                renderer::render_frame.after(XrRenderSystems::PreRender).before(XrRenderSystems::PostRender),
-            );
+            .insert_resource(self.xr)
+            .add_systems(ExtractSchedule, extract_passthrough)
+            .add_systems(Render, renderer::render_frame.after(XrRenderSystems::PreRender).before(XrRenderSystems::PostRender));
     }
 }
 
@@ -132,5 +82,20 @@ fn bevy_cameras_off(mut cameras: Query<&mut Camera, With<XrCamera>>) {
         if camera.is_active {
             camera.is_active = false;
         }
+    }
+}
+
+/// The eyes' cameras are what the native renderer draws from (their sky).
+fn mark_views(mut commands: Commands, cameras: Query<Entity, (With<XrCamera>, Without<NativeView>)>) {
+    for camera in &cameras {
+        commands.entity(camera).insert(NativeView);
+    }
+}
+
+/// Passthrough: asked of the compositor; the renderer follows once it is shown.
+fn extract_passthrough(passthrough: Extract<Option<Res<Passthrough>>>, room: Option<ResMut<bevy_mod_openxr::passthrough::OxrPassthroughLayer>>) {
+    let wanted = passthrough.as_ref().is_some_and(|passthrough| passthrough.0);
+    if let Some(mut room) = room.filter(|room| room.wanted != wanted) {
+        room.wanted = wanted;
     }
 }

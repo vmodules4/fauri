@@ -9,7 +9,7 @@ mod text;
 use bevy::prelude::*;
 use eng_input_core::{InteractPlugin, InteractState, Interactable, Interaction3d};
 
-pub use highlight::{HOVER_OUTLINE_NATIVE_WGSL, Highlight, HoverOutlineMaterial, OutlineUniform};
+pub use highlight::{Highlight, HoverOutlineMaterial, OutlineUniform};
 pub use text::{Label3d, TextAlign, TextMesher};
 
 pub struct Ui3dPlugin {

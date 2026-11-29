@@ -1,6 +1,6 @@
 [package]
 name = "eng-graphics-xr"
-description = "Native Vulkan renderer for the XR shell: both eyes in one multiview render pass with tile-resident MSAA, straight into the OpenXR swapchain."
+description = "The native renderer's XR target (eng-graphics-native draws): both eyes in one multiview pass straight into the OpenXR swapchain, eye poses, fixed foveation, sky layer, passthrough, Application SpaceWarp."
 workspace = "../../../xr"
 version.workspace = true
 edition.workspace = true
@@ -9,10 +9,10 @@ edition.workspace = true
 bevy = { workspace = true }
 bevy_mod_xr = { workspace = true }
 bevy_mod_openxr = { workspace = true }
+eng-graphics-native = { workspace = true }
 # The same versions wgpu 29 / wgpu-hal 29 use, so their raw handles are these types.
 wgpu = "29"
 ash = "0.38"
-gpu-allocator = { version = "0.28", default-features = false, features = ["vulkan"] }
 naga = { version = "29", features = ["wgsl-in", "spv-out"] }
 bytemuck = { version = "1", features = ["derive"] }
 openxr = "0.21"

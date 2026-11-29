@@ -25,6 +25,8 @@ pub struct MeshData {
     pub vertices: Vec<Vertex>,
     pub skin: Option<Vec<SkinVertex>>,
     pub indices: Vec<u32>,
+    /// Bounding sphere: centre (xyz) and radius (w), local space.
+    pub sphere: Vec4,
 }
 
 pub struct ImageData {
@@ -70,7 +72,10 @@ pub fn mesh_data(mesh: &Mesh) -> Option<MeshData> {
         Some(Indices::U32(indices)) => indices.clone(),
         None => (0..vertices.len() as u32).collect(),
     };
-    (!indices.is_empty()).then_some(MeshData { vertices, skin, indices })
+    let (min, max) = positions.iter().fold((Vec3::MAX, Vec3::MIN), |(min, max), &p| (min.min(Vec3::from(p)), max.max(Vec3::from(p))));
+    let center = (min + max) * 0.5;
+    let radius = positions.iter().map(|&p| Vec3::from(p).distance(center)).fold(0.0, f32::max);
+    (!indices.is_empty()).then_some(MeshData { vertices, skin, indices, sphere: center.extend(radius) })
 }
 
 pub fn image_data(image: &Image) -> Option<ImageData> {

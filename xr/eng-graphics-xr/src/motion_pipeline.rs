@@ -2,9 +2,10 @@
 
 use ash::vk;
 
-use crate::convert::Vertex;
-use crate::shaders::MOTION;
-use crate::spirv::spirv;
+use eng_graphics_native::convert::Vertex;
+/// The motion vector shaders (SpaceWarp).
+const MOTION: &str = include_str!("shaders/motion.wgsl");
+use eng_graphics_native::spirv::spirv;
 
 /// `sky`: the background's pipeline (its own entry points, no vertices, depth only tested).
 pub unsafe fn pipeline(device: &ash::Device, render_pass: vk::RenderPass, layout: vk::PipelineLayout, cache: vk::PipelineCache, sky: bool) -> vk::Pipeline {
@@ -45,4 +46,17 @@ pub unsafe fn pipeline(device: &ash::Device, render_pass: vk::RenderPass, layout
         .layout(layout)
         .render_pass(render_pass);
     unsafe { device.create_graphics_pipelines(cache, &[info], None).expect("motion pipeline")[0] }
+}
+
+#[cfg(test)]
+mod tests {
+    use eng_graphics_native::spirv::spirv;
+
+    /// Compiled at start-up on the headset; this catches its errors on the PC.
+    #[test]
+    fn motion_shaders_compile() {
+        for (stage, entry) in [(naga::ShaderStage::Vertex, "vertex"), (naga::ShaderStage::Fragment, "fragment"), (naga::ShaderStage::Vertex, "vertex_sky"), (naga::ShaderStage::Fragment, "fragment_sky")] {
+            spirv(super::MOTION, stage, entry);
+        }
+    }
 }

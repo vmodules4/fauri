@@ -4,7 +4,6 @@
 
 const STANDARD: &str = include_str!("shaders/standard.wgsl");
 pub(crate) const SKY: &str = include_str!("shaders/sky.wgsl");
-pub(crate) const MOTION: &str = include_str!("shaders/motion.wgsl");
 pub(crate) const CUSTOM_PRELUDE: &str = include_str!("shaders/custom_prelude.wgsl");
 pub(crate) const CUSTOM_SKIN: &str = include_str!("shaders/custom_skin.wgsl");
 
@@ -34,16 +33,15 @@ pub fn validate_custom_shader(shader: &str, skinned: bool) {
 mod tests {
     use crate::spirv::spirv;
 
-    /// The shaders are compiled at start-up on the headset; this catches their errors on the PC.
+    /// The shaders are compiled at start-up (on a headset, a phone); this catches their errors on
+    /// the PC.
     #[test]
     fn shaders_compile() {
-        let sources = [super::standard(true, 3), super::standard(false, 3), super::standard(true, 2), super::standard(true, 0), super::SKY.to_owned(), super::MOTION.to_owned()];
+        let sources = [super::standard(true, 3), super::standard(false, 3), super::standard(true, 2), super::standard(true, 0), super::SKY.to_owned()];
         for source in sources {
             spirv(&source, naga::ShaderStage::Vertex, "vertex");
             spirv(&source, naga::ShaderStage::Fragment, "fragment");
         }
-        spirv(super::MOTION, naga::ShaderStage::Vertex, "vertex_sky");
-        spirv(super::MOTION, naga::ShaderStage::Fragment, "fragment_sky");
         for f16 in [true, false] {
             spirv(&super::standard(f16, 3), naga::ShaderStage::Fragment, "fragment_masked");
             spirv(&super::standard(f16, 3), naga::ShaderStage::Fragment, "fragment_opaque");

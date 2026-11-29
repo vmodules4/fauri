@@ -30,7 +30,7 @@ impl Stats {
     pub fn end_frame(&mut self, started: Instant, log_cpu_time: bool, gpu: &Gpu, device: &RenderDevice, cache: &mut PipelineCache) {
         self.frames += 1;
         self.cpu += started.elapsed();
-        if self.frames % REPORT_FRAMES == 0 {
+        if self.frames.is_multiple_of(REPORT_FRAMES) {
             if log_cpu_time {
                 info!("cputime: native renderer {:.2} ms per frame", self.cpu.as_secs_f64() * 1000.0 / REPORT_FRAMES as f64);
             }
@@ -39,7 +39,7 @@ impl Stats {
         if self.frames == STARTUP_FRAMES {
             startup(gpu, device);
         }
-        if self.frames == STARTUP_FRAMES || self.frames % SAVE_FRAMES == 0 {
+        if self.frames == STARTUP_FRAMES || self.frames.is_multiple_of(SAVE_FRAMES) {
             cache.save(&gpu.device);
         }
     }
@@ -47,11 +47,11 @@ impl Stats {
 
 fn startup(gpu: &Gpu, device: &RenderDevice) {
     let ms = |counter: &AtomicU64| counter.load(Ordering::Relaxed) as f64 / 1000.0;
-    info!("native XR renderer: shaders compiled in {:.1} ms, pipelines created in {:.1} ms", ms(&COMPILE_MICROS), ms(&PIPELINE_MICROS));
+    info!("native renderer: shaders compiled in {:.1} ms, pipelines created in {:.1} ms", ms(&COMPILE_MICROS), ms(&PIPELINE_MICROS));
     let mb = |bytes: u64| bytes as f64 / 1048576.0;
     let report = gpu.allocator.generate_report();
     info!(
-        "native XR renderer: GPU memory {:.1} MB used of {:.1} MB reserved in {} blocks",
+        "native renderer: GPU memory {:.1} MB used of {:.1} MB reserved in {} blocks",
         mb(report.total_allocated_bytes),
         mb(report.total_capacity_bytes),
         report.blocks.len()

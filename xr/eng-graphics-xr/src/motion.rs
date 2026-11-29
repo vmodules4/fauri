@@ -2,14 +2,14 @@
 //! and depth (surfaces, then the background) into the two swapchains OpenXR made for them (`OxrSpaceWarp`). With them
 //! the compositor extrapolates every other frame, and this renderer draws half as many.
 
-use std::collections::HashMap;
+use bevy::platform::collections::HashMap;
 
 use ash::vk;
 use ash::vk::Handle as _;
 use bevy::prelude::*;
 use bevy_mod_openxr::space_warp::{MOTION_FORMAT, OxrSpaceWarp, OxrSpaceWarpFrame};
 
-use crate::gpu::Gpu;
+use eng_graphics_native::gpu::Gpu;
 use crate::motion_pipeline::pipeline;
 
 /// Per draw: where the object is and where it was a frame ago.

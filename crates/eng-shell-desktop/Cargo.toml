@@ -1,6 +1,6 @@
 [package]
 name = "eng-shell-desktop"
-description = "Desktop application shell: window and graphics backend, camera with a mouse / touch pointer, scripted pointer and screenshots for testing, frame and allocation measurements; the game adds its plugins through a hook."
+description = "Flat-screen application shell (desktop, phones): window and graphics backend or the native renderer (--native, where there is Vulkan), camera with a mouse / touch pointer, scripted pointer and screenshots for testing, frame and allocation measurements; the game adds its plugins through a hook."
 version.workspace = true
 edition.workspace = true
 
@@ -16,3 +16,4 @@ eng-input-core = { workspace = true }
 eng-input-desktop = { workspace = true }
 eng-app-screens = { workspace = true }
 eng-assets-core = { workspace = true }
+eng-graphics-native = { workspace = true }

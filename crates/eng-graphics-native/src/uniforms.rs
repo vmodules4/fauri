@@ -1,9 +1,7 @@
-//! The per-frame uniforms: both eyes' matrices, lights, sky.
+//! The per-frame uniforms: both views' matrices (a window draws one, both the same), lights,
+//! sky.
 
 use bevy::prelude::*;
-use bevy_mod_openxr::resources::OxrViews;
-use bevy_mod_xr::camera::{Fov, calculate_projection};
-use bevy_mod_xr::session::XrRootTransform;
 
 use crate::extract::SceneFrame;
 
@@ -24,7 +22,41 @@ pub struct FrameUniforms {
     pub motion_test: [f32; 4],
 }
 
-/// One eye: where it is in the world and its field of view.
+/// A view's field of view: the angles (radians) of its edges from straight ahead; left and down
+/// are negative.
+#[derive(Clone, Copy, Debug)]
+pub struct Fov {
+    pub angle_left: f32,
+    pub angle_right: f32,
+    pub angle_down: f32,
+    pub angle_up: f32,
+}
+
+impl Fov {
+    /// A window's: `vertical` field of view, `aspect` width / height.
+    pub fn symmetric(vertical: f32, aspect: f32) -> Self {
+        let up = vertical * 0.5;
+        let right = (up.tan() * aspect).atan();
+        Self { angle_left: -right, angle_right: right, angle_down: -up, angle_up: up }
+    }
+
+    /// Reversed-depth projection with the far plane at infinity (as Bevy's): depth 1 at `near`,
+    /// 0 at infinity.
+    pub fn projection(&self, near: f32) -> Mat4 {
+        let (left, right) = (self.angle_left.tan(), self.angle_right.tan());
+        let (down, up) = (self.angle_down.tan(), self.angle_up.tan());
+        let (width, height) = (right - left, up - down);
+        Mat4::from_cols(
+            Vec4::new(2.0 / width, 0.0, 0.0, 0.0),
+            Vec4::new(0.0, 2.0 / height, 0.0, 0.0),
+            Vec4::new((right + left) / width, (up + down) / height, 0.0, -1.0),
+            Vec4::new(0.0, 0.0, near, 0.0),
+        )
+    }
+}
+
+/// One view (an eye): where it is in the world and its field of view.
+#[derive(Clone, Copy, Debug)]
 pub struct Eye {
     pub world_from_view: Mat4,
     pub fov: Fov,
@@ -36,8 +68,7 @@ impl FrameUniforms {
     pub fn new(eyes: &[Eye; 2], near: f32, frame: &SceneFrame, size: UVec2, prev: Option<[Mat4; 2]>, step: f32) -> Self {
         let mut uniforms = Self::default();
         for (i, eye) in eyes.iter().enumerate() {
-            let fov = Fov { angle_left: eye.fov.angle_left, angle_right: eye.fov.angle_right, angle_down: eye.fov.angle_down, angle_up: eye.fov.angle_up };
-            let projection = calculate_projection(near, fov);
+            let projection = eye.fov.projection(near);
             let view_proj = projection * eye.world_from_view.inverse();
             let before = prev.map_or(eye.world_from_view, |prev| step_back(eye.world_from_view, prev[i], step));
             uniforms.prev_view_proj[i] = (projection * before.inverse()).to_cols_array_2d();
@@ -59,6 +90,11 @@ impl FrameUniforms {
         uniforms
     }
 
+    /// The eyes' view-projections (culling).
+    pub fn view_projs(&self) -> [Mat4; 2] {
+        self.view_proj.map(|m| Mat4::from_cols_array_2d(&m))
+    }
+
     /// Between the eyes (for sorting by distance).
     pub fn center(&self) -> Vec3 {
         (Vec3::from_slice(&self.eye[0]) + Vec3::from_slice(&self.eye[1])) * 0.5
@@ -72,19 +108,15 @@ fn step_back(now: Mat4, before: Mat4, step: f32) -> Mat4 {
     Mat4::from_rotation_translation(rotation.slerp(rotation_before, step), translation.lerp(translation_before, step))
 }
 
-/// The eyes of this frame, as OpenXR located them.
-pub fn eyes(views: &OxrViews, root: Option<&XrRootTransform>) -> Option<[Eye; 2]> {
-    if views.len() < 2 {
-        return None;
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A window's projection is Bevy's own, so the native image lines up with Bevy's.
+    #[test]
+    fn symmetric_projection_is_bevys() {
+        let ours = Fov::symmetric(1.0, 16.0 / 9.0).projection(0.1);
+        let bevy = Mat4::perspective_infinite_reverse_rh(1.0, 16.0 / 9.0, 0.1);
+        assert!(ours.abs_diff_eq(bevy, 1e-5), "{ours} vs {bevy}");
     }
-    let root = root.map_or(Mat4::IDENTITY, |root| root.0.to_matrix());
-    let eye = |view: &openxr::View| Eye {
-        world_from_view: root
-            * Mat4::from_rotation_translation(
-                Quat::from_xyzw(view.pose.orientation.x, view.pose.orientation.y, view.pose.orientation.z, view.pose.orientation.w),
-                Vec3::new(view.pose.position.x, view.pose.position.y, view.pose.position.z),
-            ),
-        fov: Fov { angle_left: view.fov.angle_left, angle_right: view.fov.angle_right, angle_down: view.fov.angle_down, angle_up: view.fov.angle_up },
-    };
-    Some([eye(&views[0]), eye(&views[1])])
 }

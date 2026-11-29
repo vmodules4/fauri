@@ -1,6 +1,6 @@
 //! Meshes and textures of the native renderer on the GPU, uploaded from what `extract` captured.
 
-use std::collections::HashMap;
+use bevy::platform::collections::HashMap;
 
 use ash::vk;
 use bevy::prelude::*;
@@ -17,6 +17,8 @@ pub struct GpuMesh {
     pub skin: Option<Buffer>,
     pub indices: Buffer,
     pub count: u32,
+    /// Bounding sphere: centre (xyz) and radius (w), local space.
+    pub sphere: Vec4,
 }
 
 pub struct GpuTexture {
@@ -107,7 +109,7 @@ impl GpuAssets {
         let vertices = buffer(vertex_bytes, vk::BufferUsageFlags::VERTEX_BUFFER);
         let indices = buffer(index_bytes, vk::BufferUsageFlags::INDEX_BUFFER);
         let skin = data.skin.as_ref().map(|skin| buffer(bytemuck::cast_slice(skin), vk::BufferUsageFlags::VERTEX_BUFFER));
-        GpuMesh { vertices, skin, indices, count: data.indices.len() as u32 }
+        GpuMesh { vertices, skin, indices, count: data.indices.len() as u32, sphere: data.sphere }
     }
 
     /// A texture the caller owns (not an asset).

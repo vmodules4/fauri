@@ -1,7 +1,7 @@
 //! Shaders (WGSL compiled to SPIR-V with naga at start-up), descriptor layouts and the
 //! pipelines of the native pass.
 
-use std::collections::HashMap;
+use bevy::platform::collections::HashMap;
 use std::ffi::CStr;
 
 use ash::vk;
@@ -26,7 +26,12 @@ pub enum Vertices {
     Standard,
     /// Plus joint indices and weights in buffer 1.
     Skinned,
+    /// Standard, plus the model matrix per instance in buffer 2 (`StandardMaterial` draws).
+    Instanced,
 }
+
+/// Binding of the per-instance model matrices.
+pub const INSTANCE_BINDING: u32 = 2;
 
 #[derive(Clone, Copy)]
 pub struct State {
@@ -105,11 +110,15 @@ impl Pipelines {
             Blend::Opaque => (self.opaque, ENTRY_OPAQUE),
             _ => (self.standard, ENTRY_FRAGMENT),
         };
-        let pipeline = unsafe { self.build(device, self.layout, modules, entry, Vertices::Standard, state) };
+        let pipeline = unsafe { self.build(device, self.layout, modules, entry, Vertices::Instanced, state) };
         self.by_key.insert(key, pipeline);
         pipeline
     }
 
+    /// A pipeline of this pass from `modules`.
+    ///
+    /// # Safety
+    /// `layout` and `modules` belong to `device`; `layout` matches what the shaders read.
     #[allow(clippy::too_many_arguments)]
     pub unsafe fn build(
         &self,
@@ -128,6 +137,10 @@ impl Pipelines {
             vk::VertexInputBindingDescription::default().binding(0).stride(size_of::<Vertex>() as u32),
             vk::VertexInputBindingDescription::default().binding(1).stride(size_of::<SkinVertex>() as u32),
         ];
+        let instanced_buffers = [
+            buffers[0],
+            vk::VertexInputBindingDescription::default().binding(INSTANCE_BINDING).stride(64).input_rate(vk::VertexInputRate::INSTANCE),
+        ];
         let attribute = |location: u32, binding: u32, format: vk::Format, offset: u32| {
             vk::VertexInputAttributeDescription::default().location(location).binding(binding).format(format).offset(offset)
         };
@@ -138,10 +151,13 @@ impl Pipelines {
             attribute(3, 1, vk::Format::R16G16B16A16_UINT, 0),
             attribute(4, 1, vk::Format::R32G32B32A32_SFLOAT, 8),
         ];
+        let mut instanced_attributes = attributes[..3].to_vec();
+        instanced_attributes.extend((0..4).map(|column| attribute(5 + column, INSTANCE_BINDING, vk::Format::R32G32B32A32_SFLOAT, column * 16)));
         let input = match vertices {
             Vertices::None => vk::PipelineVertexInputStateCreateInfo::default(),
             Vertices::Standard => vk::PipelineVertexInputStateCreateInfo::default().vertex_binding_descriptions(&buffers[..1]).vertex_attribute_descriptions(&attributes[..3]),
             Vertices::Skinned => vk::PipelineVertexInputStateCreateInfo::default().vertex_binding_descriptions(&buffers).vertex_attribute_descriptions(&attributes),
+            Vertices::Instanced => vk::PipelineVertexInputStateCreateInfo::default().vertex_binding_descriptions(&instanced_buffers).vertex_attribute_descriptions(&instanced_attributes),
         };
         let assembly = vk::PipelineInputAssemblyStateCreateInfo::default().topology(vk::PrimitiveTopology::TRIANGLE_LIST);
         let viewport = vk::PipelineViewportStateCreateInfo::default().viewport_count(1).scissor_count(1);

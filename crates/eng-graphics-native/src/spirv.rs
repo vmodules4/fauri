@@ -55,11 +55,18 @@ fn without_16bit_storage(words: Vec<u32>) -> Vec<u32> {
     out
 }
 
+/// The vertex shader and the `fragment` entry point of `source`.
+///
+/// # Safety
+/// The modules are destroyed by the caller, before `device`.
 pub unsafe fn modules(device: &ash::Device, source: &str) -> [vk::ShaderModule; 2] {
     unsafe { modules_with(device, source, ENTRY_FRAGMENT) }
 }
 
 /// The vertex shader and the fragment entry point `fragment` (only that one is compiled in).
+///
+/// # Safety
+/// The modules are destroyed by the caller, before `device`.
 pub unsafe fn modules_with(device: &ash::Device, source: &str, fragment: &CStr) -> [vk::ShaderModule; 2] {
     let create = |code: Vec<u32>| unsafe { device.create_shader_module(&vk::ShaderModuleCreateInfo::default().code(&code), None).expect("shader") };
     let fragment = fragment.to_str().expect("entry name");

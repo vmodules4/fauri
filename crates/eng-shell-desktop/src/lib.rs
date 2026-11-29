@@ -21,6 +21,8 @@
 //! The shell's own arguments (see [`ShellArgs`]):
 //!   --windowed <w>x<h>                         window size
 //!   --perf                                     measurements in the log (see `perf`)
+//!   --native                                   the native Vulkan renderer (`eng_graphics_native`)
+//!                                              instead of Bevy's, where the device has Vulkan
 //!   --screenshot <seconds>:<file.png>          save a screenshot at that time (repeatable)
 //!   --exit-after <seconds>
 //!   --tap <seconds>:<x>,<y>                    scripted click at a window pixel
@@ -29,6 +31,7 @@
 mod alloc;
 mod automation;
 mod cli;
+mod native;
 mod perf;
 mod window;
 
@@ -68,7 +71,14 @@ impl DesktopShell {
         before_plugins(&mut app);
         let size = args.size.unwrap_or(self.size);
         let vsync = std::env::var_os(self.no_vsync_env).is_none();
-        app.add_plugins(window::plugins(self.title.clone(), size, vsync, self.dev_assets));
+        let native = args.native && native::available();
+        if args.native && !native {
+            warn!("--native: no Vulkan on this device, Bevy's renderer draws");
+        }
+        app.add_plugins(window::plugins(self.title.clone(), size, vsync, self.dev_assets, native));
+        if native {
+            app.add_plugins(native::plugin(&self.title));
+        }
         if args.perf {
             info!("startup: engine plugins built at {:.0} ms", alloc::since_start_ms());
         }
@@ -79,15 +89,15 @@ impl DesktopShell {
         }
         let (camera, fov) = (self.camera, self.fov_degrees);
         app.insert_resource(args.automation)
-            .add_systems(Startup, move |commands: Commands| spawn_camera(commands, camera, fov))
+            .add_systems(Startup, move |commands: Commands| spawn_camera(commands, camera, fov, native))
             .add_systems(Update, shell_automation)
             .add_systems(PreUpdate, script_pointer.in_set(InteractSet::Input));
         app.run()
     }
 }
 
-fn spawn_camera(mut commands: Commands, transform: Transform, fov_degrees: f32) {
-    commands.spawn((
+fn spawn_camera(mut commands: Commands, transform: Transform, fov_degrees: f32, native: bool) {
+    let mut camera = commands.spawn((
         Camera3d::default(),
         Projection::Perspective(PerspectiveProjection {
             fov: fov_degrees.to_radians(),
@@ -102,5 +112,10 @@ fn spawn_camera(mut commands: Commands, transform: Transform, fov_degrees: f32) 
         transform,
         PointerCamera,
     ));
+    if native {
+        // The native renderer draws from this camera; Bevy's only has the window image acquired,
+        // so it sees nothing (a render layer no entity is on) and needs no samples.
+        camera.insert((eng_graphics_native::NativeView, Msaa::Off, bevy::camera::visibility::RenderLayers::layer(31)));
+    }
     commands.spawn((ScriptPointer, Pointer::ray(PointerDevice::Virtual)));
 }

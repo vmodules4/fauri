@@ -2,7 +2,7 @@
 //! their parameters and joint matrices (bound with dynamic offsets: nothing is allocated per
 //! frame).
 
-use std::collections::HashMap;
+use bevy::platform::collections::HashMap;
 
 use ash::vk;
 use gpu_allocator::MemoryLocation;

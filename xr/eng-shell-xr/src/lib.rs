@@ -24,7 +24,6 @@ mod crash;
 mod debug;
 mod exit;
 mod flags;
-mod materials;
 mod paths;
 mod profile;
 mod render;
@@ -91,7 +90,6 @@ impl XrShell {
         }
         app.add_plugins(exit::QuitPlugin);
         if native {
-            materials::register(&mut app);
             // The passthrough switch (`eng_graphics_core::RoomView`); `passthrough`: on from the start.
             app.add_plugins(room::RoomPlugin { forced: flags.has("passthrough") });
         }

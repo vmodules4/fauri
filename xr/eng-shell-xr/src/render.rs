@@ -8,7 +8,7 @@
 
 use bevy::prelude::*;
 use bevy_mod_openxr::resources::OxrSessionConfig;
-use eng_graphics_xr::{NativeRenderPlugin, NativeRenderSettings};
+use eng_graphics_xr::{NativeRenderPlugin, NativeRenderSettings, XrRenderSettings};
 
 use crate::Flags;
 
@@ -18,6 +18,25 @@ fn settings(flags: &Flags) -> NativeRenderSettings {
         half_precision: !flags.has("nof16"),
         lighting: flags.value("light").unwrap_or(3),
         depth16: !flags.has("d32"),
+        log_cpu_time: flags.has("cputime"),
+        pipeline_cache: pipeline_cache(),
+        ..default()
+    }
+}
+
+/// The compiled pipelines between runs: the app's internal storage on the headset; on a PC
+/// they are compiled anew each run.
+fn pipeline_cache() -> Option<std::path::PathBuf> {
+    #[cfg(target_os = "android")]
+    {
+        bevy::android::ANDROID_APP.get()?.internal_data_path().map(|dir| dir.join("pipelines.bin"))
+    }
+    #[cfg(not(target_os = "android"))]
+    None
+}
+
+fn xr_settings(flags: &Flags) -> XrRenderSettings {
+    XrRenderSettings {
         // skylayer: the compositor draws the sky, from a cube map handed to it once.
         sky_layer: flags.has("skylayer"),
         // asw: render at half the display rate, the compositor extrapolates.
@@ -33,14 +52,12 @@ fn settings(flags: &Flags) -> NativeRenderSettings {
             Some("xy") => Vec3::new(0.1, 0.1, 0.0),
             _ => Vec3::ZERO,
         },
-        log_cpu_time: flags.has("cputime"),
-        ..default()
     }
 }
 
 /// The native renderer, and the session's foveation (`default_foveation` unless `fov=` is set).
 pub(crate) fn add(app: &mut App, flags: &Flags, session: &mut OxrSessionConfig, default_foveation: i32) {
-    app.add_plugins(NativeRenderPlugin { settings: settings(flags) });
+    app.add_plugins(NativeRenderPlugin { settings: settings(flags), xr: xr_settings(flags) });
     let level = flags.value("fov").unwrap_or(default_foveation);
     session.foveation = (level > 0).then_some(openxr::FoveationLevelFB::from_raw(level));
 }

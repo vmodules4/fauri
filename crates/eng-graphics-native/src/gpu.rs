@@ -6,11 +6,12 @@ use bevy::render::renderer::RenderDevice;
 use gpu_allocator::MemoryLocation;
 use gpu_allocator::vulkan::{Allocation, AllocationCreateDesc, AllocationScheme, Allocator, AllocatorCreateDesc};
 
-/// Frames a resource is kept after it is released (OpenXR paces frames, so this is ample).
+/// Frames a resource is kept after it is released (more than any target has in flight).
 const FRAMES_IN_FLIGHT: u64 = 4;
 
 pub struct Buffer {
     pub raw: vk::Buffer,
+    pub size: u64,
     allocation: Allocation,
 }
 
@@ -75,7 +76,7 @@ impl Gpu {
             let requirements = self.device.get_buffer_memory_requirements(raw);
             let allocation = self.allocate(name, requirements, location, true);
             self.device.bind_buffer_memory(raw, allocation.memory(), allocation.offset()).expect("bind buffer");
-            Buffer { raw, allocation }
+            Buffer { raw, size: size.max(4), allocation }
         }
     }
 
@@ -111,6 +112,10 @@ impl Gpu {
         }
     }
 
+    /// A view of `image` (made from `info`).
+    ///
+    /// # Safety
+    /// `image` is an image of this device, compatible with `info`.
     pub unsafe fn view(&self, image: vk::Image, info: &vk::ImageCreateInfo, view_type: vk::ImageViewType, aspect: vk::ImageAspectFlags) -> vk::ImageView {
         let range = vk::ImageSubresourceRange::default()
             .aspect_mask(aspect)

@@ -1,7 +1,7 @@
 //! Materials on the GPU: their descriptor sets (textures + sampler), built when first drawn and
 //! rebuilt when one of their textures arrives or changes.
 
-use std::collections::HashMap;
+use bevy::platform::collections::HashMap;
 
 use ash::vk;
 use bevy::prelude::*;
@@ -93,6 +93,11 @@ impl Materials {
         for set in stale {
             self.retire(Some(set));
         }
+    }
+
+    /// A material's data, if it is known.
+    pub fn data(&self, id: AssetId<StandardMaterial>) -> Option<&MaterialData> {
+        self.entries.get(&id).map(|entry| &entry.data)
     }
 
     /// What to draw a material with: its data and descriptor set.

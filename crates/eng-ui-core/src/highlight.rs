@@ -17,15 +17,17 @@ use bevy::{
     shader::ShaderRef,
 };
 
+use eng_graphics_native::{Cull, CustomState, NativeMaterialApp, NativeMaterialDesc, std140};
+
 use crate::text::{Label3d, LabelOutline};
 
 /// Bevy's renderer: the shader embedded in this crate (registered by `plugin`).
 const SHADER: &str = "embedded://eng_ui_core/shaders/hover_outline.wgsl";
 
-/// The same outline for a native XR renderer: a port written against its custom-material
-/// prelude, reading [`OutlineUniform`] (std140) at group 2, binding 0. Drawn blended, front
-/// faces culled, without depth writes.
-pub const HOVER_OUTLINE_NATIVE_WGSL: &str = include_str!("shaders/native/hover_outline.wgsl");
+/// The same outline for the native renderer (`eng_graphics_native`, when the app has it): a port
+/// written against its custom-material prelude, reading [`OutlineUniform`] (std140) at group 2,
+/// binding 0. Drawn blended, front faces culled, without depth writes.
+const HOVER_OUTLINE_NATIVE_WGSL: &str = include_str!("shaders/native/hover_outline.wgsl");
 
 /// Linework "Free Outline Settings" of the original: colour (2, 2, 2, 0.298) - clamped to
 /// white on a non-HDR target - and a width of 5 pixels.
@@ -70,6 +72,13 @@ struct HighlightAssets {
 pub(crate) fn plugin(app: &mut App) {
     bevy::asset::embedded_asset!(app, "shaders/hover_outline.wgsl");
     app.add_plugins(MaterialPlugin::<HoverOutlineMaterial>::default())
+        .add_native_material::<HoverOutlineMaterial>(NativeMaterialDesc {
+            shader: HOVER_OUTLINE_NATIVE_WGSL,
+            skinned: false,
+            uniform: |material| std140(&material.uniform),
+            texture: |_| None,
+            state: |_| CustomState::translucent(Cull::Front, 0.0),
+        })
         .init_resource::<HighlightAssets>()
         .add_systems(Startup, |mut assets: ResMut<HighlightAssets>, mut materials: ResMut<Assets<HoverOutlineMaterial>>| {
             let mut outline = |width| {
@@ -210,5 +219,12 @@ mod tests {
         );
         let path = format!("embedded://{}", registered.to_string_lossy().replace('\\', "/"));
         assert_eq!(path, super::SHADER);
+    }
+
+    /// The native port is compiled at start-up (on a headset, a phone); this catches its errors
+    /// on the PC.
+    #[test]
+    fn native_port_compiles() {
+        eng_graphics_native::validate_custom_shader(super::HOVER_OUTLINE_NATIVE_WGSL, false);
     }
 }
