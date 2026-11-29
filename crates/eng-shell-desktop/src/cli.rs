@@ -13,6 +13,9 @@ pub struct ShellArgs {
     pub size: Option<(u32, u32)>,
     /// `--native`: the native Vulkan renderer instead of Bevy's, where the device has Vulkan.
     pub native: bool,
+    /// `--no-vsync`: frames as fast as they go (also where no environment variable can be set,
+    /// as on Android).
+    pub no_vsync: bool,
     pub(crate) automation: Automation,
 }
 
@@ -28,6 +31,7 @@ impl ShellArgs {
             match flag.as_str() {
                 "--perf" => shell.perf = true,
                 "--native" => shell.native = true,
+                "--no-vsync" => shell.no_vsync = true,
                 "--windowed" => {
                     let text = value();
                     let (w, h) = text.split_once('x').expect("--windowed expects WxH");

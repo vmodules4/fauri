@@ -21,6 +21,7 @@
 //! The shell's own arguments (see [`ShellArgs`]):
 //!   --windowed <w>x<h>                         window size
 //!   --perf                                     measurements in the log (see `perf`)
+//!   --no-vsync                                 frames as fast as they go (as `no_vsync_env`)
 //!   --native                                   the native Vulkan renderer (`eng_graphics_native`)
 //!                                              instead of Bevy's, where the device has Vulkan
 //!   --screenshot <seconds>:<file.png>          save a screenshot at that time (repeatable)
@@ -70,7 +71,7 @@ impl DesktopShell {
         let mut app = App::new();
         before_plugins(&mut app);
         let size = args.size.unwrap_or(self.size);
-        let vsync = std::env::var_os(self.no_vsync_env).is_none();
+        let vsync = !args.no_vsync && std::env::var_os(self.no_vsync_env).is_none();
         let native = args.native && native::available();
         if args.native && !native {
             warn!("--native: no Vulkan on this device, Bevy's renderer draws");

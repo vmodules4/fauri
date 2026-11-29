@@ -285,7 +285,7 @@ app.insert_resource(store).insert_resource(content);
 ## Монитор: оболочка `eng-shell-desktop`
 
 Флаги оболочки (остальные `ShellArgs::parse` возвращает игре): `--windowed <w>x<h>`, `--perf`,
-`--native` (нативный рендер, см. ниже),
+`--native` (нативный рендер, см. ниже), `--no-vsync` (как переменная ниже, но и на Android),
 `--screenshot <сек>:<файл.png>` (можно несколько; путь относительный — значение режется по
 первому `:`), `--exit-after <сек>`, `--tap <сек>:<x>,<y>`, `--drag <сек>:<x1>,<y1>:<x2>,<y2>`.
 Переменная из `DesktopShell::no_vsync_env` выключает vsync (замер стоимости кадра, а не частоты
