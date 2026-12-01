@@ -29,6 +29,7 @@ mod profile;
 mod render;
 mod room;
 mod session;
+mod wifi;
 
 use bevy::prelude::*;
 use bevy_mod_openxr::resources::OxrSessionConfig;
@@ -38,6 +39,7 @@ use eng_input_xr::XrInputPlugin;
 
 pub use flags::Flags;
 pub use paths::data_dir;
+pub use wifi::hold_multicast_lock;
 
 /// What the shell needs to know about the application.
 #[derive(Clone, Debug)]
