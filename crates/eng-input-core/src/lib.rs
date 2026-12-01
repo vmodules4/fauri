@@ -40,7 +40,7 @@ pub use look::{LookAngles, LookLimits};
 pub use message::{Interaction3d, Phase};
 pub use placement::PanelPlacement;
 pub use pointer::{Handedness, Pointer, PointerDevice, PointerHit, PointerMode, PointerState, PokeContact};
-pub use viewer::{SeatAt, ViewCamera, Viewer, ViewerHand, ViewerSeat};
+pub use viewer::{SeatAt, ViewCamera, Viewer, ViewerHand, ViewerKind, ViewerSeat};
 
 /// System ordering for a frame of interaction, all in `PreUpdate`.
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]

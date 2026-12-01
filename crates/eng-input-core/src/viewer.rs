@@ -2,8 +2,9 @@
 //!
 //! Applications read these instead of a device's own components; each backend fills them:
 //!
-//! | | flat screen (`eng-input-desktop`) | headset (`eng-input-xr`, later) |
+//! | | flat screen (`eng-input-desktop`) | headset (`eng-input-xr`) |
 //! |---|---|---|
+//! | [`ViewerKind`] | `FlatScreen` (the default) | `Headset` |
 //! | [`Viewer`] | the pointer camera | the middle of the eyes |
 //! | [`ViewCamera`] | the pointer camera | both eye cameras |
 //! | [`ViewerHand`] | one right hand pointing with the centre of the view while focused | both hands, tracked |
@@ -15,6 +16,17 @@
 use bevy::prelude::*;
 
 use crate::{Handedness, LookAngles};
+
+/// What shows the player the world, set by the device backend (a headset's inserts
+/// [`ViewerKind::Headset`]; without one it is a flat screen). Applications ask it only for what
+/// has no device-neutral form: where panels stand ([`PanelPlacement`](crate::PanelPlacement)),
+/// the words of their instructions.
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ViewerKind {
+    #[default]
+    FlatScreen,
+    Headset,
+}
 
 /// The local player's head. Its `GlobalTransform` follows the head (sound listeners and panels
 /// fixed to the head can sit on this entity); [`Viewer::pose`] is the same pose a frame earlier
