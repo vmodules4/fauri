@@ -4,6 +4,11 @@ description = "Scenes, prefabs and materials authored in the Jackdaw editor (.bs
 version.workspace = true
 edition.workspace = true
 
+[features]
+# Plays the glTF animation clips scenes name (`PlaySceneClip`): Bevy's animation and glTF
+# animation loading.
+clips = ["bevy/gltf_animation"]
+
 [dependencies]
 bevy = { workspace = true }
 # The .bsn parser and the prefab (IsA) resolver: core Bevy and two parser crates, nothing else.

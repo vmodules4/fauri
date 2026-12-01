@@ -9,14 +9,27 @@
 //! * [`SceneInstance`]`(handle)` on an entity spawns the scene's entities under it once the
 //!   file and every prefab it instances are loaded. Components are applied by reflection, so
 //!   every component a scene names must be registered (`app.register_type::<T>()`).
-//! * A material file loads as a `StandardMaterial` wherever a scene names it by path.
+//! * A material file loads as a `StandardMaterial` wherever a scene names it by path; a game's
+//!   own material type loads the same way once registered with
+//!   [`SceneMaterialApp::add_scene_material`].
+//! * [`data`]: colliders, scene lighting, camera placements and animation clip lists as plain
+//!   data, as scenes
+//!   converted from Unity carry them; with the `clips` feature, [`PlaySceneClip`] plays an
+//!   entity's [`SceneClips`] (Bevy's glTF animation).
 
+#[cfg(feature = "clips")]
+mod clips;
+pub mod data;
 mod loader;
 mod spawn;
 
 use bevy::prelude::*;
+use bevy::reflect::{FromReflect, GetTypeRegistration};
 
+pub use data::{CLIP_ROOT, Axis3, BoxCollider, CapsuleCollider, MeshCollider, SceneCamera, SceneClips, SceneLighting, SphereCollider};
 pub use loader::SceneFile;
+#[cfg(feature = "clips")]
+pub use clips::PlaySceneClip;
 
 /// Loads `.bsn` scenes / prefabs / materials and spawns [`SceneInstance`]s.
 pub struct ScenePlugin;
@@ -39,13 +52,40 @@ impl Plugin for ScenePlugin {
             .register_asset_reflect::<Mesh>()
             .register_asset_reflect::<Image>()
             .register_asset_reflect::<StandardMaterial>()
+            .register_type::<PointLight>()
+            .register_type::<SpotLight>()
+            .register_type::<DirectionalLight>()
+            .register_type::<bevy::light::NotShadowCaster>()
+            .register_type::<bevy::light::NotShadowReceiver>()
             .add_systems(PreUpdate, spawn::spawn_scenes);
+        data::register(app);
+        #[cfg(feature = "clips")]
+        app.add_systems(Update, clips::play_clips);
     }
 
     fn finish(&self, app: &mut App) {
-        // Needs the asset server and the complete type registry.
-        let loader = loader::MaterialFileLoader::from_world(app.world_mut());
+        // Needs the asset server. `cull_mode` is not reflected, so files cannot carry it: a
+        // double-sided material is taken to be meant to be seen from both sides.
+        let loader = loader::MaterialFileLoader::<StandardMaterial>::new(app.world(), |material| {
+            if material.double_sided {
+                material.cull_mode = None;
+            }
+        });
         app.register_asset_loader(loader);
+    }
+}
+
+/// A game's own material type, loaded from Jackdaw material files (`// jackdaw asset <type>`)
+/// wherever a scene names a `MeshMaterial3d<M>` by path. Call after the engine's plugins.
+pub trait SceneMaterialApp {
+    fn add_scene_material<M: Material + FromReflect + TypePath + GetTypeRegistration>(&mut self) -> &mut Self;
+}
+
+impl SceneMaterialApp for App {
+    fn add_scene_material<M: Material + FromReflect + TypePath + GetTypeRegistration>(&mut self) -> &mut Self {
+        self.register_asset_reflect::<M>().register_type::<MeshMaterial3d<M>>();
+        let loader = loader::MaterialFileLoader::<M>::new(self.world(), |_| {});
+        self.register_asset_loader(loader)
     }
 }
 

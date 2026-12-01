@@ -42,6 +42,21 @@ impl MeshBuilder {
         self.indices.len() / 3
     }
 
+    #[cfg(test)]
+    pub fn vertex_count(&self) -> usize {
+        self.vertices.len()
+    }
+
+    #[cfg(test)]
+    pub fn vertices(&self) -> &[Vertex] {
+        &self.vertices
+    }
+
+    #[cfg(test)]
+    pub fn indices(&self) -> &[u32] {
+        &self.indices
+    }
+
     pub fn bounds(&self) -> ([f32; 3], [f32; 3]) {
         let mut min = [f32::MAX; 3];
         let mut max = [f32::MIN; 3];

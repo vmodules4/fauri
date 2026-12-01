@@ -4,8 +4,20 @@ use std::{fs, path::Path};
 
 use crate::glb;
 
+/// A written `.glb`: one material slot of one mesh node (in slot order, empty slots skipped).
+pub struct Part {
+    pub node: String,
+    pub file: String,
+}
+
 /// Converts `source` into `out_dir`; returns the manifest lines of the written parts.
 pub fn convert(source: &Path, out_dir: &Path, scale: f32, generator: &str) -> Result<String, String> {
+    convert_parts(source, out_dir, scale, generator).map(|(lines, _)| lines)
+}
+
+/// [`convert`], also listing the parts written (parts without triangles are skipped).
+pub fn convert_parts(source: &Path, out_dir: &Path, scale: f32, generator: &str) -> Result<(String, Vec<Part>), String> {
+    let mut parts = Vec::new();
     let scene = ufbx::load_file(source.to_str().unwrap(), ufbx::LoadOpts::default())
         .map_err(|error| format!("{error:?}"))?;
     fs::create_dir_all(out_dir).map_err(|error| error.to_string())?;
@@ -57,6 +69,7 @@ pub fn convert(source: &Path, out_dir: &Path, scale: f32, generator: &str) -> Re
             let file = format!("{node_name}_{slot}.glb");
             let (min, max) = builder.bounds();
             fs::write(out_dir.join(&file), builder.to_glb(generator)).map_err(|error| error.to_string())?;
+            parts.push(Part { node: node.element.name.to_string(), file: file.clone() });
             lines.push_str(&format!(
                 "{file:<28} material={material:<24} tris={:<6} min=({:.3},{:.3},{:.3}) max=({:.3},{:.3},{:.3})\n",
                 builder.triangle_count(), min[0], min[1], min[2], max[0], max[1], max[2],
@@ -66,7 +79,7 @@ pub fn convert(source: &Path, out_dir: &Path, scale: f32, generator: &str) -> Re
     if lines.is_empty() {
         return Err("no meshes found".into());
     }
-    Ok(lines)
+    Ok((lines, parts))
 }
 
 fn sanitize(name: &str) -> String {

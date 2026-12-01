@@ -103,25 +103,27 @@ fn strings(value: &BsnValue) -> Vec<&str> {
     }
 }
 
-/// A Jackdaw material file (`// jackdaw asset bevy_pbr::pbr_material::StandardMaterial`).
+/// A Jackdaw material file (`// jackdaw asset <type path of M>`), loaded as `M`.
 #[derive(TypePath)]
-pub(crate) struct MaterialFileLoader {
+pub(crate) struct MaterialFileLoader<M: TypePath> {
     registry: TypeRegistryArc,
     server: AssetServer,
+    /// Runs on every loaded material.
+    fixup: fn(&mut M),
 }
 
-impl FromWorld for MaterialFileLoader {
-    fn from_world(world: &mut World) -> Self {
-        Self { registry: world.resource::<AppTypeRegistry>().0.clone(), server: world.resource::<AssetServer>().clone() }
+impl<M: Asset + FromReflect + TypePath> MaterialFileLoader<M> {
+    pub(crate) fn new(world: &World, fixup: fn(&mut M)) -> Self {
+        Self { registry: world.resource::<AppTypeRegistry>().0.clone(), server: world.resource::<AssetServer>().clone(), fixup }
     }
 }
 
-impl AssetLoader for MaterialFileLoader {
-    type Asset = StandardMaterial;
+impl<M: Asset + FromReflect + TypePath> AssetLoader for MaterialFileLoader<M> {
+    type Asset = M;
     type Settings = ();
     type Error = BsnFileError;
 
-    async fn load(&self, reader: &mut dyn Reader, _: &Self::Settings, context: &mut LoadContext<'_>) -> Result<StandardMaterial, BsnFileError> {
+    async fn load(&self, reader: &mut dyn Reader, _: &Self::Settings, context: &mut LoadContext<'_>) -> Result<M, BsnFileError> {
         let path = context.path().path().to_path_buf();
         let text = read_text(reader, &path).await?;
         let ast = jackdaw_bsn::parse_bsn_text(&text).map_err(|error| BsnFileError::Parse(error.to_string()))?;
@@ -145,14 +147,10 @@ impl AssetLoader for MaterialFileLoader {
             .collect();
         let registry = self.registry.read();
         let assets = BsnApplyAssets { server: &self.server, local: None };
-        let mut material = jackdaw_bsn::bsn_value_to_reflect(&value, TypeId::of::<StandardMaterial>(), &registry, Some(&assets))
-            .and_then(|reflected| StandardMaterial::from_reflect(reflected.as_ref()))
-            .ok_or_else(|| BsnFileError::Parse("not a StandardMaterial".into()))?;
-        // `cull_mode` is not reflected, so files cannot carry it: a double-sided material
-        // is taken to be meant to be seen from both sides.
-        if material.double_sided {
-            material.cull_mode = None;
-        }
+        let mut material = jackdaw_bsn::bsn_value_to_reflect(&value, TypeId::of::<M>(), &registry, Some(&assets))
+            .and_then(|reflected| M::from_reflect(reflected.as_ref()))
+            .ok_or_else(|| BsnFileError::Parse(format!("not a {}", M::type_path())))?;
+        (self.fixup)(&mut material);
         drop(textures);
         Ok(material)
     }

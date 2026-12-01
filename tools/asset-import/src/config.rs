@@ -13,6 +13,7 @@
 //! ```
 //!
 //! Source paths are relative to the Unity project root, targets to the output directory.
+//! Optional `unity: Some((...))`: scenes and prefabs, see `config_unity.rs`.
 
 use serde::Deserialize;
 
@@ -20,11 +21,15 @@ use serde::Deserialize;
 pub struct Import {
     /// Written as `asset.generator` into every converted `.glb`.
     pub generator: String,
+    #[serde(default)]
     pub models: Vec<Model>,
     #[serde(default)]
     pub copies: Vec<Copy>,
     #[serde(default)]
     pub skybox: Option<Skybox>,
+    /// Unity scenes / prefabs / clips (see `config_unity.rs`).
+    #[serde(default)]
+    pub unity: Option<crate::config_unity::UnityImport>,
 }
 
 /// An FBX file -> `models/<name>/<node>_<slot>.glb`, one file per (mesh node, material slot).

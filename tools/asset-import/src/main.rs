@@ -4,7 +4,10 @@
 //! * FBX meshes  -> one `.glb` per (model node, material slot), geometry only;
 //! * textures / sounds / fonts -> copied as they are;
 //! * a panoramic skybox -> a 6-face cubemap strip (PNG), with the original skybox shader's
-//!   rotation / vertical offset / saturation baked in.
+//!   rotation / vertical offset / saturation baked in;
+//! * Unity scenes and prefabs -> Jackdaw scenes (`.bsn`) with their meshes, materials,
+//!   textures, lights, colliders and the game's components; `.anim` clips -> glTF animations;
+//!   a gradient skybox -> a cube map (`unity/`, list section `unity`).
 //!
 //! Usage: `cargo run -p eng-asset-import --release -- <import.ron> <unity project root> <assets dir>`
 //!
@@ -16,9 +19,11 @@
 use std::{fs, path::Path, process::exit};
 
 mod config;
+mod config_unity;
 mod glb;
 mod model;
 mod sky;
+mod unity;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -69,7 +74,43 @@ fn main() {
         }
     }
 
+    let mut failed = false;
+    if let Some(section) = &import.unity {
+        match unity::project::Project::open(unity).and_then(|project| unity::import::run(section, &project, assets, &import.generator)) {
+            Ok((report, lines)) => {
+                manifest.push_str(&lines);
+                print_report(&report, assets);
+            }
+            Err(error) => {
+                eprintln!("FAILED unity import: {error}");
+                failed = true;
+            }
+        }
+    }
+
     fs::create_dir_all(assets.join("models")).unwrap();
     fs::write(assets.join("models/MANIFEST.txt"), &manifest).unwrap();
-    print!("{manifest}");
+    if failed {
+        exit(1);
+    }
+}
+
+fn print_report(report: &unity::import::Report, assets: &Path) {
+    for line in &report.skipped {
+        println!("skipped  {line}");
+    }
+    for line in &report.notes {
+        println!("note     {line}");
+    }
+    for (kind, count) in &report.ignored {
+        println!("ignored  {count:>4} x {kind}");
+    }
+    let count = |dir: &str, extension: &str| {
+        fs::read_dir(assets.join(dir)).map(|entries| entries.flatten().filter(|e| e.path().extension().is_some_and(|x| x == extension)).count()).unwrap_or(0)
+    };
+    let meshes: usize = fs::read_dir(assets.join("models")).map(|dirs| dirs.flatten().filter(|d| d.path().is_dir()).map(|d| count(&format!("models/{}", d.file_name().to_string_lossy()), "glb")).sum()).unwrap_or(0);
+    println!(
+        "unity: {} scenes / prefabs, {} entities, {} materials, {} clips; on disk {} mesh files, {} textures",
+        report.scenes, report.entities, report.materials, report.clips, meshes, count("textures", "png"),
+    );
 }

@@ -10,11 +10,13 @@
 //!   given by the application;
 //! * [`Clips`] - keyframe animation clips (scale, offset, rotation) read from a content table
 //!   the application names ([`ClipsPlugin`]), evaluated to a [`Pose`];
-//! * [`RoomView`] - whether the player's real room is shown instead of the sky (passthrough).
+//! * [`RoomView`] - whether the player's real room is shown instead of the sky (passthrough);
+//! * [`MipmapPlugin`] - mip chains for loaded textures whose sampler asks for them.
 
 mod anim;
 mod environment;
 mod material;
+mod mipmaps;
 mod model;
 mod sky;
 
@@ -23,6 +25,7 @@ use bevy::prelude::*;
 pub use anim::{ClipData, ClipId, Clips, ClipsPlugin, Pose, refresh_clips};
 pub use environment::{EnvironmentPlugin, UNIT_EXPOSURE_EV100};
 pub use material::{MaterialDesc, first_mesh};
+pub use mipmaps::{MipmapPlugin, mip_chain};
 pub use model::{Part, Shadow, Spin, spawn_model, spin_parts};
 pub use sky::{SkyAssets, SkyTexture};
 

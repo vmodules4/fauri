@@ -3,8 +3,8 @@
 #   pwsh engine/tools/check-deps.ps1
 #
 # Fails (exit 1) when
-#   (a) a package named eng-* depends on a package named m3-* (root and xr workspaces), or
-#   (b) a file under engine/ (except engine/vendor, target dirs and this script) mentions the game.
+#   (a) a package named eng-* depends on a game's package (m3-*, ac-*; root and xr workspaces), or
+#   (b) a file under engine/ (except engine/vendor, target dirs and this script) mentions a game.
 $ErrorActionPreference = 'Stop'
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -23,7 +23,7 @@ foreach ($manifest in $manifests) {
     $meta = $json | ConvertFrom-Json
     foreach ($package in $meta.packages | Where-Object { $_.name -like 'eng-*' }) {
         $engCrates++
-        foreach ($dep in $package.dependencies | Where-Object { $_.name -like 'm3-*' }) {
+        foreach ($dep in $package.dependencies | Where-Object { $_.name -like 'm3-*' -or $_.name -like 'ac-*' }) {
             $kind = if ($dep.kind) { $dep.kind } else { 'normal' }
             $problems.Add("dependency: $($package.name) -> $($dep.name) ($kind) in $manifest")
         }
@@ -31,7 +31,8 @@ foreach ($manifest in $manifests) {
 }
 
 # --- (b) game words in engine files -----------------------------------------------------
-$words = @('m3_', 'm3-', 'M3XR', 'com.m3duel', 'Match 3 Duel', 'M3Duel', 'Screen::Game', 'Screen::Menu')
+$words = @('m3_', 'm3-', 'M3XR', 'com.m3duel', 'Match 3 Duel', 'M3Duel', 'Screen::Game', 'Screen::Menu',
+    'async-coop', 'async_coop', 'AsyncCoop', 'Async Coop', 'ac-game', 'ac_game', 'ac-materials', 'ac_materials', 'ac-desktop')
 $files = @()
 if (Test-Path $engine) {
     $vendor = Join-Path $engine 'vendor'
