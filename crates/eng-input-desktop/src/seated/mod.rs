@@ -14,9 +14,13 @@
 //!   turns the mode off where it needs a free cursor ([`SeatedInput::active`]), and runs
 //!   scripted sessions without the real mouse ([`SeatedInput::mouse`]).
 //!
+//! * [`ViewerSeat`](eng_input_core::ViewerSeat) seats the pointer camera: a new seated look at
+//!   the seat, turned toward its `look_at` (`viewer`); the application keeps tuning it (focus
+//!   pose, limits, field of view) on the `SeatedLook` itself.
+//!
 //! Head-mounted displays need none of this: their pointers move by themselves.
 
-mod angles;
+mod viewer;
 
 use bevy::{
     input::mouse::AccumulatedMouseMotion,
@@ -24,7 +28,7 @@ use bevy::{
     window::{CursorGrabMode, CursorOptions, PrimaryWindow},
 };
 
-pub use angles::{LookAngles, LookLimits};
+use eng_input_core::{LookAngles, LookLimits};
 
 /// A pose to look from while the focus is held, its field of view and how far the view may
 /// turn there.
@@ -135,10 +139,16 @@ pub struct SeatedLookPlugin;
 
 impl Plugin for SeatedLookPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<SeatedInput>().add_systems(
-            PreUpdate,
-            (toggle_release, look, grab_cursor).chain().in_set(eng_input_core::InteractSet::Input).before(crate::MouseSystems),
-        );
+        app.init_resource::<SeatedInput>()
+            .init_resource::<eng_input_core::ViewerSeat>()
+            .add_systems(Startup, viewer::spawn_hand)
+            .add_systems(
+                PreUpdate,
+                (viewer::seat, toggle_release, look, viewer::point, grab_cursor)
+                    .chain()
+                    .in_set(eng_input_core::InteractSet::Input)
+                    .before(crate::MouseSystems),
+            );
     }
 }
 

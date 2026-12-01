@@ -1,5 +1,6 @@
-//! The look math of the seated mode, without systems: angles around a forward direction,
-//! turned by mouse pixels and clamped to limits.
+//! Look math without systems: a view direction as angles around a forward direction (a seat's),
+//! turned by mouse pixels and clamped to limits. Device-neutral: the desktop's seated look turns
+//! them with the mouse, presence sends a head's angles relative to its seat whatever drives it.
 
 use bevy::prelude::*;
 

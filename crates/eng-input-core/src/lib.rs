@@ -19,18 +19,28 @@
 //! This crate turns pointers + interactables into [`Interaction3d`] messages (enter / leave /
 //! down / drag / up / click). Gameplay and UI only ever read those messages, so adding a new
 //! platform means writing a new pointer backend and nothing else.
+//!
+//! The same backends fill the [`Viewer`] layer (`viewer`): the local player's head, view cameras,
+//! hands and seat, so that applications never read a device directly; [`PanelPlacement`] says
+//! whether panels fit a flat screen or stand in the world.
 
 mod hit;
 mod interactable;
+mod look;
 mod message;
+mod placement;
 mod pointer;
 mod process;
+mod viewer;
 
 use bevy::prelude::*;
 
 pub use interactable::{InteractState, Interactable};
+pub use look::{LookAngles, LookLimits};
 pub use message::{Interaction3d, Phase};
+pub use placement::PanelPlacement;
 pub use pointer::{Handedness, Pointer, PointerDevice, PointerHit, PointerMode, PointerState, PokeContact};
+pub use viewer::{SeatAt, ViewCamera, Viewer, ViewerHand, ViewerSeat};
 
 /// System ordering for a frame of interaction, all in `PreUpdate`.
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]

@@ -189,7 +189,28 @@ app.insert_resource(store).insert_resource(content);
 * Ни один игровой крейт не знает про мышь, тач и XR. Любое устройство — backend, который
   обновляет сущности `Pointer` (`eng-input-core`); игра читает только `Interaction3d` и
   `ButtonActivated` (`eng-ui-core`). Новая платформа — новый backend указателей + тонкая оболочка.
-* `eng-input-desktop`: мышь и тач, указатель от камеры (`PointerCamera`).
+* Прослойка «зритель» (`eng-input-core`, модуль `viewer`): игра не читает устройство и для
+  головы, рук и места. Её заполняет backend устройства:
+  * `Viewer { pose, focused }` — голова локального игрока (на мониторе — `PointerCamera`,
+    в шлеме — середина глаз); `pose` — поза в мире уже в этом кадре (пишется в
+    `InteractSet::Input`, до распространения трансформов), `focused` — удержание фокуса
+    режима «сидя» (только монитор); `gaze()` — луч взгляда;
+  * `ViewCamera` — каждая камера, которая рисует вид игрока (монитор — одна, шлем — по глазу):
+    то, что меняет весь вид (цвет очистки, небо), меняет все;
+  * `ViewerHand { hand, pose, pointing, pinch, curls }` — руки; на мониторе одна правая, она
+    указывает (`pointing`) лучом из глаз вдоль взгляда, пока держится фокус; поза и пальцы —
+    `None` (руки анимирует игра); `ViewerHand::pointing_ray` — луч указывающей руки, правая первой;
+  * ресурс `ViewerSeat(Option<SeatAt { eye, look_at }>)` — «посади глаза сюда и поверни к
+    точке»; любая запись (даже то же значение) сажает заново, `None` — отпустить. На мониторе
+    это новый `SeatedLook` у `PointerCamera` (фокус, пределы, FOV игра настраивает на нём
+    сама), в шлеме — сдвиг tracking root;
+  * `LookAngles` / `LookLimits` (углы взгляда вокруг «вперёд») тоже здесь — их читают и
+    присутствие, и аватары; `eng-input-desktop` их реэкспортирует;
+  * `PanelPlacement` — где панель (меню, HUD, итог): `ScreenFit { distance }` — на
+    `distance` перед глазами, по высоте вида (монитор), `World { pose, height }` — стоит в
+    мире (шлем); `place(eye, fov_y, units)` — трансформ панели высотой `units` своих единиц.
+* `eng-input-desktop`: мышь и тач, указатель от камеры (`PointerCamera`; она же `Viewer` и
+  `ViewCamera`).
 * Режим «сидя» на мониторе (`eng_input_desktop::seated`, плагин `SeatedLookPlugin`) — для игр,
   где игрок сидит на месте и осматривается:
   * камера с компонентом `SeatedLook { seat, limits, degrees_per_pixel, fov_degrees,

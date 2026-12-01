@@ -4,16 +4,23 @@
 //!
 //! [`seated`]: the seated look mode (mouse look with a locked cursor, pointing with the centre
 //! of the screen, a focus pose held with the right button), added by [`SeatedLookPlugin`].
+//!
+//! The pointer camera is the player's head and view for the device-neutral viewer layer of
+//! `eng-input-core` ([`Viewer`], [`ViewCamera`]); the seated mode also seats it at the
+//! `ViewerSeat` and points a right `ViewerHand` with the centre of the view while focused.
 
 pub mod seated;
 
 use bevy::{input::touch::Touches, prelude::*, window::PrimaryWindow};
-use eng_input_core::{InteractSet, Pointer, PointerDevice};
+use eng_input_core::{InteractSet, Pointer, PointerDevice, ViewCamera, Viewer};
 
-pub use seated::{FocusPose, LookAngles, LookLimits, SeatedInput, SeatedLook, SeatedLookPlugin};
+pub use eng_input_core::{LookAngles, LookLimits};
+pub use seated::{FocusPose, SeatedInput, SeatedLook, SeatedLookPlugin};
 
-/// Marks the camera whose viewport the mouse / touches are projected through.
+/// Marks the camera whose viewport the mouse / touches are projected through. On a flat screen
+/// it is also the player's head and only view.
 #[derive(Component, Default)]
+#[require(Viewer, ViewCamera)]
 pub struct PointerCamera;
 
 pub struct DesktopInputPlugin;
@@ -22,7 +29,7 @@ impl Plugin for DesktopInputPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, spawn_mouse_pointer).add_systems(
             PreUpdate,
-            (update_mouse_pointer.in_set(MouseSystems), update_touch_pointers).in_set(InteractSet::Input),
+            ((sync_viewer, update_mouse_pointer).chain().in_set(MouseSystems), update_touch_pointers).in_set(InteractSet::Input),
         );
     }
 }
@@ -45,6 +52,14 @@ struct TouchPointer {
 
 fn spawn_mouse_pointer(mut commands: Commands) {
     commands.spawn((MousePointer, Pointer::ray(PointerDevice::Mouse)));
+}
+
+/// The pointer camera's pose is the head, the seated look says whether it is focused. The camera
+/// is a root entity: its `Transform` is its world pose, already this frame's.
+fn sync_viewer(mut cameras: Query<(&Transform, &mut Viewer, Option<&SeatedLook>), With<PointerCamera>>) {
+    for (transform, mut viewer, look) in &mut cameras {
+        viewer.set_if_neq(Viewer { pose: *transform, focused: look.is_some_and(|look| look.focused) });
+    }
 }
 
 fn update_mouse_pointer(
