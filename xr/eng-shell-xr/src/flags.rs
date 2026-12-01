@@ -9,6 +9,11 @@ use bevy::prelude::*;
 pub struct Flags(String);
 
 impl Flags {
+    /// The flags as given (`a,b=1`), for tests and tools.
+    pub fn new(flags: impl Into<String>) -> Self {
+        Self(flags.into())
+    }
+
     pub(crate) fn read(property: &str, env: &str) -> Self {
         #[cfg(target_os = "android")]
         let flags = {
@@ -40,7 +45,7 @@ impl Flags {
     }
 
     /// Every `<prefix><rest>`: the rests.
-    pub(crate) fn all(&self, prefix: &str) -> Vec<String> {
+    pub fn all(&self, prefix: &str) -> Vec<String> {
         self.0.split(',').filter_map(|f| f.strip_prefix(prefix)).map(str::to_owned).collect()
     }
 }

@@ -61,6 +61,10 @@ pub struct XrShell {
     pub eye_resolution: UVec2,
     /// Default fixed foveation level (`XrFoveationLevelFB`, 0 = off); `fov=<0..4>` overrides it.
     pub foveation_level: i32,
+    /// Draw with Bevy's renderer on PC VR unless the `nativerender` flag asks for the native
+    /// one: for a game that needs what the native renderer lacks (point lights, skinned
+    /// `StandardMaterial`s). Android always starts native; `bevyrender` switches anywhere.
+    pub bevy_renderer_on_pc: bool,
 }
 
 impl XrShell {
@@ -70,7 +74,8 @@ impl XrShell {
     pub fn run(self, before_plugins: impl FnOnce(&mut App, &Flags), game: impl FnOnce(&mut App, &Flags)) -> AppExit {
         crash::install();
         let flags = Flags::read(self.flags_property, self.flags_env);
-        let native = !flags.has("bevyrender");
+        let native = native_renderer(&flags, self.bevy_renderer_on_pc && !cfg!(target_os = "android"));
+        info!("renderer: {}", if native { "native" } else { "Bevy" });
         let mut app = App::new();
         before_plugins(&mut app, &flags);
         session::add_plugins(&mut app, &flags, self.app_name, paths::asset_dir(self.dev_assets));
@@ -95,5 +100,28 @@ impl XrShell {
         }
         debug::add(&mut app, &flags, self.eyes);
         app.run()
+    }
+}
+
+/// Whether the native renderer draws: `bevyrender` and `nativerender` choose, else the app's
+/// default (`bevy_by_default`).
+fn native_renderer(flags: &Flags, bevy_by_default: bool) -> bool {
+    if flags.has("bevyrender") {
+        false
+    } else {
+        flags.has("nativerender") || !bevy_by_default
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_flags_choose_the_renderer_over_the_app() {
+        assert!(native_renderer(&Flags::new(""), false));
+        assert!(!native_renderer(&Flags::new("diag"), true));
+        assert!(native_renderer(&Flags::new("nativerender"), true));
+        assert!(!native_renderer(&Flags::new("bevyrender,nativerender"), false));
     }
 }
