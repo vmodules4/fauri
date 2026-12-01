@@ -149,6 +149,7 @@ pub fn run() -> AppExit {
         action_set: "mygame_pointers",
         eye_resolution: UVec2::new(1680, 1760), // рекомендованное разрешение глаза Quest 3
         foveation_level: 0,
+        bevy_renderer_on_pc: false,            // true: на PC VR рендер Bevy (`nativerender` — нативный)
     }
     .run(
         |app, flags| { /* до плагинов движка: источники ассетов */ },
@@ -191,6 +192,8 @@ app.insert_resource(store).insert_resource(content);
   `ButtonActivated` (`eng-ui-core`). Новая платформа — новый backend указателей + тонкая оболочка.
 * Прослойка «зритель» (`eng-input-core`, модуль `viewer`): игра не читает устройство и для
   головы, рук и места. Её заполняет backend устройства:
+  * ресурс `ViewerKind` — `FlatScreen` (по умолчанию) или `Headset` (его ставит `eng-input-xr`):
+    только для того, у чего нет общего вида, — где стоят панели, какими словами подсказки;
   * `Viewer { pose, focused }` — голова локального игрока (на мониторе — `PointerCamera`,
     в шлеме — середина глаз); `pose` — поза в мире уже в этом кадре (пишется в
     `InteractSet::Input`, до распространения трансформов), `focused` — удержание фокуса
@@ -237,7 +240,28 @@ app.insert_resource(store).insert_resource(content);
   кончиком указательного пальца вблизи. У каждой руки один активный источник: контроллер, пока
   рантайм считает его активным, иначе отслеживаемая рука. XR-ввод ничего не рисует: он публикует
   `XrHands` и помечает указатели `XrPointer`, а `eng-graphics-xr-hands` рисует по ним руку, луч и
-  курсор.
+  курсор (все его меши помечены `XrHandVisual`).
+* XR-часть прослойки «зритель» (`eng-input-xr`, модули `viewer`, `seat`, `curls`):
+  * `Viewer` — отдельная сущность `XrViewer` (её `Transform` — голова): середина глаз, поворот
+    посередине между глазами, через tracking root; позы глаз — прошлого кадра (`bevy_mod_openxr`
+    находит их в `PostUpdate`); `focused` всегда `false`. Обе XR-камеры получают `ViewCamera`;
+  * `ViewerHand` левая и правая (сущности `XrViewerHand`) — после указателей: поза — сустав
+    запястья, `pinch`, `curls` — сгиб каждого пальца по позициям суставов (сумма углов между
+    костями; 0 — до 10° у большого и 15° у остальных, 1 — от 100° и 220°), `pointing` — то, что
+    сейчас действует: луч контроллера или руки издалека, кончик пальца вдоль пальца вблизи.
+    Контроллер без суставов руки (рантайм без `XR_EXT_hand_tracking_data_source`) указывает и
+    нажимает, но `pose` и `curls` — `None`: «рука не отслеживается, анимируйте её сами»;
+  * `ViewerSeat` двигает `XrTrackingRoot`: голова встаёт в `eye` места и смотрит на `look_at`
+    (только рысканье, пол остаётся горизонтальным) — при каждой записи места и через 0,3 с после
+    события рантайма `ReferenceSpaceChangePending` (recentre). Пока голова не найдена (сессии
+    нет), запись ждёт; `None` оставляет root на месте. `XrShell::eyes` — начальное положение;
+  * `XrFakeHands` — поддельные руки для отладки и скриптов без человека в шлеме: заданная
+    сторона (`FakeHand { wrist, curls, pinched, aim }`) заменяет руку между
+    `XrInputSystems::Sample` и `Pointers` — полный скелет из 26 суставов (`skeleton`), луч на
+    `aim`, щипок нажимает как настоящий;
+  * `XrButtonsPlugin { action_set }` (отдельный набор действий, добавляет приложение) — кнопки
+    A/B (правая) и X/Y (левая) Touch, A/B Index: ресурс `XrButtons` (`held`, `just_pressed`,
+    `FaceButton::Primary` — A/X, `Secondary` — B/Y).
 * Прямое управление (Poke, по образцу `PokeInteractor` / `PokeInteractableVisual` /
   `HandPokeLimiterVisual` из Meta Interaction SDK), кончик указательного пальца руки или руки,
   держащей контроллер:
@@ -503,7 +527,8 @@ PC VR переменной (`flags_env`) и читаются при старте
 * `hide_blend|opaque|tex|notex|text|all` — скрыть класс геометрии;
 * `handalpha=0.6` — прозрачность заливки руки; `handdemo` — обе руки в позе перед сценой с
   лучами, чтобы проверить отрисовку по скриншоту без надетого шлема;
-* рендер: `bevyrender` — рендерер Bevy вместо нативного, `msaa=1|2|4`, `fov=0..4` — уровень
+* рендер: `bevyrender` — рендерер Bevy вместо нативного, `nativerender` — нативный там, где
+  приложение по умолчанию берёт Bevy (`XrShell::bevy_renderer_on_pc`), `msaa=1|2|4`, `fov=0..4` — уровень
   foveation, `nof16` — освещение в f32 вместо f16, `light=0` — освещение как у Bevy, `d32` —
   глубина 32 бита вместо 16, `res=0.8` — доля рекомендуемого разрешения, `skylayer` — небо
   отдельным слоем компоновщика, `asw` — Application SpaceWarp (рендер 36 кадров, остальные
