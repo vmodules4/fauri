@@ -62,8 +62,9 @@ fn mask_draws(xz: vec2<f32>, disc: vec4<f32>, shape: vec4<f32>) -> bool {
 // Clip position of one vertex of an edge quad, and its unpulled world position.
 fn edge_vertex(model: mat4x4<f32>, position: vec3<f32>, other: vec3<f32>, packed: vec2<f32>,
                clip_from_world: mat4x4<f32>, eye: vec3<f32>, viewport: vec2<f32>, line: vec4<f32>) -> Varyings {
-    let first = u32(packed.x + 0.5);
-    let second = u32(packed.y + 0.5);
+    // Exact: these are integers below 2^24 (adding 0.5 would round odd ones above 2^23).
+    let first = u32(packed.x);
+    let second = u32(packed.y);
     let at_a = (first & AT_A) != 0u;
     let side = (first & SIDE) != 0u;
     let boundary = (second & BOUNDARY) != 0u;
