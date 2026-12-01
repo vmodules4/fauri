@@ -11,7 +11,9 @@ use bevy::render::Extract;
 
 use crate::convert::{ImageData, MeshData, image_data, mesh_data};
 use crate::custom::CustomDraw;
+use crate::lights::PointLightData;
 use crate::material::MaterialData;
+use crate::skinned::SkinnedDraw;
 
 /// Assets that appeared, changed (`Some`) or went away (`None`) since the last frame.
 #[derive(Default)]
@@ -28,9 +30,15 @@ pub struct SceneFrame {
     pub custom: Vec<CustomDraw>,
     /// Joint matrices of skinned custom draws (`CustomDraw::joints` index into it).
     pub joints: Vec<Mat4>,
+    /// `StandardMaterial` draws of skinned meshes (their joints are in `joints` too).
+    pub skinned: Vec<SkinnedDraw>,
     /// Direction towards each light, and its colour times illuminance (linear).
     pub lights: Vec<(Vec3, Vec3)>,
+    /// The visible point lights (`lights::MAX_POINT_LIGHTS` of them are drawn).
+    pub point_lights: Vec<PointLightData>,
     pub ambient: Vec3,
+    /// The camera's clear colour (linear), where nothing is drawn and the sky is not.
+    pub clear: Vec3,
     pub sky: Option<(AssetId<Image>, f32)>,
     /// A window's camera (`NativeView`): world from view, vertical field of view, near plane.
     pub camera: Option<(Mat4, f32, f32)>,
@@ -122,15 +130,18 @@ pub fn capture_assets(
     }
 }
 
-/// Render world, `ExtractSchedule`: the frame's lights and sky. Runs before the
-/// custom materials' extraction (which appends to the cleared lists).
+/// Render world, `ExtractSchedule`: the frame's lights, sky and camera. Runs before the
+/// custom materials' and skinned meshes' extraction (which append to the cleared lists).
+#[allow(clippy::too_many_arguments)]
 pub fn extract_frame(
     mut frame: ResMut<SceneFrame>,
     queue: Res<CapturedQueue>,
     lights: Extract<Query<(&GlobalTransform, &DirectionalLight)>>,
+    points: Extract<Query<(&GlobalTransform, &PointLight, &InheritedVisibility)>>,
     sky: Extract<Query<&Skybox, With<NativeView>>>,
-    camera: Extract<Query<(&GlobalTransform, &Projection), With<NativeView>>>,
+    camera: Extract<Query<(&GlobalTransform, &Projection, &Camera), With<NativeView>>>,
     ambient: Extract<Option<Res<GlobalAmbientLight>>>,
+    clear: Extract<Option<Res<ClearColor>>>,
 ) {
     // Appended: what the renderer could not take yet (no session) waits for it.
     let new = std::mem::take(&mut *queue.0.lock().unwrap());
@@ -139,12 +150,24 @@ pub fn extract_frame(
     frame.captured.materials.extend(new.materials);
     frame.custom.clear();
     frame.joints.clear();
+    frame.skinned.clear();
     frame.lights = lights
         .iter()
         .map(|(transform, light)| (transform.back().as_vec3(), light.color.to_linear().to_vec3() * light.illuminance))
         .collect();
+    frame.point_lights = points
+        .iter()
+        .filter(|(_, _, visible)| visible.get())
+        .map(|(transform, light, _)| PointLightData::new(transform.translation(), light))
+        .collect();
     frame.ambient = ambient.as_ref().map(|a| a.color.to_linear().to_vec3() * a.brightness).unwrap_or(Vec3::ZERO);
-    frame.camera = camera.iter().next().map(|(transform, projection)| {
+    let default_clear = clear.as_ref().map_or(Color::BLACK, |clear| clear.0);
+    frame.clear = match camera.iter().next().map(|(_, _, camera)| &camera.clear_color) {
+        Some(ClearColorConfig::Custom(color)) => color.to_linear().to_vec3(),
+        Some(ClearColorConfig::None) => Vec3::ZERO,
+        _ => default_clear.to_linear().to_vec3(),
+    };
+    frame.camera = camera.iter().next().map(|(transform, projection, _)| {
         let (fov, near) = match projection {
             Projection::Perspective(perspective) => (perspective.fov, perspective.near),
             _ => (std::f32::consts::FRAC_PI_4, 0.1),

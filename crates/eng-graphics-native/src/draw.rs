@@ -7,7 +7,7 @@ use bevy::prelude::*;
 
 use crate::assets::GpuAssets;
 use crate::batch::{Bound, Prepared, draw, key, runs};
-use crate::cull::{Cache, Shown};
+use crate::cull::{Cache, Shown, world_sphere};
 use crate::retained::{DrawKey, Retained};
 use crate::custom::CustomShaders;
 use crate::customs::Customs;
@@ -79,12 +79,20 @@ fn standard(cx: &mut Context, key: DrawKey) -> Option<(Prepared, bool)> {
     Some((prepared, !matches!(blend, Blend::Add | Blend::Multiply)))
 }
 
-fn lists(cx: &mut Context, frame: &SceneFrame, center: Vec3) -> Drawn {
+/// `prepared` with the point lights whose highlights the object at `sphere` (world centre,
+/// radius) shows; they are part of what instanced draws must share.
+pub(crate) fn with_lights(prepared: Prepared, uniforms: &FrameUniforms, sphere: Vec4) -> Prepared {
+    let push = PushConstants { lights: uniforms.pick_lights(sphere.truncate(), sphere.w), ..prepared.push };
+    Prepared { push, key: Some(self::key(prepared.pipeline, prepared.set, prepared.mesh.0, &push)), ..prepared }
+}
+
+fn lists(cx: &mut Context, frame: &SceneFrame, uniforms: &FrameUniforms) -> Drawn {
     let mut lists = Drawn { opaque: Vec::new(), translucent: Vec::new() };
     let shown = std::mem::take(&mut cx.shown);
     for ready in &shown.opaque {
         let Some((prepared, _)) = standard(cx, ready.key) else { continue };
-        lists.opaque.push((Prepared { sort: ready.nearest, ..prepared }, Some((ready.buffer, ready.count)), Some(ready.key)));
+        let prepared = with_lights(Prepared { sort: ready.nearest, ..prepared }, uniforms, ready.sphere);
+        lists.opaque.push((prepared, Some((ready.buffer, ready.count)), Some(ready.key)));
     }
     let mut templates: HashMap<DrawKey, Option<(Prepared, bool)>> = HashMap::default();
     for &(key, index, sort) in &shown.translucent {
@@ -94,9 +102,14 @@ fn lists(cx: &mut Context, frame: &SceneFrame, center: Vec3) -> Drawn {
         };
         let Some((prepared, moves)) = template else { continue };
         let group = &cx.retained.groups[&key];
-        let model = group.models[index as usize].to_cols_array_2d();
+        let model = group.models[index as usize];
         let entity = moves.then_some(group.entities[index as usize]);
-        lists.translucent.push(Prepared { push: PushConstants { model, ..prepared.push }, sort, entity, ..prepared });
+        let sphere = cx.assets.meshes.get(&key.1).map_or(Vec4::ZERO, |mesh| {
+            let world = world_sphere(mesh.sphere, &model);
+            Vec3::from(world.center).extend(world.radius)
+        });
+        let prepared = Prepared { push: PushConstants { model: model.to_cols_array_2d(), ..prepared.push }, sort, entity, ..prepared };
+        lists.translucent.push(with_lights(prepared, uniforms, sphere));
     }
     cx.customs.begin_frame();
     for item in &frame.custom {
@@ -117,12 +130,14 @@ fn lists(cx: &mut Context, frame: &SceneFrame, center: Vec3) -> Drawn {
             custom: Some((cx.customs.set, [uniform, joints])),
             mesh: (mesh.vertices.raw, mesh.skin.as_ref().map(|skin| skin.raw), mesh.indices.raw, mesh.count),
             push: PushConstants { model: item.model.to_cols_array_2d(), ..default() },
-            sort: item.model.w_axis.truncate().distance(center) - item.state.order,
+            sort: uniforms.depth(item.model.transform_point3(mesh.sphere.truncate())) - item.state.order,
             entity: None,
             key: None,
         };
         if item.state.blend.translucent() { lists.translucent.push(prepared) } else { lists.opaque.push((prepared, None, None)) }
     }
+    // After `begin_frame`: their joints go into the same ring.
+    crate::skinned::list(cx, frame, uniforms, &mut lists);
     // Front to back: what is hidden fails the early depth test instead of being shaded.
     lists.opaque.sort_by(|a, b| a.0.sort.total_cmp(&b.0.sort));
     lists.translucent.sort_by(|a, b| b.sort.total_cmp(&a.sort));
@@ -131,7 +146,7 @@ fn lists(cx: &mut Context, frame: &SceneFrame, center: Vec3) -> Drawn {
 
 /// Records the frame's render pass; returns what it drew.
 pub fn record(mut cx: Context, cb: vk::CommandBuffer, frame: &SceneFrame, uniforms: &FrameUniforms) -> Drawn {
-    let Drawn { opaque, translucent } = lists(&mut cx, frame, uniforms.center());
+    let Drawn { opaque, translucent } = lists(&mut cx, frame, uniforms);
     let device = &cx.gpu.device;
     // The translucent draws' model matrices, this frame's (a run of one key is one instanced draw).
     let models: &mut [[[f32; 4]; 4]] = bytemuck::cast_slice_mut(&mut cx.instances.mapped()[..translucent.len() * 64]);
@@ -146,7 +161,7 @@ pub fn record(mut cx: Context, cb: vk::CommandBuffer, frame: &SceneFrame, unifor
         let shaders = vk::PipelineStageFlags::VERTEX_SHADER | vk::PipelineStageFlags::FRAGMENT_SHADER;
         device.cmd_pipeline_barrier(cb, vk::PipelineStageFlags::TRANSFER, shaders, vk::DependencyFlags::empty(), &[barrier], &[], &[]);
 
-        let clear = cx.pass.clear_values(cx.sky_layer);
+        let clear = cx.pass.clear_values(cx.sky_layer, frame.clear);
         let area = vk::Rect2D { offset: vk::Offset2D::default(), extent: vk::Extent2D { width: cx.pass.size.x, height: cx.pass.size.y } };
         let begin = vk::RenderPassBeginInfo::default().render_pass(cx.pass.render_pass).framebuffer(cx.framebuffer).render_area(area).clear_values(&clear);
         device.cmd_begin_render_pass(cb, &begin, vk::SubpassContents::INLINE);

@@ -14,6 +14,7 @@ use crate::batch::Instances;
 use crate::gpu::Gpu;
 use crate::materials::Materials;
 use crate::retained::{DrawKey, Retained, StoreGroup};
+use crate::uniforms::FrameUniforms;
 
 /// From this many instances to rebuild, the groups are rebuilt on several threads.
 const PARALLEL_FROM: usize = 4096;
@@ -25,6 +26,8 @@ struct Built {
     version: u64,
     buffer: vk::Buffer,
     nearest: f32,
+    /// The nearest instance's bounding sphere in the world (centre, radius).
+    sphere: Vec4,
     /// Indices into the group's entities / models, in drawing order.
     visible: Vec<u32>,
 }
@@ -49,17 +52,20 @@ pub struct Ready {
     pub buffer: vk::Buffer,
     pub count: u32,
     pub nearest: f32,
+    /// The nearest instance's bounding sphere in the world (centre, radius).
+    pub sphere: Vec4,
 }
 
 #[derive(Default)]
 pub struct Shown {
     pub opaque: Vec<Ready>,
-    /// Translucent draws: group, index in it, distance.
+    /// Translucent draws: group, index in it, depth of its bounds' centre
+    /// (`FrameUniforms::depth`).
     pub translucent: Vec<(DrawKey, u32, f32)>,
 }
 
 /// Bounding sphere `sphere` (local centre, radius) of a draw at `model`, in the world.
-fn world_sphere(sphere: Vec4, model: &Mat4) -> Sphere {
+pub(crate) fn world_sphere(sphere: Vec4, model: &Mat4) -> Sphere {
     let scale = model.x_axis.truncate().length().max(model.y_axis.truncate().length()).max(model.z_axis.truncate().length());
     Sphere { center: model.transform_point3(sphere.truncate()).into(), radius: sphere.w * scale }
 }
@@ -80,7 +86,8 @@ impl Cache {
     }
 
     /// Culls and orders this frame's draws, rebuilding the opaque groups that changed.
-    pub fn prepare(&mut self, gpu: &mut Gpu, retained: &Retained, assets: &GpuAssets, materials: &Materials, views: [Mat4; 2], center: Vec3) -> Shown {
+    pub fn prepare(&mut self, gpu: &mut Gpu, retained: &Retained, assets: &GpuAssets, materials: &Materials, uniforms: &FrameUniforms) -> Shown {
+        let (views, center) = (uniforms.view_projs(), uniforms.center());
         let moved = self.views != views;
         self.views = views;
         let frustums = views.map(|view| Frustum(ViewFrustum::from_clip_from_world(&view)));
@@ -98,8 +105,9 @@ impl Cache {
             let (Some(mesh), Some(material)) = (assets.meshes.get(&key.1), materials.data(key.0)) else { continue };
             if material.key.blend.translucent() {
                 for (index, model) in group.models.iter().enumerate() {
-                    if seen(&frustums, &world_sphere(mesh.sphere, model)) {
-                        shown.translucent.push((*key, index as u32, model.w_axis.truncate().distance(center)));
+                    let sphere = world_sphere(mesh.sphere, model);
+                    if seen(&frustums, &sphere) {
+                        shown.translucent.push((*key, index as u32, uniforms.depth(sphere.center.into())));
                     }
                 }
                 continue;
@@ -133,7 +141,7 @@ impl Cache {
         for key in opaque {
             let built = &self.slots[&key].built;
             if !built.visible.is_empty() {
-                shown.opaque.push(Ready { key, buffer: built.buffer, count: built.visible.len() as u32, nearest: built.nearest });
+                shown.opaque.push(Ready { key, buffer: built.buffer, count: built.visible.len() as u32, nearest: built.nearest, sphere: built.sphere });
             }
         }
         shown
@@ -157,4 +165,8 @@ fn rebuild(group: &StoreGroup, sphere: Vec4, frustums: &[Frustum; 2], center: Ve
         built.visible.push(index);
     }
     built.nearest = order.first().map_or(f32::INFINITY, |key| f32::from_bits((key >> 32) as u32));
+    built.sphere = built.visible.first().map_or(Vec4::ZERO, |&index| {
+        let world = world_sphere(sphere, &group.models[index as usize]);
+        Vec3::from(world.center).extend(world.radius)
+    });
 }

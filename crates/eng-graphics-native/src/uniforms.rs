@@ -4,6 +4,7 @@
 use bevy::prelude::*;
 
 use crate::extract::SceneFrame;
+use crate::lights::{self, MAX_POINT_LIGHTS, PointLightData};
 
 /// `Frame` in the shaders (std140).
 #[repr(C)]
@@ -20,6 +21,15 @@ pub struct FrameUniforms {
     prev_view_proj: [[[f32; 4]; 4]; 2],
     /// xyz: added to every motion vector (debugging); w: frames per step.
     pub motion_test: [f32; 4],
+    /// Point lights (`lights`): xyz position, w `1 / range^2`...
+    point_position: [[f32; 4]; MAX_POINT_LIGHTS],
+    /// ... rgb colour times intensity, w radius.
+    point_color: [[f32; 4]; MAX_POINT_LIGHTS],
+    /// x: how many.
+    point_count: [u32; 4],
+    /// Where the eyes look (xyz, unit; between both): translucent draws sort by depth along it,
+    /// as Bevy's do. Not read by the shaders.
+    forward: [f32; 4],
 }
 
 /// A view's field of view: the angles (radians) of its edges from straight ahead; left and down
@@ -76,6 +86,8 @@ impl FrameUniforms {
             uniforms.inverse_view_proj[i] = view_proj.inverse().to_cols_array_2d();
             uniforms.eye[i] = eye.world_from_view.w_axis.to_array();
         }
+        let forward = -(eyes[0].world_from_view.z_axis + eyes[1].world_from_view.z_axis).truncate();
+        uniforms.forward = forward.normalize_or(Vec3::NEG_Z).extend(0.0).to_array();
         // Brightest first: the shader may treat the second as a fill light.
         let mut lights = frame.lights.clone();
         lights.sort_by(|a, b| b.1.length().total_cmp(&a.1.length()));
@@ -83,6 +95,12 @@ impl FrameUniforms {
             uniforms.light_dir[i] = direction.extend(0.0).to_array();
             uniforms.light_color[i] = color.extend(1.0).to_array();
         }
+        let points = lights::ordered(&frame.point_lights, uniforms.center());
+        for (i, light) in points.iter().enumerate() {
+            uniforms.point_position[i] = light.position.extend(light.inverse_range_squared).to_array();
+            uniforms.point_color[i] = light.color.extend(light.radius).to_array();
+        }
+        uniforms.point_count[0] = points.len() as u32;
         let sky_brightness = frame.sky.map_or(0.0, |(_, brightness)| brightness);
         uniforms.ambient = frame.ambient.extend(sky_brightness).to_array();
         uniforms.viewport = [size.x as f32, size.y as f32, 0.0, 0.0];
@@ -98,6 +116,24 @@ impl FrameUniforms {
     /// Between the eyes (for sorting by distance).
     pub fn center(&self) -> Vec3 {
         (Vec3::from_slice(&self.eye[0]) + Vec3::from_slice(&self.eye[1])) * 0.5
+    }
+
+    /// How far in front of the eyes `point` is, along where they look (Bevy's sort key of
+    /// translucent draws: view-space depth, not distance).
+    pub fn depth(&self, point: Vec3) -> f32 {
+        (point - self.center()).dot(Vec3::from_slice(&self.forward))
+    }
+
+    /// The point lights whose highlights an object at `center` (bounding radius `radius`)
+    /// shows, as the shader's `Draw::lights` (`lights::pick` over the uploaded lights).
+    pub fn pick_lights(&self, center: Vec3, radius: f32) -> [u32; 4] {
+        let count = self.point_count[0] as usize;
+        let mut lights = [PointLightData::default(); MAX_POINT_LIGHTS];
+        for (i, light) in lights.iter_mut().enumerate().take(count) {
+            let (position, color) = (Vec4::from_array(self.point_position[i]), Vec4::from_array(self.point_color[i]));
+            *light = PointLightData { position: position.truncate(), color: color.truncate(), inverse_range_squared: position.w, radius: color.w };
+        }
+        lights::pick(&lights[..count], center, radius)
     }
 }
 

@@ -53,6 +53,9 @@ pub struct Pipelines {
     pub render_pass: vk::RenderPass,
     pub samples: vk::SampleCountFlags,
     cache: vk::PipelineCache,
+    /// What the standard shaders were made with (for their skinned variant).
+    pub f16: bool,
+    pub lighting: u32,
 }
 
 pub fn set_layout(device: &ash::Device, bindings: &[vk::DescriptorType]) -> vk::DescriptorSetLayout {
@@ -93,6 +96,8 @@ impl Pipelines {
             render_pass,
             samples,
             cache,
+            f16,
+            lighting,
         };
         let sky = unsafe { modules(device, SKY) };
         let state = State { blend: Blend::Opaque, cull: Cull::None, depth_write: false, color_write: true };
@@ -105,14 +110,19 @@ impl Pipelines {
             return pipeline;
         }
         let state = State { blend: key.blend, cull: key.cull, depth_write: !key.blend.translucent(), color_write: true };
-        let (modules, entry) = match key.blend {
-            Blend::Mask => (self.masked, ENTRY_MASKED),
-            Blend::Opaque => (self.opaque, ENTRY_OPAQUE),
-            _ => (self.standard, ENTRY_FRAGMENT),
-        };
-        let pipeline = unsafe { self.build(device, self.layout, modules, entry, Vertices::Instanced, state) };
+        let (fragment, entry) = self.fragment(key.blend);
+        let pipeline = unsafe { self.build(device, self.layout, [self.standard[0], fragment], entry, Vertices::Instanced, state) };
         self.by_key.insert(key, pipeline);
         pipeline
+    }
+
+    /// The standard fragment shader for `blend` and its entry point.
+    pub fn fragment(&self, blend: Blend) -> (vk::ShaderModule, &'static CStr) {
+        match blend {
+            Blend::Mask => (self.masked[1], ENTRY_MASKED),
+            Blend::Opaque => (self.opaque[1], ENTRY_OPAQUE),
+            _ => (self.standard[1], ENTRY_FRAGMENT),
+        }
     }
 
     /// A pipeline of this pass from `modules`.

@@ -58,12 +58,15 @@ pub struct MaterialParams {
     pub surface: [f32; 4],
 }
 
-/// Per draw: the model matrix and the material.
+/// Per draw: the model matrix, the material and the point lights with highlights on it (128
+/// bytes: every Vulkan device has that much).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct PushConstants {
     pub model: [[f32; 4]; 4],
     pub material: MaterialParams,
+    /// Indices + 1 of up to two point lights (`lights::pick`), 0 for none.
+    pub lights: [u32; 4],
 }
 
 pub struct MaterialData {

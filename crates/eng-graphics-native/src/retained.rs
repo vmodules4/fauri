@@ -3,6 +3,7 @@
 //! added or removed. A frame where little moves costs little; the renderer rebuilds only the
 //! groups that changed (or all of them when the camera moved, for culling and order).
 
+use bevy::mesh::skinning::SkinnedMesh;
 use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 use bevy::render::Extract;
@@ -71,17 +72,19 @@ impl Retained {
 }
 
 type Draw3d<'a> = (Entity, &'a GlobalTransform, &'a Mesh3d, &'a MeshMaterial3d<StandardMaterial>, &'a InheritedVisibility);
-type Changed3d = Or<(Changed<GlobalTransform>, Changed<Mesh3d>, Changed<MeshMaterial3d<StandardMaterial>>, Changed<InheritedVisibility>)>;
+type Changed3d = (Or<(Changed<GlobalTransform>, Changed<Mesh3d>, Changed<MeshMaterial3d<StandardMaterial>>, Changed<InheritedVisibility>)>, Without<SkinnedMesh>);
 
 /// Render world, `ExtractSchedule`: applies what changed in the app's world since the last frame.
+/// Skinned meshes are drawn every frame instead (`skinned`).
 pub fn extract_retained(
     mut retained: ResMut<Retained>,
     changed: Extract<Query<Draw3d, Changed3d>>,
     mut removed_meshes: Extract<RemovedComponents<Mesh3d>>,
     mut removed_materials: Extract<RemovedComponents<MeshMaterial3d<StandardMaterial>>>,
+    skinned: Extract<Query<Entity, Added<SkinnedMesh>>>,
 ) {
     // Removals first: an entity that lost its material and got it back this frame stays.
-    for entity in removed_meshes.read().chain(removed_materials.read()) {
+    for entity in removed_meshes.read().chain(removed_materials.read()).chain(&skinned) {
         retained.remove(entity);
     }
     for (entity, transform, mesh, material, visible) in &changed {

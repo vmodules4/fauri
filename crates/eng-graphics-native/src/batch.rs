@@ -12,8 +12,9 @@ use crate::material::PushConstants;
 /// Frames an instance buffer waits before it is written again (more than are in flight).
 const RING: usize = 5;
 
-/// What makes draws one instanced draw: pipeline, material set, vertex buffer, material values.
-pub type Key = (vk::Pipeline, vk::DescriptorSet, vk::Buffer, [u32; 12]);
+/// What makes draws one instanced draw: pipeline, material set, vertex buffer, material values
+/// and highlighted lights.
+pub type Key = (vk::Pipeline, vk::DescriptorSet, vk::Buffer, [u32; 16]);
 
 #[derive(Clone, Copy)]
 pub struct Prepared {
@@ -34,7 +35,10 @@ pub struct Prepared {
 
 pub fn key(pipeline: vk::Pipeline, set: vk::DescriptorSet, vertices: vk::Buffer, push: &PushConstants) -> Key {
     let material: [u32; 12] = bytemuck::cast(push.material);
-    (pipeline, set, vertices, material)
+    let mut values = [0; 16];
+    values[..12].copy_from_slice(&material);
+    values[12..].copy_from_slice(&push.lights);
+    (pipeline, set, vertices, values)
 }
 
 /// Runs of draws that are one instanced draw: (first index, count). Custom draws are runs of one.

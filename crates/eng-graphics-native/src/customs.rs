@@ -13,6 +13,7 @@ use crate::material::{Blend, Cull};
 use crate::pipelines::{Pipelines, State, Vertices, pipeline_layout, set_layout};
 use crate::spirv::modules;
 use crate::shaders::custom_source;
+use crate::skinned::SkinnedPipelines;
 
 /// Frames in flight the ring is split into, and each frame's share.
 const SLOTS: u64 = 4;
@@ -30,6 +31,8 @@ pub struct Customs {
     cursor: u64,
     modules: HashMap<usize, [vk::ShaderModule; 2]>,
     pipelines: HashMap<(usize, Blend, Cull, bool, bool), vk::Pipeline>,
+    /// Skinned `StandardMaterial` draws share this layout (and the joints).
+    pub skinned: SkinnedPipelines,
 }
 
 impl Customs {
@@ -49,7 +52,7 @@ impl Customs {
             gpu.device.update_descriptor_sets(&[write.dst_binding(0).buffer_info(&uniform), write.dst_binding(1).buffer_info(&joints)], &[]);
             set
         };
-        Self { layout, set, ring, slot: 0, cursor: 0, modules: HashMap::new(), pipelines: HashMap::new() }
+        Self { layout, set, ring, slot: 0, cursor: 0, modules: HashMap::new(), pipelines: HashMap::new(), skinned: SkinnedPipelines::default() }
     }
 
     /// Moves to the next frame's share of the ring (the GPU is done with it by now).

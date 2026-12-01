@@ -14,9 +14,10 @@
 //!
 //! It uses the Vulkan device wgpu created (`as_hal`) and records into a wgpu command encoder, so
 //! the app, its assets and its windows stay Bevy's. What it draws: every entity with a `Mesh3d`
-//! and a `StandardMaterial` (lit like Bevy's PBR with directional lights, ambient light and
-//! emission), the camera's `Skybox`, and materials with their own shaders that their crate
-//! registers with a WGSL port ([`NativeMaterialApp::add_native_material`]).
+//! and a `StandardMaterial` (lit like Bevy's PBR with directional and point lights, ambient light
+//! and emission; skinned meshes too, [`skinned`]), the camera's `Skybox` and clear colour, and
+//! materials with their own shaders that their crate registers with a WGSL port
+//! ([`NativeMaterialApp::add_native_material`]).
 //!
 //! The targets: [`NativeWindowPlugin`] draws a window (desktop, phones; the shell decides when,
 //! see `eng-shell-desktop`); `eng-graphics-xr` draws the OpenXR views. The modules are public for
@@ -32,6 +33,7 @@ pub mod customs;
 pub mod draw;
 pub mod extract;
 pub mod gpu;
+pub mod lights;
 pub mod material;
 pub mod materials;
 mod mips;
@@ -40,6 +42,7 @@ pub mod pipelines;
 pub mod renderer;
 pub mod retained;
 pub mod shaders;
+pub mod skinned;
 pub mod spirv;
 pub mod stats;
 pub mod uniforms;
@@ -96,7 +99,7 @@ pub fn install<'a>(app: &'a mut App, settings: &NativeRenderSettings) -> Option<
             .init_resource::<extract::SceneFrame>()
             .init_resource::<retained::Retained>()
             .init_resource::<CustomShaders>()
-            .add_systems(ExtractSchedule, (extract::extract_frame, retained::extract_retained));
+            .add_systems(ExtractSchedule, (extract::extract_frame, retained::extract_retained, skinned::extract_skinned.after(extract::extract_frame)));
     }
     custom::activate(app);
     app.get_sub_app_mut(RenderApp)

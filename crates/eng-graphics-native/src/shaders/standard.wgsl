@@ -1,5 +1,9 @@
 // StandardMaterial for the native renderer: both eyes in one draw (multiview), lit like Bevy's
-// PBR with what this game uses - directional lights, a flat ambient term, emission, textures.
+// PBR with what the games use - directional and point lights, a flat ambient term, emission,
+// textures. The lighting is in `standard_light.wgsl`, the vertex shader (instanced or skinned)
+// is appended after both (`shaders::standard`).
+
+const MAX_POINT_LIGHTS = 8;
 
 struct Frame {
     view_proj: array<mat4x4<f32>, 2>,
@@ -13,16 +17,27 @@ struct Frame {
     ambient: vec4<f32>,
     // Render target size per eye (xy).
     viewport: vec4<f32>,
+    // Motion vectors (the XR target's).
+    prev_view_proj: array<mat4x4<f32>, 2>,
+    motion_test: vec4<f32>,
+    // Point lights: xyz position, w = 1 / range^2...
+    point_position: array<vec4<f32>, MAX_POINT_LIGHTS>,
+    // ... rgb colour times intensity (lumens / 4 pi), w = radius.
+    point_color: array<vec4<f32>, MAX_POINT_LIGHTS>,
+    // x: how many.
+    point_count: vec4<u32>,
 };
 
 struct Draw {
-    // Unused: the model matrix comes per instance (locations 5-8).
+    // Unused: the model matrix comes per instance (or from the joints).
     unused: mat4x4<f32>,
     base_color: vec4<f32>,
     // rgb emissive; w = flags (1 unlit, 2 double sided, 4 / 8 emissive texture, 16 lit per vertex).
     emissive: vec4<f32>,
     // metallic, perceptual roughness, reflectance, alpha cutoff (0 = none).
     surface: vec4<f32>,
+    // x, y: index + 1 of the point lights with highlights on this draw (0 = none).
+    lights: vec4<u32>,
 };
 
 @group(0) @binding(0) var<uniform> frame: Frame;
@@ -46,142 +61,29 @@ struct VertexOut {
     @location(4) env: vec2<f32>,
 };
 
-// The lighting math is in `half`: f16 where the device has it (Adreno runs f16 at twice the
-// f32 rate), else f32 (`shaders::standard`). Products that can grow large stay in f32.
-
-fn d_ggx(roughness: half, n_dot_h: half, n_x_h: vec3<half>) -> half {
-    // 1 - n_dot_h^2 as |n x h|^2: no cancellation near the highlight in half precision.
-    let one_minus = dot(n_x_h, n_x_h);
-    let a = n_dot_h * roughness;
-    let k = roughness / (one_minus + a * a);
-    return k * k * (1.0 / PI);
-}
-
-// `LIGHTING` (set by the renderer): 0 is Bevy's model; 1 adds the fast Smith and Schlick terms;
-// 2 also leaves the fill light (the dimmer one) without highlights: -0.3 ms a frame on the
-// Quest, no visible change (its highlight is a third as bright and mostly under the main one);
-// 3 also takes what varies slowly over a surface - the diffuse light and the ambient
-// reflection's factors - from the vertices, leaving the highlight to the pixels.
-
-fn v_smith_ggx(roughness: half, n_dot_v: half, n_dot_l: half) -> f32 {
-    if LIGHTING >= 1u {
-        // Filament's mobile approximation of the height-correlated term: no square roots.
-        return 0.5 / max(f32(mix(2.0 * n_dot_l * n_dot_v, n_dot_l + n_dot_v, roughness)), 1e-6);
-    }
-    let a2 = roughness * roughness;
-    let lambda_v = n_dot_l * sqrt((n_dot_v - a2 * n_dot_v) * n_dot_v + a2);
-    let lambda_l = n_dot_v * sqrt((n_dot_l - a2 * n_dot_l) * n_dot_l + a2);
-    return 0.5 / max(f32(lambda_v) + f32(lambda_l), 1e-6);
-}
-
-fn f_schlick(f0: vec3<half>, v_dot_h: half) -> vec3<half> {
-    let f = 1.0 - v_dot_h;
-    if LIGHTING >= 1u {
-        let f2 = f * f;
-        return f0 + (vec3<half>(1.0) - f0) * (f2 * f2 * f);
-    }
-    return f0 + (vec3<half>(1.0) - f0) * pow(f, 5.0);
-}
-
-// Split-sum approximation of the environment BRDF (as Bevy's ambient term): the reflected
-// ambient light is `f0 * x + y` of it.
-fn env_ab(perceptual_roughness: half, n_dot_v: half) -> vec2<half> {
-    let c0 = vec4<half>(-1.0, -0.0275, -0.572, 0.022);
-    let c1 = vec4<half>(1.0, 0.0425, 1.04, -0.04);
-    let r = perceptual_roughness * c0 + c1;
-    let a004 = min(r.x * r.x, exp2(-9.28 * n_dot_v)) * r.x + r.y;
-    return vec2<half>(-1.04, 1.04) * a004 + r.zw;
-}
-
-// The light a surface scatters: multiplies its diffuse colour.
-fn diffuse_light(n: vec3<half>) -> vec3<f32> {
-    var diffuse = frame.ambient.rgb;
-    for (var i = 0; i < 2; i++) {
-        let light = frame.light_color[i];
-        let n_dot_l = f32(dot(n, vec3<half>(frame.light_dir[i].xyz)));
-        if light.w != 0.0 && n_dot_l > 0.0 {
-            diffuse += light.rgb * (n_dot_l * (1.0 / PI));
-        }
-    }
-    return diffuse;
-}
-
-// The highlights of the lights.
-fn highlights(n: vec3<half>, v: vec3<half>, n_dot_v: half, f0: vec3<half>, perceptual_roughness: half) -> vec3<f32> {
-    let roughness = perceptual_roughness * perceptual_roughness;
-    var specular = vec3<f32>(0.0);
-    for (var i = 0; i < 2; i++) {
-        let light = frame.light_color[i];
-        if light.w == 0.0 || (LIGHTING >= 2u && i == 1) {
-            continue;
-        }
-        let l = vec3<half>(frame.light_dir[i].xyz);
-        let n_dot_l = dot(n, l);
-        if n_dot_l <= 0.0 {
-            continue;
-        }
-        let h = normalize(l + v);
-        let n_dot_h = max(dot(n, h), 0.0);
-        let v_dot_h = max(dot(v, h), 0.0);
-        let d = f32(d_ggx(roughness, n_dot_h, cross(n, h)));
-        specular += d * v_smith_ggx(roughness, n_dot_v, n_dot_l) * vec3<f32>(f_schlick(f0, v_dot_h)) * light.rgb * f32(n_dot_l);
-    }
-    return specular;
-}
-
-struct Light {
-    // Multiplies the diffuse colour of the surface.
-    diffuse: vec3<f32>,
-    // Added on top: the reflected ambient light and the highlights.
-    specular: vec3<f32>,
-}
-
-// The light reaching a surface with normal `n`, seen from `v`.
-fn lighting(n: vec3<half>, v: vec3<half>, f0: vec3<half>, perceptual_roughness: half) -> Light {
-    let n_dot_v = max(dot(n, v), half(0.0001));
-    let ab = env_ab(perceptual_roughness, n_dot_v);
-    let reflected = vec3<f32>(f0 * ab.x + ab.y) * frame.ambient.rgb;
-    return Light(diffuse_light(n), reflected + highlights(n, v, n_dot_v, f0, perceptual_roughness));
-}
-
-@vertex
-fn vertex(
-    @location(0) position: vec3<f32>,
-    @location(1) normal: vec3<f32>,
-    @location(2) uv: vec2<f32>,
-    // The model matrix, per instance: draws of one mesh and material are one instanced draw.
-    @location(5) model_0: vec4<f32>,
-    @location(6) model_1: vec4<f32>,
-    @location(7) model_2: vec4<f32>,
-    @location(8) model_3: vec4<f32>,
-    @builtin(view_index) view: u32,
-) -> VertexOut {
-    let model = mat4x4(model_0, model_1, model_2, model_3);
-    let world = model * vec4(position, 1.0);
-    // Cofactor matrix: the inverse transpose up to scale, right for non-uniform scaling too.
-    let m = mat3x3(model[0].xyz, model[1].xyz, model[2].xyz);
-    let cofactor = mat3x3(cross(m[1], m[2]), cross(m[2], m[0]), cross(m[0], m[1]));
+// The vertex shaders' common end: `world` and `normal` (not normalised) in the world.
+fn finish_vertex(world: vec4<f32>, normal: vec3<f32>, uv: vec2<f32>, view: u32) -> VertexOut {
     var out: VertexOut;
     out.clip = frame.view_proj[view] * world;
     out.world = world.xyz;
-    out.normal = cofactor * normal;
+    out.normal = normal;
     out.uv = uv;
     // Lit per vertex: flat plates (the board), where only the highlight varies, and slowly.
     // The fragment shader is then a texture sample and a multiply-add. Non-metals only.
     let flags = u32(draw.emissive.w);
-    let n = vec3<half>(normalize(out.normal));
+    let n = vec3<half>(normalize(normal));
     let v = vec3<half>(normalize(frame.eye[view].xyz - world.xyz));
     let perceptual_roughness = half(clamp(draw.surface.y, 0.089, 1.0));
     out.light = vec3(0.0);
     out.env = vec2(0.0);
     if (flags & 16u) != 0u {
         let reflectance = half(draw.surface.z);
-        let lit = lighting(n, v, vec3<half>(0.16 * reflectance * reflectance), perceptual_roughness);
+        let lit = lighting(n, v, vec3<half>(0.16 * reflectance * reflectance), perceptual_roughness, world.xyz);
         out.world = lit.diffuse;
         out.normal = lit.specular;
     } else if LIGHTING >= 3u && (flags & 3u) == 0u {
         // One-sided only: which side a pixel shows is not known here.
-        out.light = diffuse_light(n);
+        out.light = diffuse_light(n, world.xyz);
         out.env = vec2<f32>(env_ab(perceptual_roughness, max(dot(n, v), half(0.0001))));
     }
     return out;
@@ -256,9 +158,9 @@ fn shade(in: VertexOut, front: bool, view: u32, base: vec4<f32>, emissive_sample
     let diffuse_color = vec3<f32>(albedo * (1.0 - metallic));
     if LIGHTING >= 3u && (flags & 2u) == 0u {
         let reflected = vec3<f32>(f0 * half(in.env.x) + half(in.env.y)) * frame.ambient.rgb;
-        let specular = reflected + highlights(n, v, max(dot(n, v), half(0.0001)), f0, perceptual_roughness);
+        let specular = reflected + highlights(n, v, max(dot(n, v), half(0.0001)), f0, perceptual_roughness, in.world);
         return vec4(diffuse_color * in.light + specular + emissive, base.a);
     }
-    let lit = lighting(n, v, f0, perceptual_roughness);
+    let lit = lighting(n, v, f0, perceptual_roughness, in.world);
     return vec4(diffuse_color * lit.diffuse + lit.specular + emissive, base.a);
 }

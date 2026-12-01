@@ -3,7 +3,7 @@
 //! target's image (a window's, an XR swapchain's) at the end of the pass.
 
 use ash::vk;
-use bevy::math::UVec2;
+use bevy::math::{UVec2, Vec3};
 
 use crate::gpu::{Gpu, GpuImage};
 
@@ -176,8 +176,10 @@ impl Pass {
 
     /// Clear values in attachment order. `transparent`: nothing behind the scene (the sky is a
     /// compositor layer under this image).
-    pub fn clear_values(&self, transparent: bool) -> Vec<vk::ClearValue> {
-        let color = vk::ClearValue { color: vk::ClearColorValue { float32: [0.0, 0.0, 0.0, if transparent { 0.0 } else { 1.0 }] } };
+    /// `clear`: the background's colour (linear), unless `transparent`.
+    pub fn clear_values(&self, transparent: bool, clear: Vec3) -> Vec<vk::ClearValue> {
+        let float32 = if transparent { [0.0; 4] } else { clear.extend(1.0).to_array() };
+        let color = vk::ClearValue { color: vk::ClearColorValue { float32 } };
         // Reversed depth: far is 0.
         let depth = vk::ClearValue { depth_stencil: vk::ClearDepthStencilValue { depth: 0.0, stencil: 0 } };
         let mut values = if self.color.is_some() { vec![color, depth, color] } else { vec![color, depth] };

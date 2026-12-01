@@ -10,6 +10,13 @@ struct Frame {
     ambient: vec4<f32>,
     // Render target size per eye (xy).
     viewport: vec4<f32>,
+    prev_view_proj: array<mat4x4<f32>, 2>,
+    motion_test: vec4<f32>,
+    // Point lights: xyz position, w = 1 / range^2; rgb colour times intensity, w = radius.
+    point_position: array<vec4<f32>, 8>,
+    point_color: array<vec4<f32>, 8>,
+    // x: how many.
+    point_count: vec4<u32>,
 };
 
 struct Draw {
@@ -40,6 +47,30 @@ struct VertexOut {
 fn cofactor(m: mat4x4<f32>) -> mat3x3<f32> {
     let a = mat3x3(m[0].xyz, m[1].xyz, m[2].xyz);
     return mat3x3(cross(a[1], a[2]), cross(a[2], a[0]), cross(a[0], a[1]));
+}
+
+// The diffuse light at `world` on a surface with unit normal `n` (it multiplies the diffuse
+// colour): the ambient, directional and point lights as `StandardMaterial` has them (Lambert,
+// Bevy's units and range window), per pixel.
+fn scene_diffuse_light(n: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
+    var light = frame.ambient.rgb;
+    for (var i = 0; i < 2; i++) {
+        let n_dot_l = dot(n, frame.light_dir[i].xyz);
+        if frame.light_color[i].w != 0.0 && n_dot_l > 0.0 {
+            light += frame.light_color[i].rgb * (n_dot_l / 3.14159265);
+        }
+    }
+    for (var i = 0u; i < frame.point_count.x; i++) {
+        let to_light = frame.point_position[i].xyz - world;
+        let squared = max(dot(to_light, to_light), 0.0001);
+        let factor = squared * frame.point_position[i].w;
+        let window = saturate(1.0 - factor * factor);
+        let n_dot_l = dot(n, to_light) * inverseSqrt(squared);
+        if n_dot_l > 0.0 {
+            light += frame.point_color[i].rgb * (window * window / squared * n_dot_l / 3.14159265);
+        }
+    }
+    return light;
 }
 
 fn standard_vertex(v: VertexIn) -> VertexOut {

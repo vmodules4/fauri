@@ -110,7 +110,7 @@ impl Renderer {
     #[allow(clippy::too_many_arguments)]
     pub fn draw(&mut self, cb: vk::CommandBuffer, target: &mut Target, framebuffer: vk::Framebuffer, frame: &SceneFrame, retained: &Retained, shaders: &CustomShaders, uniforms: &FrameUniforms, sky_layer: bool) -> Option<Drawn> {
         let materials = self.materials.as_mut()?;
-        let shown = self.groups.prepare(&mut self.gpu, retained, &self.assets, materials, uniforms.view_projs(), uniforms.center());
+        let shown = self.groups.prepare(&mut self.gpu, retained, &self.assets, materials, uniforms);
         let instances = self.instances.begin(&mut self.gpu, shown.translucent.len());
         let context = Context {
             gpu: &self.gpu,
