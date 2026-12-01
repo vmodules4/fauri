@@ -11,7 +11,7 @@ use super::convert;
 use super::graph::{Node, UnityFile, class};
 use super::import::{Importer, MaterialRef};
 use super::value::flag;
-use super::yaml::{Document, Value};
+use super::yaml::Value;
 use crate::config_unity::SceneJob;
 
 /// Spawns `node` and its children; `None` when the import list leaves it out.
@@ -41,7 +41,7 @@ pub fn spawn(importer: &mut Importer, file: &UnityFile, node: &Node, parent: Opt
     let layer = object.body.get("m_Layer").and_then(Value::i64).unwrap_or(0) as u32;
     let mut patches: Vec<_> = importer.layers.get(&layer).cloned().unwrap_or_default();
     patches.extend(importer.names.get(&name).cloned().unwrap_or_default());
-    let (mut mesh, mut renderer) = (None, None);
+    let (mut mesh, mut renderer, mut skinned) = (None, None, None);
     for component in file.components(node.game_object) {
         let body = &component.body;
         match component.class_id {
@@ -87,13 +87,23 @@ pub fn spawn(importer: &mut Importer, file: &UnityFile, node: &Node, parent: Opt
                     None => *importer.report.ignored.entry(format!("MonoBehaviour {}", importer.project.path(&script).unwrap_or("?"))).or_default() += 1,
                 }
             }
-            class::SKINNED_MESH_RENDERER => return Err(format!("{name:?}: skinned meshes are not converted yet")),
+            class::SKINNED_MESH_RENDERER => skinned = Some(component),
+            class::ANIMATOR => super::animator::insert(importer, entity, body, &name)?,
             _ => *importer.report.ignored.entry(component.type_name.clone()).or_default() += 1,
         }
     }
-    // A MeshFilter may come before or after its renderer.
-    if let Some(renderer) = renderer {
-        draw(importer, entity, &name, mesh, renderer, job)?;
+    // A MeshFilter may come before or after its renderer. A disabled renderer draws nothing
+    // and is left out.
+    for renderer in renderer.iter().chain(&skinned) {
+        if !flag(&renderer.body, "m_Enabled", true) {
+            importer.report.skipped.push(format!("{}: renderer of {name:?} (disabled)", job.target));
+        } else if renderer.class_id == class::SKINNED_MESH_RENDERER {
+            super::skinned::draw(importer, file, node, entity, &name, &renderer.body, job)?;
+        } else {
+            let mesh = mesh.clone().ok_or_else(|| format!("{name:?}: a renderer without a mesh"))?;
+            let asset = importer.meshes.resolve(&mesh)?;
+            draw(importer, entity, &name, &asset.submeshes, &renderer.body, job)?;
+        }
     }
     for patch in patches {
         importer.writer.add_patch(entity, patch);
@@ -104,23 +114,17 @@ pub fn spawn(importer: &mut Importer, file: &UnityFile, node: &Node, parent: Opt
     Ok(Some(entity))
 }
 
-/// The renderer's mesh with its materials: submesh 0 on the entity, submesh `i` on a child
-/// `"<name> [i]"`. A disabled renderer draws nothing and is left out.
-fn draw(importer: &mut Importer, entity: Entity, name: &str, mesh: Option<super::value::ObjectRef>, renderer: &Document, job: &SceneJob) -> Result<(), String> {
-    let body = &renderer.body;
-    if !flag(body, "m_Enabled", true) {
-        importer.report.skipped.push(format!("{}: renderer of {name:?} (disabled)", job.target));
-        return Ok(());
-    }
-    let mesh = mesh.ok_or_else(|| format!("{name:?}: a renderer without a mesh"))?;
-    let asset = importer.meshes.resolve(&mesh)?;
+/// A renderer's submeshes with its materials: submesh 0 on the entity, submesh `i` on a child
+/// `"<name> [i]"`. Returns the entity of each submesh drawn.
+pub fn draw(importer: &mut Importer, entity: Entity, name: &str, submeshes: &[String], body: &Value, job: &SceneJob) -> Result<Vec<Entity>, String> {
     let materials: Vec<_> = body.get("m_Materials").map(Value::seq).unwrap_or_default().iter().filter_map(Value::object_ref).collect();
-    if materials.len() != asset.submeshes.len() {
-        importer.report.notes.push(format!("{}: {name:?} has {} materials for {} submeshes", job.target, materials.len(), asset.submeshes.len()));
+    if materials.len() != submeshes.len() {
+        importer.report.notes.push(format!("{}: {name:?} has {} materials for {} submeshes", job.target, materials.len(), submeshes.len()));
     }
     let cast = body.get("m_CastShadows").and_then(Value::i64).unwrap_or(1) != 0;
     let receive = flag(body, "m_ReceiveShadows", true);
-    for (index, (submesh, material)) in asset.submeshes.iter().zip(&materials).enumerate() {
+    let mut drawn = Vec::new();
+    for (index, (submesh, material)) in submeshes.iter().zip(&materials).enumerate() {
         let guid = material.guid.clone().ok_or_else(|| format!("{name:?}: material slot {index} is empty"))?;
         let converted = importer.material(&guid)?;
         let mesh: Handle<Mesh> = importer.writer.load(submesh);
@@ -145,8 +149,9 @@ fn draw(importer: &mut Importer, entity: Entity, name: &str, mesh: Option<super:
             }
             MaterialRef::Custom(type_path, file) => importer.writer.add_material(target, &type_path, &file),
         }
+        drawn.push(target);
     }
-    Ok(())
+    Ok(drawn)
 }
 
 /// A legacy `Animation` component: the clips the import list converted.
@@ -159,7 +164,7 @@ fn clips(importer: &mut Importer, entity: Entity, body: &Value, name: &str) -> R
     let mut converted = Vec::new();
     for guid in list {
         match importer.clips.get(&guid) {
-            Some(target) => converted.push(target.clone()),
+            Some(clip) => converted.push(clip.target.clone()),
             None => importer.report.notes.push(format!("{name:?}: clip {} not in the import list", importer.project.path(&guid).unwrap_or(&guid))),
         }
     }
