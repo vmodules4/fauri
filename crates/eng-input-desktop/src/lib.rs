@@ -1,9 +1,16 @@
 //! Flat-screen pointer backend: the mouse cursor and touch-screen fingers become camera-ray
 //! [`Pointer`]s. This is the whole "2D control scheme" - the app itself stays 3D and only
 //! sees `eng-input-core` messages.
+//!
+//! [`seated`]: the seated look mode (mouse look with a locked cursor, pointing with the centre
+//! of the screen, a focus pose held with the right button), added by [`SeatedLookPlugin`].
+
+pub mod seated;
 
 use bevy::{input::touch::Touches, prelude::*, window::PrimaryWindow};
 use eng_input_core::{InteractSet, Pointer, PointerDevice};
+
+pub use seated::{FocusPose, LookAngles, LookLimits, SeatedInput, SeatedLook, SeatedLookPlugin};
 
 /// Marks the camera whose viewport the mouse / touches are projected through.
 #[derive(Component, Default)]
@@ -15,10 +22,14 @@ impl Plugin for DesktopInputPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, spawn_mouse_pointer).add_systems(
             PreUpdate,
-            (update_mouse_pointer, update_touch_pointers).in_set(InteractSet::Input),
+            (update_mouse_pointer.in_set(MouseSystems), update_touch_pointers).in_set(InteractSet::Input),
         );
     }
 }
+
+/// Where the mouse pointer is updated (the seated mode runs before it).
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct MouseSystems;
 
 #[derive(Component)]
 struct MousePointer;
@@ -38,14 +49,21 @@ fn spawn_mouse_pointer(mut commands: Commands) {
 
 fn update_mouse_pointer(
     window: Single<&Window, With<PrimaryWindow>>,
-    camera: Single<(&Camera, &GlobalTransform), With<PointerCamera>>,
+    camera: Single<(&Camera, &GlobalTransform, Has<SeatedLook>), With<PointerCamera>>,
+    seated: Option<Res<SeatedInput>>,
     buttons: Res<ButtonInput<MouseButton>>,
     touches: Res<Touches>,
     mut pointer: Single<&mut Pointer, With<MousePointer>>,
 ) {
-    let (camera, camera_transform) = *camera;
+    let (camera, camera_transform, seated_camera) = *camera;
     // While a finger is on the screen the OS may synthesise mouse events; let touch own input.
     let touching = touches.iter().next().is_some();
+    if seated_camera && seated.is_some_and(|seated| seated.engaged()) {
+        // The seated mode points with the centre of the screen.
+        pointer.ray = seated::centre_ray(camera, camera_transform);
+        pointer.pressed = buttons.pressed(MouseButton::Left) && window.focused;
+        return;
+    }
     pointer.ray = window
         .cursor_position()
         .filter(|_| !touching)
