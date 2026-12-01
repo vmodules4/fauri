@@ -26,7 +26,7 @@
 //! The same state fills the device-neutral viewer layer of `eng-input-core` (`viewer`: the
 //! head, the eye cameras, both hands with their curls, [`ViewerKind::Headset`]) and seats the
 //! player at `ViewerSeat` by moving the tracking root (`seat`). Bring-up: [`XrFakeHands`]
-//! stands in for the hands.
+//! stands in for the hands. The face buttons are [`XrButtonsPlugin`], added by apps that use them.
 
 
 use bevy::prelude::*;
@@ -42,6 +42,7 @@ use bevy_mod_openxr::poll_events::OxrEventHandlerExt;
 use eng_input_core::{InteractSet, ViewerKind, ViewerSeat};
 
 mod actions;
+mod buttons;
 pub mod curls;
 mod fake;
 mod hand_state;
@@ -53,6 +54,7 @@ pub mod skeleton;
 pub mod viewer;
 
 pub use crate::{
+    buttons::{FaceButton, XrButtons, XrButtonsPlugin},
     fake::{FakeHand, XrFakeHands},
     hand_state::{ActiveSource, HANDS, HandState, Joint, XrHands, side_index},
     pointers::{Source, XrPointer},
