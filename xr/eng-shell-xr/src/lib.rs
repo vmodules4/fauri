@@ -62,8 +62,9 @@ pub struct XrShell {
     /// Default fixed foveation level (`XrFoveationLevelFB`, 0 = off); `fov=<0..4>` overrides it.
     pub foveation_level: i32,
     /// Draw with Bevy's renderer on PC VR unless the `nativerender` flag asks for the native
-    /// one: for a game that needs what the native renderer lacks (point lights, skinned
-    /// `StandardMaterial`s). Android always starts native; `bevyrender` switches anywhere.
+    /// one: for a game that needs what the native renderer lacks (shadows, spot lights, more
+    /// than 8 point lights) or wants Bevy's image on the PC. Android always starts native;
+    /// `bevyrender` switches anywhere.
     pub bevy_renderer_on_pc: bool,
 }
 
