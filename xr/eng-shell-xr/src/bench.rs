@@ -1,7 +1,7 @@
 //! Repeatable GPU measurements on the headset, with nobody wearing it (see `engine/tools/quest/bench-quest.ps1`).
 //!
-//! * `benchpose` - the view is held where a player's eyes are (`XrShell::eyes`), whatever way
-//!   the headset lying on the desk faces.
+//! * `benchpose` - the view is held where a player's eyes are (the game's `ViewerSeat`, else
+//!   `XrShell::eyes`), whatever way the headset lying on the desk faces.
 //! * `freeze=<s>` - the game clock stops after that many seconds: a still frame to measure.
 //! * `stages=a+b+...` - one rendering change at a time, 10 s each, logged as
 //!   `bench: stage <n> <name>` to read next to the compositor's once-a-second `VrApi` lines:
@@ -12,6 +12,7 @@ use bevy::light::Skybox;
 use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 use bevy_mod_xr::{camera::XrCamera, session::XrTrackingRoot};
+use eng_input_core::{SeatAt, ViewerSeat};
 use eng_ui_core::Label3d;
 
 const STAGE_SECONDS: f32 = 10.0;
@@ -55,14 +56,26 @@ impl Plugin for BenchPlugin {
 #[derive(Resource)]
 struct Spin(f32, (f32, f32, u32), u32, Vec3);
 
-/// Where a player's eyes are: the tracking origin of a fresh session (see `session.rs`).
-fn hold_view(mut spin: ResMut<Spin>, time: Res<Time<Real>>, mut roots: Query<&mut Transform, With<XrTrackingRoot>>, eyes: Query<&Transform, (With<XrCamera>, Without<XrTrackingRoot>)>) {
+/// Where a player's eyes are: the seat the game asks for (`ViewerSeat`, looking at its
+/// `look_at`), else the tracking origin of a fresh session (see `session.rs`).
+fn hold_view(
+    mut spin: ResMut<Spin>,
+    time: Res<Time<Real>>,
+    seat: Option<Res<ViewerSeat>>,
+    mut roots: Query<&mut Transform, With<XrTrackingRoot>>,
+    eyes: Query<&Transform, (With<XrCamera>, Without<XrTrackingRoot>)>,
+) {
     let Some(eye) = eyes.iter().next() else { return };
     // Cancel the headset's own pose: root * eye == the eye pose at the origin of the stage.
     spin.2 += 1;
     let (yaw, step, steps) = spin.1;
     let yaw = yaw + spin.0 * time.elapsed_secs() + step * (spin.2 % steps.max(1)) as f32;
-    let target = Transform::from_translation(spin.3).with_rotation(Quat::from_rotation_y(yaw.to_radians()));
+    let base = match seat.and_then(|seat| seat.0) {
+        Some(SeatAt { eye, look_at: Some(point) }) => Transform::from_translation(eye.translation).looking_at(point, Vec3::Y),
+        Some(SeatAt { eye, look_at: None }) => eye,
+        None => Transform::from_translation(spin.3),
+    };
+    let target = base.with_rotation(Quat::from_rotation_y(yaw.to_radians()) * base.rotation);
     let head = Transform::from_translation(eye.translation).with_rotation(eye.rotation);
     let root = Transform::from_matrix(target.to_matrix() * head.to_matrix().inverse());
     for mut transform in &mut roots {
