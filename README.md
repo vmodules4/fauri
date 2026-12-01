@@ -160,7 +160,10 @@ pub fn run() -> AppExit {
 
 Крейт приложения — `crate-type = ["cdylib", "rlib"]`, участник `xr/Cargo.toml`. APK собирает
 `engine/tools/quest/build-quest.ps1` (см. ниже), манифест — из `AndroidManifest.template.xml`.
-Папку данных приложения даёт `eng_shell_xr::data_dir("<имя>")`.
+Папку данных приложения даёт `eng_shell_xr::data_dir("<имя>")`. Игра, которая ищет хосты в LAN по UDP-широковещанию,
+зовёт `eng_shell_xr::hold_multicast_lock()`: на Android берётся `WifiManager.MulticastLock` (Wi-Fi
+шлема может отбрасывать чужие широковещательные пакеты; нужно разрешение
+`CHANGE_WIFI_MULTICAST_STATE`), на остальных платформах ничего не делает.
 
 ### Контент-пакеты в игре
 
@@ -560,7 +563,8 @@ PC VR переменной (`flags_env`) и читаются при старте
   выключена, она подвешивает драйвер Adreno);
 * `cputime` — раз в 5 с время CPU за кадр: игровой мир, render-расписание по наборам систем,
   нативный рендер;
-* замеры: `benchpose`, `freeze=<с>`, `stages=a+b`, `quit=<с>` (их ставит `bench-quest.ps1`).
+* замеры: `benchpose` (вид держится в глазах места, которое просит игра — `ViewerSeat`, —
+  а без места в `XrShell::eyes`), `freeze=<с>`, `stages=a+b`, `quit=<с>` (их ставит `bench-quest.ps1`).
 
 ## Инструменты
 
@@ -615,7 +619,8 @@ rotation_degrees, vertical_offset, saturation))`. Координаты: Unity л
   `maxTextureSize` импорта Unity (сначала переопределение Standalone) и `max_texture_size`
   списка (Lanczos-3); рядом Bevy-`.meta` с настройками Unity: sRGB или линейные данные, wrap,
   point / bilinear; текстурам с mip-уровнями в Unity — трилинейная фильтрация и анизотропия 8,
-  цепочку mip-уровней строит `eng_graphics_core::MipmapPlugin` при загрузке;
+  цепочку mip-уровней строит `eng_graphics_core::MipmapPlugin` при загрузке (с нативным рендером —
+  нет: он строит её сам блитами при загрузке на GPU, оболочки ставят `CpuMipChains(false)`);
 * свет (точечный, прожектор, направленный; интенсивность URP × 4π² лм / × π лк при экспозиции
   1), коллайдеры (box / sphere / capsule / mesh — данные `eng_scene::data`), камеры
   (`SceneCamera`: поза и FOV), тени рендереров, неактивные объекты (`Visibility::Hidden` или
