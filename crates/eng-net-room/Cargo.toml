@@ -1,0 +1,12 @@
+[package]
+name = "eng-net-room"
+description = "A room of N players over eng-net-link links: the host accepts links, checks a protocol tag and version, assigns slots and relays opaque messages; host and guests use the same message API. No Bevy."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+eng-net-link = { workspace = true }
+eng-codec = { workspace = true }
+
+[dev-dependencies]
+eng-net-lan = { workspace = true }
