@@ -22,6 +22,11 @@
 //!
 //! Nothing is drawn here. The sampled state is published as [`XrHands`] and the pointers are
 //! tagged with [`XrPointer`]; `eng-graphics-xr-hands` draws the hand, ray and cursor from those.
+//!
+//! The same state fills the device-neutral viewer layer of `eng-input-core` (`viewer`: the
+//! head, the eye cameras, both hands with their curls, [`ViewerKind::Headset`]) and seats the
+//! player at `ViewerSeat` by moving the tracking root (`seat`). Bring-up: [`XrFakeHands`]
+//! stands in for the hands.
 
 
 use bevy::prelude::*;
@@ -33,23 +38,33 @@ use bevy_mod_xr::{
     session::{XrSessionCreated, session_available},
     spaces::XrSpaceSyncSet,
 };
-use eng_input_core::InteractSet;
+use bevy_mod_openxr::poll_events::OxrEventHandlerExt;
+use eng_input_core::{InteractSet, ViewerKind, ViewerSeat};
 
 mod actions;
+pub mod curls;
+mod fake;
 mod hand_state;
 mod hand_trackers;
 mod pointers;
 mod sample;
+pub mod seat;
+pub mod skeleton;
+pub mod viewer;
 
 pub use crate::{
+    fake::{FakeHand, XrFakeHands},
     hand_state::{ActiveSource, HANDS, HandState, Joint, XrHands, side_index},
     pointers::{Source, XrPointer},
+    viewer::{XrViewer, XrViewerHand},
 };
 use crate::{
     actions::{ActionSetName, PointerActions, attach_and_spawn_spaces, create_actions, suggest_bindings, sync_actions},
+    fake::apply_fake_hands,
     hand_trackers::use_data_source_hand_trackers,
     pointers::{spawn_pointers, update_pointers},
     sample::sample_devices,
+    viewer::{spawn_viewer, sync_hands, sync_viewer, tag_view_cameras},
 };
 
 /// Fingertip sphere radius for poking (metres): `PokeInteractor._radius` of the original rig.
@@ -86,7 +101,8 @@ impl Default for XrInputPlugin {
 }
 
 /// The two steps of `PreUpdate` input, both inside `InteractSet::Input`. A system placed
-/// between them may replace the sampled [`XrHands`] (replays, bring-up poses).
+/// between them may replace the sampled [`XrHands`] (replays, bring-up poses; [`XrFakeHands`]
+/// is applied there). The viewer's hands are filled after `Pointers`.
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum XrInputSystems {
     /// Devices are read into [`XrHands`].
@@ -98,8 +114,13 @@ pub enum XrInputSystems {
 impl Plugin for XrInputPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<XrHands>()
+            .init_resource::<XrFakeHands>()
+            .init_resource::<ViewerSeat>()
+            .init_resource::<seat::Reseat>()
+            .insert_resource(ViewerKind::Headset)
             .insert_resource(ActionSetName(self.action_set))
-            .add_systems(Startup, (create_actions.run_if(session_available), spawn_pointers))
+            .add_oxr_event_handler(seat::on_event)
+            .add_systems(Startup, (create_actions.run_if(session_available), spawn_pointers, spawn_viewer))
             // After bevy_mod_openxr installed its own hand tracker factory.
             .add_systems(
                 PostStartup,
@@ -113,11 +134,19 @@ impl Plugin for XrInputPlugin {
                     sync_actions
                         .before(OxrActionSetSyncSet)
                         .run_if(resource_exists::<PointerActions>.and_then(resource_exists::<OxrSession>)),
-                    (sample_devices.in_set(XrInputSystems::Sample), update_pointers.in_set(XrInputSystems::Pointers))
+                    (
+                        (sample_devices, sync_viewer).chain().in_set(XrInputSystems::Sample),
+                        apply_fake_hands,
+                        update_pointers.in_set(XrInputSystems::Pointers),
+                        sync_hands,
+                    )
                         .chain()
                         .in_set(InteractSet::Input)
                         .after(XrSpaceSyncSet),
+                    tag_view_cameras,
                 ),
-            );
+            )
+            // After the game wrote its seat this frame, before the transforms propagate.
+            .add_systems(PostUpdate, seat::seat.before(TransformSystems::Propagate));
     }
 }

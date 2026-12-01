@@ -113,13 +113,17 @@ pub(crate) fn sample_devices(
         };
         side.pinch = match side.source {
             ActiveSource::Controller => side.controller.map_or(0.0, |(_, trigger)| trigger),
-            ActiveSource::Hand => {
-                side.joint(HandBone::ThumbTip).zip(side.joint(HandBone::IndexTip)).map_or(0.0, |(thumb, index)| {
-                    let distance = thumb.position.distance(index.position);
-                    ((PINCH_STRENGTH_OPEN - distance) / (PINCH_STRENGTH_OPEN - PINCH_STRENGTH_CLOSED)).clamp(0.0, 1.0)
-                })
-            }
+            ActiveSource::Hand => side
+                .joint(HandBone::ThumbTip)
+                .zip(side.joint(HandBone::IndexTip))
+                .map_or(0.0, |(thumb, index)| pinch_strength(thumb.position, index.position)),
             ActiveSource::None => 0.0,
         };
     }
+}
+
+/// 0..1 pinch strength from the thumb and index tips.
+pub(crate) fn pinch_strength(thumb: Vec3, index: Vec3) -> f32 {
+    let distance = thumb.distance(index);
+    ((PINCH_STRENGTH_OPEN - distance) / (PINCH_STRENGTH_OPEN - PINCH_STRENGTH_CLOSED)).clamp(0.0, 1.0)
 }
