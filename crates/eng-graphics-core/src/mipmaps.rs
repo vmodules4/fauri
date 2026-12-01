@@ -2,7 +2,9 @@
 //! drawn small aliases (shimmering, moire). An image whose sampler filters between mip levels
 //! linearly (`mipmap_filter: Linear`, as the Unity importer writes for textures Unity
 //! mip-maps) but arrives with one level gets its chain built on load: 2x2 box filter, in
-//! linear light for sRGB textures, alpha averaged as stored.
+//! linear light for sRGB textures, alpha averaged as stored. A renderer that builds the chains
+//! itself on upload (the native one blits them on the GPU) turns this off with
+//! [CpuMipChains]: on a headset's CPU the chains of a level's textures cost seconds of load.
 
 use bevy::asset::AssetEvent;
 use bevy::image::{ImageFilterMode, ImageSampler};
@@ -14,7 +16,18 @@ pub struct MipmapPlugin;
 
 impl Plugin for MipmapPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(PostUpdate, build_mip_chains);
+        app.init_resource::<CpuMipChains>().add_systems(PostUpdate, build_mip_chains);
+    }
+}
+
+/// Whether [MipmapPlugin] builds the chains (default) or leaves them to the renderer, which
+/// then gets textures with one level.
+#[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CpuMipChains(pub bool);
+
+impl Default for CpuMipChains {
+    fn default() -> Self {
+        Self(true)
     }
 }
 
@@ -29,7 +42,11 @@ fn wants_mips(image: &Image) -> bool {
         && image.data.is_some()
 }
 
-fn build_mip_chains(mut events: MessageReader<AssetEvent<Image>>, mut images: ResMut<Assets<Image>>) {
+fn build_mip_chains(mut events: MessageReader<AssetEvent<Image>>, mut images: ResMut<Assets<Image>>, cpu: Res<CpuMipChains>) {
+    if !cpu.0 {
+        events.clear();
+        return;
+    }
     for event in events.read() {
         let AssetEvent::Added { id } = event else { continue };
         let Some(image) = images.get(*id) else { continue };

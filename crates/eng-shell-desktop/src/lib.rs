@@ -78,7 +78,8 @@ impl DesktopShell {
         }
         app.add_plugins(window::plugins(self.title.clone(), size, vsync, self.dev_assets, native));
         if native {
-            app.add_plugins(native::plugin(&self.title));
+            // It blits the textures' mip chains on upload: none built on the CPU.
+            app.add_plugins(native::plugin(&self.title)).insert_resource(eng_graphics_core::CpuMipChains(false));
         }
         if args.perf {
             info!("startup: engine plugins built at {:.0} ms", alloc::since_start_ms());

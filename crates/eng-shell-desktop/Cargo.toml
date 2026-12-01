@@ -16,4 +16,5 @@ eng-input-core = { workspace = true }
 eng-input-desktop = { workspace = true }
 eng-app-screens = { workspace = true }
 eng-assets-core = { workspace = true }
+eng-graphics-core = { workspace = true }
 eng-graphics-native = { workspace = true }

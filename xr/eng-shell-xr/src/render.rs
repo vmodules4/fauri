@@ -58,6 +58,8 @@ fn xr_settings(flags: &Flags) -> XrRenderSettings {
 /// The native renderer, and the session's foveation (`default_foveation` unless `fov=` is set).
 pub(crate) fn add(app: &mut App, flags: &Flags, session: &mut OxrSessionConfig, default_foveation: i32) {
     app.add_plugins(NativeRenderPlugin { settings: settings(flags), xr: xr_settings(flags) });
+    // It blits the textures' mip chains on upload: none built on the CPU.
+    app.insert_resource(eng_graphics_core::CpuMipChains(false));
     let level = flags.value("fov").unwrap_or(default_foveation);
     session.foveation = (level > 0).then_some(openxr::FoveationLevelFB::from_raw(level));
 }

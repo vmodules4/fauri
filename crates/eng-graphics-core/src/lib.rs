@@ -25,7 +25,7 @@ use bevy::prelude::*;
 pub use anim::{ClipData, ClipId, Clips, ClipsPlugin, Pose, refresh_clips};
 pub use environment::{EnvironmentPlugin, UNIT_EXPOSURE_EV100};
 pub use material::{MaterialDesc, first_mesh};
-pub use mipmaps::{MipmapPlugin, mip_chain};
+pub use mipmaps::{CpuMipChains, MipmapPlugin, mip_chain};
 pub use model::{Part, Shadow, Spin, spawn_model, spin_parts};
 pub use sky::{SkyAssets, SkyTexture};
 
