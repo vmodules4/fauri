@@ -1,6 +1,6 @@
 //! Plain data components that scenes converted from other editors carry (the Unity importer,
-//! `eng-asset-import`): colliders as authored, the scene's ambient light and sky, and the
-//! animation clips an object plays. Nothing here simulates or draws by itself; the game
+//! `eng-asset-import`): colliders as authored, the scene's ambient light and sky, the
+//! animation clips an object plays, skins and animator states. Nothing here simulates or draws by itself; the game
 //! decides what to do with them.
 
 use bevy::prelude::*;
@@ -94,6 +94,56 @@ pub struct SceneClips {
     pub play_automatically: bool,
 }
 
+/// A skinned mesh (on the entity with its `Mesh3d`): the glTF file the mesh came from, whose
+/// skin 0 holds the inverse bind matrices, and the joint objects in the skin's joint order, each
+/// a path of names from this entity (`..` is the parent: `../Rig/root/body`). Bound to Bevy's
+/// `SkinnedMesh` once the scene is spawned.
+#[derive(Component, Reflect, Debug, Clone, Default, PartialEq)]
+#[reflect(Component, Default)]
+pub struct SceneSkin {
+    pub skin: String,
+    pub joints: Vec<String>,
+}
+
+/// What an animator object plays: a set of states, each a glTF clip (bound like
+/// [`SceneClips`]), the first one played on spawn being `default`. No parameters or conditions:
+/// a state may only move on by itself (`exit`), as Unity's exit-time transitions do.
+#[derive(Component, Reflect, Debug, Clone, Default, PartialEq)]
+#[reflect(Component, Default)]
+pub struct SceneAnimator {
+    pub states: Vec<SceneAnimState>,
+    pub default: usize,
+}
+
+#[derive(Reflect, Debug, Clone, Default, PartialEq)]
+#[reflect(Default)]
+pub struct SceneAnimState {
+    pub name: String,
+    /// glTF file whose first animation the state plays.
+    pub clip: String,
+    /// The clip's length in seconds (at speed 1).
+    pub length: f32,
+    pub speed: f32,
+    pub looping: bool,
+    pub exit: Option<SceneStateExit>,
+}
+
+/// Moving on from a state on its own: once `time` (in clip lengths, may exceed 1) has played,
+/// cross-fade to state `to` over `duration` seconds.
+#[derive(Reflect, Debug, Clone, Copy, Default, PartialEq)]
+#[reflect(Default)]
+pub struct SceneStateExit {
+    pub to: usize,
+    pub time: f32,
+    pub duration: f32,
+}
+
+impl SceneAnimator {
+    pub fn state(&self, name: &str) -> Option<usize> {
+        self.states.iter().position(|state| state.name == name)
+    }
+}
+
 /// Registers these types for reflection (done by `ScenePlugin`; tools that write scenes call it).
 pub fn register(app: &mut App) {
     app.register_type::<Axis3>()
@@ -103,5 +153,11 @@ pub fn register(app: &mut App) {
         .register_type::<MeshCollider>()
         .register_type::<SceneLighting>()
         .register_type::<SceneCamera>()
-        .register_type::<SceneClips>();
+        .register_type::<SceneClips>()
+        .register_type::<SceneSkin>()
+        .register_type::<SceneAnimState>()
+        .register_type::<SceneStateExit>()
+        .register_type::<Option<SceneStateExit>>()
+        .register_type::<Vec<SceneAnimState>>()
+        .register_type::<SceneAnimator>();
 }

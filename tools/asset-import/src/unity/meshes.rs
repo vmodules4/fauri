@@ -9,6 +9,9 @@
 //! submesh `i` is the `i`-th material slot that has triangles.
 //!
 //! Built-in meshes (`unity default resources`) are generated (`builtin.rs`).
+//!
+//! Skinned meshes (`SkinnedMeshRenderer.m_Mesh`) go through the skinned converter (`skin.rs`):
+//! the same geometry plus joints, weights and inverse bind matrices; one FBX, one skinned mesh.
 
 use std::collections::{BTreeSet, HashMap};
 use std::fs;
@@ -34,11 +37,25 @@ struct Fbx {
     mesh_name: String,
 }
 
+/// A skinned mesh asset: per submesh its `.glb` file; the bone names in joint order.
+#[derive(Debug, Clone)]
+pub struct SkinnedAsset {
+    pub files: Vec<String>,
+    pub joints: Vec<String>,
+}
+
+impl SkinnedAsset {
+    pub fn primitive(&self, submesh: usize) -> String {
+        primitive(&self.files[submesh])
+    }
+}
+
 pub struct Meshes<'a> {
     project: &'a Project,
     assets: PathBuf,
     generator: String,
     fbx: HashMap<String, Fbx>,
+    skinned: HashMap<String, SkinnedAsset>,
     builtin: HashMap<i64, MeshAsset>,
     /// Manifest lines of everything written.
     pub manifest: String,
@@ -51,7 +68,7 @@ fn primitive(file: &str) -> String {
 
 impl<'a> Meshes<'a> {
     pub fn new(project: &'a Project, assets: &Path, generator: &str) -> Self {
-        Self { project, assets: assets.to_path_buf(), generator: generator.to_owned(), fbx: HashMap::new(), builtin: HashMap::new(), manifest: String::new() }
+        Self { project, assets: assets.to_path_buf(), generator: generator.to_owned(), fbx: HashMap::new(), skinned: HashMap::new(), builtin: HashMap::new(), manifest: String::new() }
     }
 
     pub fn resolve(&mut self, reference: &ObjectRef) -> Result<MeshAsset, String> {
@@ -74,6 +91,50 @@ impl<'a> Meshes<'a> {
         Ok(fbx.mesh.clone())
     }
 
+    /// The skinned mesh a `SkinnedMeshRenderer` names (its FBX holds this one mesh).
+    pub fn resolve_skinned(&mut self, reference: &ObjectRef) -> Result<SkinnedAsset, String> {
+        let guid = reference.guid.clone().ok_or("mesh reference without a GUID")?;
+        if let Some(done) = self.skinned.get(&guid) {
+            return Ok(done.clone());
+        }
+        let (source, scale, folder) = self.source(&guid)?;
+        let out = self.assets.join("models").join(&folder);
+        let skinned = crate::skin::convert(&self.project.abs(&source), &out, scale, &self.generator).map_err(|error| format!("{source}: {error}"))?;
+        self.manifest.push_str(&format!("
+[{folder}]  <- {source}  (x{scale}, skinned)
+{}", skinned.lines));
+        let files = skinned.files.iter().map(|file| format!("models/{folder}/{file}")).collect();
+        let asset = SkinnedAsset { files, joints: skinned.joints };
+        self.skinned.insert(guid, asset.clone());
+        Ok(asset)
+    }
+
+    /// An FBX's project path, its import scale and a free folder under `models/`.
+    fn source(&self, guid: &str) -> Result<(String, f32, String), String> {
+        let source = self.project.path(guid).ok_or_else(|| format!("mesh file {guid} not in the project"))?.to_owned();
+        if !source.to_ascii_lowercase().ends_with(".fbx") {
+            return Err(format!("{source}: only FBX meshes are converted"));
+        }
+        let meta = self.project.meta(&source)?;
+        let importer = meta.get("ModelImporter").cloned().unwrap_or(Value::Null);
+        // Unity scales the vertices by `globalScale` and, with `useFileScale`, by the file's
+        // unit (a centimetre file: 0.01).
+        let global = importer.path("meshes.globalScale").and_then(Value::f32).unwrap_or(1.0);
+        let use_file_scale = importer.path("meshes.useFileScale").and_then(Value::i64).unwrap_or(1) != 0;
+        let unit = check_geometry_transform(&self.project.abs(&source))?;
+        let scale = global * if use_file_scale { unit } else { 1.0 };
+        let mut folder = file_key(&source);
+        let taken = |folder: &str| {
+            let prefix = format!("models/{folder}/");
+            self.fbx.values().any(|other| other.mesh.submeshes.iter().any(|s| s.starts_with(&prefix)))
+                || self.skinned.values().any(|other| other.files.iter().any(|s| s.starts_with(&prefix)))
+        };
+        if taken(&folder) {
+            folder = format!("{folder}_{}", &guid[..8]);
+        }
+        Ok((source, scale, folder))
+    }
+
     fn builtin(&mut self, file_id: i64) -> Result<MeshAsset, String> {
         if let Some(mesh) = self.builtin.get(&file_id) {
             return Ok(mesh.clone());
@@ -91,22 +152,9 @@ impl<'a> Meshes<'a> {
     }
 
     fn convert(&mut self, guid: &str) -> Result<Fbx, String> {
-        let source = self.project.path(guid).ok_or_else(|| format!("mesh file {guid} not in the project"))?.to_owned();
-        if !source.to_ascii_lowercase().ends_with(".fbx") {
-            return Err(format!("{source}: only FBX meshes are converted"));
-        }
+        let (source, scale, folder) = self.source(guid)?;
         let meta = self.project.meta(&source)?;
         let importer = meta.get("ModelImporter").cloned().unwrap_or(Value::Null);
-        // Unity scales the vertices by `globalScale` and, with `useFileScale`, by the file's
-        // unit (a centimetre file: 0.01).
-        let global = importer.path("meshes.globalScale").and_then(Value::f32).unwrap_or(1.0);
-        let use_file_scale = importer.path("meshes.useFileScale").and_then(Value::i64).unwrap_or(1) != 0;
-        let unit = check_geometry_transform(&self.project.abs(&source))?;
-        let scale = global * if use_file_scale { unit } else { 1.0 };
-        let mut folder = file_key(&source);
-        if self.fbx.values().any(|other| other.mesh.submeshes.iter().any(|s| s.starts_with(&format!("models/{folder}/")))) {
-            folder = format!("{folder}_{}", &guid[..8]);
-        }
         let out = self.assets.join("models").join(&folder);
         let (lines, parts) = model::convert_parts(&self.project.abs(&source), &out, scale, &self.generator).map_err(|error| format!("{source}: {error}"))?;
         let nodes: BTreeSet<&str> = parts.iter().map(|part| part.node.as_str()).collect();

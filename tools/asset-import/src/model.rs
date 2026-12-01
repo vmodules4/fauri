@@ -82,7 +82,7 @@ pub fn convert_parts(source: &Path, out_dir: &Path, scale: f32, generator: &str)
     Ok((lines, parts))
 }
 
-fn sanitize(name: &str) -> String {
+pub fn sanitize(name: &str) -> String {
     name.chars()
         .map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '_' })
         .collect()

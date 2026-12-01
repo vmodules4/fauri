@@ -19,6 +19,7 @@ pub mod class {
     pub const CAMERA: i64 = 20;
     pub const LIGHT: i64 = 108;
     pub const ANIMATION: i64 = 111;
+    pub const ANIMATOR: i64 = 95;
     pub const MONO_BEHAVIOUR: i64 = 114;
     pub const RENDER_SETTINGS: i64 = 104;
     pub const SKINNED_MESH_RENDERER: i64 = 137;
@@ -81,6 +82,33 @@ impl UnityFile {
             roots.sort_by_key(|id| listed.iter().position(|listed| listed == id).unwrap_or(usize::MAX));
         }
         roots.into_iter().map(|transform| self.node(transform, 0)).collect()
+    }
+
+    /// The name of a transform's game object.
+    pub fn transform_name(&self, transform: i64) -> Option<&str> {
+        let object = self.get(local_ref(&self.get(transform)?.body, "m_GameObject"))?;
+        object.body.get("m_Name").and_then(Value::str)
+    }
+
+    /// The path of object names from transform `from` to transform `to`: `..` for each step up
+    /// to their common ancestor, then the names down (`../Rig/root/body`; empty: the same).
+    pub fn relative_path(&self, from: i64, to: i64) -> Option<String> {
+        let chain = |mut transform: i64| {
+            let mut out = Vec::new();
+            while transform != 0 && out.len() <= 64 {
+                out.push(transform);
+                transform = local_ref(&self.get(transform)?.body, "m_Father");
+            }
+            Some(out)
+        };
+        let (up, down) = (chain(from)?, chain(to)?);
+        let common = up.iter().position(|t| down.contains(t))?;
+        let below = down.iter().position(|t| *t == up[common])?;
+        let mut parts: Vec<String> = vec!["..".to_owned(); common];
+        for transform in down[..below].iter().rev() {
+            parts.push(self.transform_name(*transform)?.to_owned());
+        }
+        Some(parts.join("/"))
     }
 
     fn node(&self, transform: i64, depth: usize) -> Result<Node, String> {

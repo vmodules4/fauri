@@ -38,6 +38,14 @@ pub enum MaterialRef {
     Custom(String, String),
 }
 
+/// A converted clip: its glTF asset path, length in seconds and whether it loops.
+#[derive(Clone, Debug)]
+pub struct Clip {
+    pub target: String,
+    pub length: f32,
+    pub looping: bool,
+}
+
 pub struct Importer<'a> {
     pub project: &'a Project,
     assets: PathBuf,
@@ -47,8 +55,8 @@ pub struct Importer<'a> {
     pub writer: Writer,
     materials: HashMap<String, MaterialRef>,
     material_files: Vec<String>,
-    /// Converted clips: GUID of the `.anim` -> glTF asset path.
-    pub clips: HashMap<String, String>,
+    /// Converted clips by GUID of the `.anim`.
+    pub clips: HashMap<String, Clip>,
     /// Patches the import list adds, by script GUID / layer / name.
     pub scripts: HashMap<String, Vec<BsnPatch>>,
     pub layers: HashMap<u32, Vec<BsnPatch>>,
@@ -93,7 +101,9 @@ pub fn run(config: &UnityImport, project: &Project, assets: &Path, generator: &s
         importer.report.notes.extend(notes);
         importer.report.clips += 1;
         let guid = project.guid_of(&job.source).ok_or_else(|| format!("{}: no GUID", job.source))?;
-        importer.clips.insert(guid, job.target.clone());
+        let settings = |key: &str| clip.body.path(&format!("m_AnimationClipSettings.{key}")).and_then(super::yaml::Value::f32).unwrap_or(0.0);
+        let length = (settings("m_StopTime") - settings("m_StartTime")).max(0.0);
+        importer.clips.insert(guid, Clip { target: job.target.clone(), length, looping: settings("m_LoopTime") != 0.0 });
     }
     for job in &config.scenes {
         importer.scene(job).map_err(|error| format!("{}: {error}", job.source))?;

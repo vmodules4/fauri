@@ -22,6 +22,8 @@ mod config;
 mod config_unity;
 mod glb;
 mod model;
+mod skin;
+mod skin_glb;
 mod sky;
 mod unity;
 

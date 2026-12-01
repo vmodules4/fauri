@@ -15,19 +15,31 @@
 //! * [`data`]: colliders, scene lighting, camera placements and animation clip lists as plain
 //!   data, as scenes
 //!   converted from Unity carry them; with the `clips` feature, [`PlaySceneClip`] plays an
-//!   entity's [`SceneClips`] (Bevy's glTF animation).
+//!   entity's [`SceneClips`] (Bevy's glTF animation) and a [`SceneAnimator`] plays its default
+//!   state on spawn, others on [`PlaySceneState`], moving on by exit times.
+//! * A [`SceneSkin`] (a skinned mesh as converted scenes carry it) becomes Bevy's
+//!   `SkinnedMesh` once spawned: joints found by path, inverse bind matrices from the glTF.
 
+#[cfg(feature = "clips")]
+mod animator;
 #[cfg(feature = "clips")]
 mod clips;
 pub mod data;
 mod loader;
+mod skin;
 mod spawn;
 
 use bevy::prelude::*;
 use bevy::reflect::{FromReflect, GetTypeRegistration};
 
-pub use data::{CLIP_ROOT, Axis3, BoxCollider, CapsuleCollider, MeshCollider, SceneCamera, SceneClips, SceneLighting, SphereCollider};
+pub use data::{
+    Axis3, BoxCollider, CLIP_ROOT, CapsuleCollider, MeshCollider, SceneAnimState, SceneAnimator, SceneCamera, SceneClips, SceneLighting, SceneSkin, SceneStateExit,
+    SphereCollider,
+};
+pub use skin::find as find_path;
 pub use loader::SceneFile;
+#[cfg(feature = "clips")]
+pub use animator::{AnimatorRun, PlaySceneState, advance as advance_animator};
 #[cfg(feature = "clips")]
 pub use clips::PlaySceneClip;
 
@@ -57,10 +69,10 @@ impl Plugin for ScenePlugin {
             .register_type::<DirectionalLight>()
             .register_type::<bevy::light::NotShadowCaster>()
             .register_type::<bevy::light::NotShadowReceiver>()
-            .add_systems(PreUpdate, spawn::spawn_scenes);
+            .add_systems(PreUpdate, (spawn::spawn_scenes, skin::bind_skins).chain());
         data::register(app);
         #[cfg(feature = "clips")]
-        app.add_systems(Update, clips::play_clips);
+        app.add_systems(Update, (clips::play_clips, animator::start_animators, animator::run_animators).chain());
     }
 
     fn finish(&self, app: &mut App) {

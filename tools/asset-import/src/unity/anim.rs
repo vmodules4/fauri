@@ -5,7 +5,7 @@
 //! interval). Positions and rotations are converted to Bevy space like transforms
 //! (`convert.rs`). Euler curves are evaluated per component as Unity does, turned into
 //! quaternions (Z, X, Y order) and sampled at the clip's sample rate (`LINEAR`). Curves with
-//! stepped or weighted tangents are sampled too (weights ignored). Float curves (active
+//! stepped or weighted tangents are sampled too (weights ignored), a single key is one sample. Float curves (active
 //! flags, material properties) are reported and left out.
 
 use super::clip_glb::{self, Channel};
@@ -80,7 +80,8 @@ fn channel(curve: &Value, width: usize, property: &'static str, rate: f32, map: 
         return None;
     }
     let path = curve.get("path").and_then(Value::str).unwrap_or_default().to_owned();
-    let exact = keys.iter().all(|key| !key.weighted && key.in_slope.iter().chain(&key.out_slope).all(|s| s.is_finite()));
+    // A single key is a constant: written as one sample.
+    let exact = keys.len() > 1 && keys.iter().all(|key| !key.weighted && key.in_slope.iter().chain(&key.out_slope).all(|s| s.is_finite()));
     let (interpolation, times, values) = if exact {
         let mut values = Vec::new();
         for key in &keys {
@@ -180,5 +181,32 @@ mod tests {
         // in-tangent, value, out-tangent per key; z flipped.
         assert_eq!(&channel.values[3..6], &[0.0, 1.0, -2.0]);
         assert_eq!(&channel.values[12..15], &[4.0, 1.0, 2.0]);
+    }
+
+    /// Two keys of `Right Hand_R_Sign_1_Fix.anim` (a finger bone's quaternion curve) and the
+    /// whole Euler curve of `Right_Hand_Up.anim` (the arm, stepped tangents included), as the
+    /// Unity files have them.
+    #[test]
+    fn hand_clips_convert() {
+        let text = "--- !u!74 &1\nAnimationClip:\n  m_SampleRate: 30\n  m_RotationCurves:\n  - curve:\n      m_Curve:\n      - time: 0\n        value: {x: -0.3471834, y: -0.0055611697, z: 0.20270963, w: 0.91560996}\n        inSlope: {x: 0, y: 0, z: 0, w: 0}\n        outSlope: {x: 0.28128862, y: 0.052155655, z: -0.011468678, w: 0.10781049}\n        weightedMode: 0\n      - time: 0.06666667\n        value: {x: -0.3120143, y: 0.0009286172, z: 0.20117566, w: 0.92853355}\n        inSlope: {x: 0.9694235, y: 0.17731752, z: -0.047322888, w: 0.32821026}\n        outSlope: {x: 0.96942353, y: 0.17731756, z: -0.047322877, w: 0.32821026}\n        weightedMode: 0\n    path: Right Hand/Bone/Bone.001\n  m_EulerCurves:\n  - curve:\n      m_Curve:\n      - time: 0\n        value: {x: 0, y: 0, z: 0}\n        inSlope: {x: 0, y: 0, z: 0}\n        outSlope: {x: -Infinity, y: 0, z: 0}\n      - time: 0.6666667\n        value: {x: 0, y: -90, z: 160}\n        inSlope: {x: 0, y: 2.4139881E-05, z: -4.2915344E-05}\n        outSlope: {x: -Infinity, y: -Infinity, z: -Infinity}\n      - time: 3.3333333\n        value: {x: 0, y: -90, z: 160}\n        inSlope: {x: 0, y: 0, z: 0}\n        outSlope: {x: -Infinity, y: 0, z: 0}\n      - time: 4\n        value: {x: 0, y: 0, z: 0}\n        inSlope: {x: 0, y: -1.5179298E-05, z: 0.00017166138}\n        outSlope: {x: 0, y: 0, z: 0}\n    path: \n";
+        let docs = parse_documents(text).unwrap();
+        let clip = &docs[0].body;
+        let fingers = channel(&clip.get("m_RotationCurves").unwrap().seq()[0], 4, "rotation", 30.0, rotation).unwrap();
+        assert_eq!((fingers.interpolation, fingers.path.as_str(), fingers.times.len()), ("CUBICSPLINE", "Right Hand/Bone/Bone.001", 2));
+        // The first key's value, x and y negated (Bevy space).
+        assert_eq!(&fingers.values[4..8], &[0.3471834, 0.0055611697, 0.20270963, 0.91560996]);
+        let arm = euler_channel(&clip.get("m_EulerCurves").unwrap().seq()[0], 30.0).unwrap();
+        assert_eq!((arm.interpolation, arm.path.as_str(), arm.width), ("LINEAR", "", 4));
+        assert!(arm.times.iter().any(|t| (t - 3.3333333).abs() < 1e-4) && *arm.times.last().unwrap() == 4.0);
+        let at = |time: f32| {
+            let index = arm.times.iter().position(|t| (t - time).abs() < 1e-3).unwrap();
+            bevy::math::Quat::from_slice(&arm.values[index * 4..index * 4 + 4])
+        };
+        let mut up = unity_euler([0.0, -90.0, 160.0]);
+        rotation(&mut up);
+        let up = bevy::math::Quat::from_array(up);
+        // Up and held from 2/3 s to 3 1/3 s, back down at 4 s.
+        assert!(at(1.0).angle_between(up) < 1e-3 && at(3.0).angle_between(up) < 1e-3);
+        assert!(at(0.0).angle_between(bevy::math::Quat::IDENTITY) < 1e-3 && at(4.0).angle_between(bevy::math::Quat::IDENTITY) < 1e-3);
     }
 }
