@@ -1,0 +1,136 @@
+// Edge lines (edge_material.rs): each edge of the edge mesh is a quad of four vertices that this
+// vertex shader keeps or collapses and extrudes in screen space. The functions below the
+// bindings are the same in the native port (native/edges.wgsl).
+
+#import bevy_pbr::{mesh_functions, mesh_view_bindings::view}
+
+struct EdgeMaterial {
+    color: vec4<f32>,
+    // width (px), reference height (px), minimum width (px), depth pull (fraction)
+    line: vec4<f32>,
+    // centre x, centre z, radius, power
+    mask_disc: vec4<f32>,
+    // remap min, remap max, cutoff, enabled
+    mask_shape: vec4<f32>,
+}
+
+@group(#{MATERIAL_BIND_GROUP}) @binding(0) var<uniform> material: EdgeMaterial;
+
+struct Vertex {
+    @builtin(instance_index) instance_index: u32,
+    @location(0) position: vec3<f32>,
+    @location(1) other: vec3<f32>,
+    @location(2) packed: vec2<f32>,
+}
+
+struct Varyings {
+    @builtin(position) position: vec4<f32>,
+    @location(0) world: vec3<f32>,
+}
+
+const SIDE: u32 = 4194304u;
+const AT_A: u32 = 8388608u;
+const BOUNDARY: u32 = 4194304u;
+const CREASE: u32 = 8388608u;
+const NORMAL_BITS: u32 = 4194303u;
+
+fn unpack_normal(packed: u32) -> vec3<f32> {
+    let x = f32(packed & 2047u) / 2047.0 * 2.0 - 1.0;
+    let y = f32((packed >> 11u) & 2047u) / 2047.0 * 2.0 - 1.0;
+    var n = vec3<f32>(x, y, 1.0 - abs(x) - abs(y));
+    let t = max(-n.z, 0.0);
+    n.x += select(t, -t, n.x >= 0.0);
+    n.y += select(t, -t, n.y >= 0.0);
+    return normalize(n);
+}
+
+fn edge_cofactor(m: mat4x4<f32>) -> mat3x3<f32> {
+    let a = mat3x3<f32>(m[0].xyz, m[1].xyz, m[2].xyz);
+    return mat3x3<f32>(cross(a[1], a[2]), cross(a[2], a[0]), cross(a[0], a[1]));
+}
+
+fn mask_draws(xz: vec2<f32>, disc: vec4<f32>, shape: vec4<f32>) -> bool {
+    if shape.w < 0.5 {
+        return true;
+    }
+    let shaped = pow(distance(xz, disc.xy) / max(disc.z, 1e-5), disc.w);
+    let inside = select(0.0, 1.0, shaped <= 1.0 && disc.z >= 1e-5);
+    let t = clamp((shaped - shape.x) / (shape.y - shape.x), 0.0, 1.0);
+    return inside * t * t * (3.0 - 2.0 * t) >= shape.z;
+}
+
+// Clip position of one vertex of an edge quad, and its unpulled world position.
+fn edge_vertex(model: mat4x4<f32>, position: vec3<f32>, other: vec3<f32>, packed: vec2<f32>,
+               clip_from_world: mat4x4<f32>, eye: vec3<f32>, viewport: vec2<f32>, line: vec4<f32>) -> Varyings {
+    let first = u32(packed.x + 0.5);
+    let second = u32(packed.y + 0.5);
+    let at_a = (first & AT_A) != 0u;
+    let side = (first & SIDE) != 0u;
+    let boundary = (second & BOUNDARY) != 0u;
+    let crease = (second & CREASE) != 0u;
+    let this_end = (model * vec4<f32>(position, 1.0)).xyz;
+    let other_end = (model * vec4<f32>(other, 1.0)).xyz;
+    let a = select(other_end, this_end, at_a);
+    let b = select(this_end, other_end, at_a);
+    let cofactor = edge_cofactor(model);
+    let n1 = normalize(cofactor * unpack_normal(first & NORMAL_BITS));
+    let n2 = normalize(cofactor * unpack_normal(second & NORMAL_BITS));
+    let mid = 0.5 * (a + b);
+    let to_eye = eye - mid;
+    let front1 = dot(n1, to_eye) > 0.0;
+    let front2 = dot(n2, to_eye) > 0.0;
+    let silhouette = !boundary && front1 != front2;
+    let keep = select(silhouette || (crease && front1 && front2), front1, boundary);
+
+    var out: Varyings;
+    out.world = this_end;
+    out.position = vec4<f32>(2.0, 2.0, 0.5, 1.0);
+    let pull = 1.0 - line.w;
+    var ca = clip_from_world * vec4<f32>(eye + (a - eye) * pull, 1.0);
+    var cb = clip_from_world * vec4<f32>(eye + (b - eye) * pull, 1.0);
+    let near = 1e-4;
+    if !keep || (ca.w < near && cb.w < near) {
+        return out;
+    }
+    if ca.w < near {
+        ca = mix(ca, cb, (near - ca.w) / (cb.w - ca.w));
+    }
+    if cb.w < near {
+        cb = mix(cb, ca, (near - cb.w) / (ca.w - cb.w));
+    }
+    let half_size = viewport * 0.5;
+    let sa = ca.xy / ca.w * half_size;
+    let sb = cb.xy / cb.w * half_size;
+    let length_px = length(sb - sa);
+    let dir = select(vec2<f32>(1.0, 0.0), (sb - sa) / length_px, length_px > 1e-6);
+    let perp = vec2<f32>(-dir.y, dir.x);
+    let width = max(line.z, line.x * viewport.y / line.y);
+    var offset = perp * select(-0.5, 0.5, side) * width;
+    if silhouette || boundary {
+        // On the side away from the face toward the eye.
+        let inward = select(-cross(n2, b - a), cross(n1, b - a), front1);
+        let probe = clip_from_world * vec4<f32>(mid + normalize(inward) * 0.001 * length(to_eye), 1.0);
+        let centre = clip_from_world * vec4<f32>(mid, 1.0);
+        let into_face = (probe.xy / probe.w - centre.xy / centre.w) * half_size;
+        let outward = select(1.0, -1.0, dot(perp, into_face) > 0.0);
+        offset = perp * outward * select(0.0, width, side);
+    }
+    let cap = dir * (width * 0.5) * select(1.0, -1.0, at_a);
+    let c = select(cb, ca, at_a);
+    out.position = vec4<f32>(c.xy + (offset + cap) / half_size * c.w, c.zw);
+    return out;
+}
+
+@vertex
+fn vertex(v: Vertex) -> Varyings {
+    let model = mesh_functions::get_world_from_local(v.instance_index);
+    return edge_vertex(model, v.position, v.other, v.packed, view.clip_from_world, view.world_position, view.viewport.zw, material.line);
+}
+
+@fragment
+fn fragment(in: Varyings) -> @location(0) vec4<f32> {
+    if !mask_draws(in.world.xz, material.mask_disc, material.mask_shape) {
+        discard;
+    }
+    return material.color;
+}
