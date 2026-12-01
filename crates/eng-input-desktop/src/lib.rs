@@ -58,10 +58,10 @@ fn update_mouse_pointer(
     let (camera, camera_transform, seated_camera) = *camera;
     // While a finger is on the screen the OS may synthesise mouse events; let touch own input.
     let touching = touches.iter().next().is_some();
-    if seated_camera && seated.is_some_and(|seated| seated.engaged()) {
+    if seated_camera && seated.as_ref().is_some_and(|seated| seated.engaged()) {
         // The seated mode points with the centre of the screen.
         pointer.ray = seated::centre_ray(camera, camera_transform);
-        pointer.pressed = buttons.pressed(MouseButton::Left) && window.focused;
+        pointer.pressed = buttons.pressed(MouseButton::Left) && window.focused && seated.is_some_and(|seated| seated.mouse);
         return;
     }
     pointer.ray = window
