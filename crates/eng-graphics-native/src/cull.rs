@@ -107,7 +107,7 @@ impl Cache {
                 for (index, model) in group.models.iter().enumerate() {
                     let sphere = world_sphere(mesh.sphere, model);
                     if seen(&frustums, &sphere) {
-                        shown.translucent.push((*key, index as u32, uniforms.depth(sphere.center.into())));
+                        shown.translucent.push((*key, index as u32, uniforms.depth(sphere.center.into()) - material.depth_bias));
                     }
                 }
                 continue;

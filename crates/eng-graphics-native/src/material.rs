@@ -74,6 +74,9 @@ pub struct MaterialData {
     pub params: MaterialParams,
     pub base_texture: Option<AssetId<Image>>,
     pub emissive_texture: Option<AssetId<Image>>,
+    /// `StandardMaterial::depth_bias`: a translucent draw sorts this much nearer the eyes, as
+    /// Bevy's transparent phase does (a larger bias draws later, over the others).
+    pub depth_bias: f32,
 }
 
 impl MaterialData {
@@ -122,6 +125,7 @@ impl From<&StandardMaterial> for MaterialData {
             },
             base_texture,
             emissive_texture,
+            depth_bias: material.depth_bias,
         }
     }
 }
