@@ -3,10 +3,12 @@
 use bevy::prelude::*;
 
 use crate::{
-    InteractState, Interactable, Interaction3d, Phase, Pointer, PointerMode, PointerState, PokeContact,
-    hit::{Candidate, distance_to, poke_hit, project_on_front, ray_hit},
+    InteractState, Interactable, Interaction3d, Phase, Pointer, PointerMode, PointerState, PokeContact, ViewerScale,
+    hit::{Candidate, distance_to, pinch_hit, poke_hit, project_on_front, ray_hit},
 };
 
+/// Poke and pinch lengths are a real hand's (metres), in the world times [`ViewerScale`].
+///
 /// Poke: a surface that selects on touch releases only after retreating this far out again.
 const POKE_RELEASE_MARGIN: f32 = 0.008;
 /// Poke: a surface with travel releases once the finger is back above this part of it.
@@ -14,13 +16,17 @@ const POKE_RELEASE_TRAVEL: f32 = 0.5;
 /// Poke: a surface that is being touched keeps the fingertip this far beyond its edges, so a
 /// finger on the rim does not flicker and a drag may end a little outside.
 const POKE_EDGE_MARGIN: f32 = 0.015;
+/// Pinch: a target held by a pinch keeps it up to this many times the pinch's reach away.
+const PINCH_HOLD: f32 = 2.0;
 
 pub(crate) fn process_pointers(
     mut pointers: Query<(Entity, &Pointer, &mut PointerState)>,
     mut targets: Query<(Entity, &Interactable, &GlobalTransform, &mut InteractState)>,
     visibility: Query<&InheritedVisibility>,
+    scale: Res<ViewerScale>,
     mut out: MessageWriter<Interaction3d>,
 ) {
+    let scale = scale.0;
     for (_, _, _, mut state) in &mut targets {
         if *state != InteractState::default() {
             *state = InteractState::default();
@@ -45,12 +51,16 @@ pub(crate) fn process_pointers(
                         let distance = distance_to(shape, transform, ray.origin);
                         proximity = Some(proximity.map_or(distance, |nearest| nearest.min(distance)));
                         let touched = state.contact.is_some_and(|contact| contact.entity == entity);
-                        let margin = if touched { POKE_EDGE_MARGIN } else { 0.0 };
-                        poke_hit(entity, shape, transform, ray.origin, radius, margin)
+                        let margin = if touched { POKE_EDGE_MARGIN * scale } else { 0.0 };
+                        poke_hit(entity, shape, transform, ray.origin, radius, margin, scale)
+                    }
+                    PointerMode::Pinch { radius } => {
+                        let held = state.captured == Some(entity);
+                        pinch_hit(entity, shape, transform, ray.origin, if held { radius * PINCH_HOLD } else { radius })
                     }
                 };
                 if let Some(c) = candidate
-                    && best.as_ref().is_none_or(|b| c.hit.distance < b.hit.distance)
+                    && best.as_ref().is_none_or(|b| c.beats(b, pointer.mode))
                 {
                     best = Some(c);
                 }
@@ -72,12 +82,12 @@ pub(crate) fn process_pointers(
             touch.map(|c| PokeContact { entity: c.hit.entity, normal: c.normal, depth: -c.gap, travel: c.travel });
         let push = touch.map(|c| (c.hit.entity, (-c.gap).min(c.travel) / c.z_scale));
         let down = match pointer.mode {
-            PointerMode::Ray { .. } => pointer.pressed && pointer.ray.is_some(),
+            PointerMode::Ray { .. } | PointerMode::Pinch { .. } => pointer.pressed && pointer.ray.is_some(),
             PointerMode::Poke { .. } => match &best {
                 Some(c) if state.down => {
                     // Negative for a surface without travel: it lets go a little above itself.
                     state.captured == Some(c.hit.entity)
-                        && -c.gap >= (c.travel * POKE_RELEASE_TRAVEL).min(c.travel - POKE_RELEASE_MARGIN)
+                        && -c.gap >= (c.travel * POKE_RELEASE_TRAVEL).min(c.travel - POKE_RELEASE_MARGIN * scale)
                 }
                 Some(c) => state.armed == Some(c.hit.entity) && -c.gap >= c.travel,
                 None => false,

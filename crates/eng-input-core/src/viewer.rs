@@ -28,6 +28,20 @@ pub enum ViewerKind {
     Headset,
 }
 
+/// World units per real metre of the local player's body, set by the application: a headset
+/// maps the head, the eyes and the hands into the world multiplied by it (the world looks that
+/// many times smaller and is that many times nearer to reach), and every length meant for a
+/// real hand (a fingertip, the reach of a pinch, poke ranges) is measured in the world
+/// multiplied by it. 1 by default; a flat screen ignores it.
+#[derive(Resource, Clone, Copy, Debug, PartialEq)]
+pub struct ViewerScale(pub f32);
+
+impl Default for ViewerScale {
+    fn default() -> Self {
+        Self(1.0)
+    }
+}
+
 /// The local player's head. Its `GlobalTransform` follows the head (sound listeners and panels
 /// fixed to the head can sit on this entity); [`Viewer::pose`] is the same pose a frame earlier
 /// in the frame: written in [`InteractSet::Input`](crate::InteractSet::Input), before transform

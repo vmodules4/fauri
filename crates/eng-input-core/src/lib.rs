@@ -40,7 +40,7 @@ pub use look::{LookAngles, LookLimits};
 pub use message::{Interaction3d, Phase};
 pub use placement::PanelPlacement;
 pub use pointer::{Handedness, Pointer, PointerDevice, PointerHit, PointerMode, PointerState, PokeContact};
-pub use viewer::{SeatAt, ViewCamera, Viewer, ViewerHand, ViewerKind, ViewerSeat};
+pub use viewer::{SeatAt, ViewCamera, Viewer, ViewerHand, ViewerKind, ViewerScale, ViewerSeat};
 
 /// System ordering for a frame of interaction, all in `PreUpdate`.
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -56,6 +56,7 @@ pub struct InteractPlugin;
 impl Plugin for InteractPlugin {
     fn build(&self, app: &mut App) {
         app.register_type::<Interactable>()
+            .init_resource::<ViewerScale>()
             .add_message::<Interaction3d>()
             .configure_sets(PreUpdate, (InteractSet::Input, InteractSet::Process).chain())
             .add_systems(PreUpdate, process::process_pointers.in_set(InteractSet::Process));

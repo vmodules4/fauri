@@ -4,10 +4,13 @@ use bevy::prelude::*;
 
 use crate::{Interactable, PointerHit, PointerMode};
 
-/// Poke: start hovering when the fingertip is this close to the front face (metres).
+/// Poke: start hovering when the fingertip is this close to the front face (real metres: the
+/// world's are these times `ViewerScale`, as for every length below meant for a hand).
 pub(super) const POKE_HOVER_RANGE: f32 = 0.06;
 /// Poke: fingertip may sink this deep behind the front face and still count.
 pub(super) const POKE_MAX_DEPTH: f32 = 0.08;
+/// Pinch: two targets this close to the pinch point (world units) are as near as each other.
+const PINCH_TIE: f32 = 1e-4;
 
 pub(super) struct Candidate {
     pub(super) hit: PointerHit,
@@ -17,6 +20,18 @@ pub(super) struct Candidate {
     pub(super) travel: f32,
     pub(super) normal: Vec3,
     pub(super) z_scale: f32,
+    /// Pinch only: the volume of the box in the world, to prefer the smallest of a tie.
+    pub(super) volume: f32,
+}
+
+impl Candidate {
+    /// Whether this is a better hit than `other`: nearer, or for a pinch as near and smaller.
+    pub(super) fn beats(&self, other: &Candidate, mode: PointerMode) -> bool {
+        match mode {
+            PointerMode::Pinch { .. } if (self.hit.distance - other.hit.distance).abs() <= PINCH_TIE => self.volume < other.volume,
+            _ => self.hit.distance < other.hit.distance,
+        }
+    }
 }
 
 pub(super) fn ray_hit(
@@ -61,6 +76,7 @@ pub(super) fn ray_hit(
         travel: 0.0,
         normal: Vec3::Z,
         z_scale: 1.0,
+        volume: 0.0,
     })
 }
 
@@ -71,6 +87,7 @@ pub(super) fn poke_hit(
     tip: Vec3,
     radius: f32,
     edge_margin: f32,
+    scale: f32,
 ) -> Option<Candidate> {
     let affine = transform.affine();
     let local = affine.inverse().transform_point3(tip);
@@ -82,7 +99,7 @@ pub(super) fn poke_hit(
     // Height of the fingertip centre above the front face, in world units.
     let z_scale = affine.matrix3.z_axis.length();
     let height = (local.z - shape.front_z()) * z_scale;
-    if !(-POKE_MAX_DEPTH..=POKE_HOVER_RANGE).contains(&height) {
+    if !(-POKE_MAX_DEPTH * scale..=POKE_HOVER_RANGE * scale).contains(&height) {
         return None;
     }
     let surface = Vec3::new(local.x, local.y, shape.front_z());
@@ -97,6 +114,27 @@ pub(super) fn poke_hit(
         travel: shape.poke_travel * z_scale,
         normal: Vec3::from(affine.matrix3.z_axis).normalize_or_zero(),
         z_scale: z_scale.max(1e-6),
+        volume: 0.0,
+    })
+}
+
+/// A pinch at `point` takes hold of the box when it is within `reach` of it.
+pub(super) fn pinch_hit(entity: Entity, shape: &Interactable, transform: &GlobalTransform, point: Vec3, reach: f32) -> Option<Candidate> {
+    let distance = distance_to(shape, transform, point);
+    if distance > reach {
+        return None;
+    }
+    let affine = transform.affine();
+    let local = affine.inverse().transform_point3(point);
+    let nearest = local.clamp(shape.center - shape.half_extents, shape.center + shape.half_extents);
+    let size = shape.half_extents * 2.0 * Vec3::new(affine.matrix3.x_axis.length(), affine.matrix3.y_axis.length(), affine.matrix3.z_axis.length());
+    Some(Candidate {
+        hit: PointerHit { entity, world: affine.transform_point3(nearest), local: nearest, distance },
+        gap: 0.0,
+        travel: 0.0,
+        normal: Vec3::from(affine.matrix3.z_axis).normalize_or_zero(),
+        z_scale: 1.0,
+        volume: size.x * size.y * size.z,
     })
 }
 
@@ -119,7 +157,7 @@ pub(super) fn project_on_front(
     let inverse = affine.inverse();
     let origin = inverse.transform_point3(ray.origin);
     let local = match mode {
-        PointerMode::Poke { .. } => Vec3::new(origin.x, origin.y, shape.front_z()),
+        PointerMode::Poke { .. } | PointerMode::Pinch { .. } => Vec3::new(origin.x, origin.y, shape.front_z()),
         PointerMode::Ray { .. } => {
             let direction = inverse.transform_vector3(*ray.direction);
             if direction.z.abs() < 1e-9 {

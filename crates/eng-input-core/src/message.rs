@@ -31,11 +31,12 @@ pub struct Interaction3d {
 
 impl Interaction3d {
     /// The gesture that should fire a button for this pointer type: ray pointers click
-    /// (press + release on target), poke pointers fire as soon as the surface is pushed.
+    /// (press + release on target), poke pointers fire as soon as the surface is pushed and
+    /// pinch pointers as soon as the pinch closes on the target.
     pub fn is_activate(&self) -> bool {
         match self.mode {
             PointerMode::Ray { .. } => self.phase == Phase::Click,
-            PointerMode::Poke { .. } => self.phase == Phase::Down,
+            PointerMode::Poke { .. } | PointerMode::Pinch { .. } => self.phase == Phase::Down,
         }
     }
 }

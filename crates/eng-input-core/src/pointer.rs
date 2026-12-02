@@ -11,6 +11,8 @@ pub enum PointerDevice {
     XrController(Handedness),
     XrHandRay(Handedness),
     XrHandPoke(Handedness),
+    /// The pinch point of a hand (or the hand holding a controller) next to something.
+    XrHandPinch(Handedness),
     /// Scripted input (tests, autoplay, replays).
     Virtual,
 }
@@ -29,6 +31,11 @@ pub enum PointerMode {
     /// Physically touches surfaces with a small sphere (fingertip). Pushing through the front
     /// face of an interactable presses it; [`Pointer::pressed`] is ignored.
     Poke { radius: f32 },
+    /// Takes hold of what is next to the ray's origin (a pinch point): the nearest enabled
+    /// interactable within `radius` of it, the smallest of those it is inside; a pinch, a
+    /// trigger or a grip ([`Pointer::pressed`]) presses, as on a ray. The ray's direction is
+    /// not used.
+    Pinch { radius: f32 },
 }
 
 /// A pointing device in world space. Backends update `ray` and `pressed` every frame in
@@ -52,6 +59,10 @@ impl Pointer {
             ray: None,
             pressed: false,
         }
+    }
+
+    pub fn pinch(device: PointerDevice, radius: f32) -> Self {
+        Self { device, mode: PointerMode::Pinch { radius }, ray: None, pressed: false }
     }
 
     pub fn poke(device: PointerDevice, radius: f32) -> Self {
