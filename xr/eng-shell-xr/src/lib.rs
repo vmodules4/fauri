@@ -68,6 +68,10 @@ pub struct XrShell {
     /// than 8 point lights) or wants Bevy's image on the PC. Android always starts native;
     /// `bevyrender` switches anywhere.
     pub bevy_renderer_on_pc: bool,
+    /// The native renderer's depth buffer: 32-bit float instead of 16-bit (`d16` / `d32`
+    /// override). 16 bits are enough for a scene at metres and save tile memory; panels whose
+    /// layers are fractions of a millimetre apart at arm's length need 32.
+    pub depth32: bool,
 }
 
 impl XrShell {
@@ -84,7 +88,7 @@ impl XrShell {
         session::add_plugins(&mut app, &flags, self.app_name, paths::asset_dir(self.dev_assets));
         let mut session = OxrSessionConfig::default();
         if native {
-            render::add(&mut app, &flags, &mut session, self.foveation_level);
+            render::add(&mut app, &flags, &mut session, self.foveation_level, self.depth32);
         }
         session::resolution(&flags, self.eye_resolution, &mut session);
         app.insert_resource(session);
