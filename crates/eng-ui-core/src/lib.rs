@@ -1,15 +1,18 @@
 //! World-space 3D UI. There is no screen-space canvas anywhere in the app: buttons are solid
 //! objects that pointers (mouse ray, controller ray, pinch ray, fingertip poke) physically
 //! press, and text is tessellated glyph geometry. The same widgets therefore work unchanged on
-//! a monitor, a phone and in a headset.
+//! a monitor, a phone and in a headset. Translucent pictures stacked on a panel keep their
+//! order from any view with [`LayeredPanel`].
 
 mod highlight;
+mod layers;
 mod text;
 
 use bevy::prelude::*;
 use eng_input_core::{InteractPlugin, InteractState, Interactable, Interaction3d};
 
 pub use highlight::{Highlight, HoverOutlineMaterial, OutlineUniform};
+pub use layers::{LayeredPanel, layer_bias};
 pub use text::{Label3d, TextAlign, TextMesher};
 
 pub struct Ui3dPlugin {
@@ -31,7 +34,8 @@ impl Plugin for Ui3dPlugin {
         app.insert_resource(TextMesher::new(self.font))
             .add_message::<ButtonActivated>()
             .add_systems(Update, (activate_buttons, animate_buttons))
-            .add_systems(PostUpdate, text::rebuild_labels.in_set(LabelSystems));
+            .add_systems(PostUpdate, text::rebuild_labels.in_set(LabelSystems))
+            .add_systems(PostUpdate, layers::order_layers.after(TransformSystems::Propagate));
     }
 }
 
