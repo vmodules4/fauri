@@ -8,7 +8,7 @@ use bevy_mod_xr::{
     session::{XrState, XrTrackingRoot},
     spaces::XrSpaceLocationFlags,
 };
-use eng_input_core::Handedness;
+use eng_input_core::{Handedness, ViewerScale};
 
 use crate::{
     PINCH_STRENGTH_CLOSED, PINCH_STRENGTH_OPEN, SHOULDER_OFFSET,
@@ -23,8 +23,8 @@ type JointQuery<'w, 's, Side, Other> = Query<
     (With<Side>, Without<Other>),
 >;
 
-/// Reads controllers and hand joints into [`XrHands`] (world space) and picks each side's
-/// active source.
+/// Reads controllers and hand joints into [`XrHands`] (world space: through the tracking root,
+/// so scaled by `ViewerScale` as it is) and picks each side's active source.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn sample_devices(
     state: Option<Res<XrState>>,
@@ -35,8 +35,10 @@ pub(crate) fn sample_devices(
     aims: Query<(&AimSpace, &Transform, &XrSpaceLocationFlags)>,
     left: JointQuery<LeftHand, RightHand>,
     right: JointQuery<RightHand, LeftHand>,
+    scale: Res<ViewerScale>,
     mut hands: ResMut<XrHands>,
 ) {
+    let scale = scale.0;
     if !matches!(state.as_deref(), Some(XrState::Running)) {
         for side in &mut hands.sides {
             *side = HandState::default();
@@ -76,7 +78,7 @@ pub(crate) fn sample_devices(
             if flags.position_tracked {
                 let world = to_world(transform);
                 joints[*bone as usize] =
-                    Some(Joint { position: world.translation, rotation: world.rotation, radius: radius.0 });
+                    Some(Joint { position: world.translation, rotation: world.rotation, radius: radius.0 * scale });
             }
         };
         match hand {
@@ -94,7 +96,7 @@ pub(crate) fn sample_devices(
                     let yaw = Quat::from_rotation_y(head.rotation.to_euler(EulerRot::YXZ).0);
                     let sign = if hand == Handedness::Left { -1.0 } else { 1.0 };
                     let shoulder =
-                        head.translation + yaw * Vec3::new(sign * SHOULDER_OFFSET.x, SHOULDER_OFFSET.y, 0.0);
+                        head.translation + yaw * Vec3::new(sign * SHOULDER_OFFSET.x, SHOULDER_OFFSET.y, 0.0) * scale;
                     origin - shoulder
                 }
                 None => fallback,
@@ -116,14 +118,14 @@ pub(crate) fn sample_devices(
             ActiveSource::Hand => side
                 .joint(HandBone::ThumbTip)
                 .zip(side.joint(HandBone::IndexTip))
-                .map_or(0.0, |(thumb, index)| pinch_strength(thumb.position, index.position)),
+                .map_or(0.0, |(thumb, index)| pinch_strength(thumb.position, index.position, scale)),
             ActiveSource::None => 0.0,
         };
     }
 }
 
-/// 0..1 pinch strength from the thumb and index tips.
-pub(crate) fn pinch_strength(thumb: Vec3, index: Vec3) -> f32 {
-    let distance = thumb.distance(index);
+/// 0..1 pinch strength from the thumb and index tips, in a world `scale` times a real hand.
+pub(crate) fn pinch_strength(thumb: Vec3, index: Vec3, scale: f32) -> f32 {
+    let distance = thumb.distance(index) / scale;
     ((PINCH_STRENGTH_OPEN - distance) / (PINCH_STRENGTH_OPEN - PINCH_STRENGTH_CLOSED)).clamp(0.0, 1.0)
 }

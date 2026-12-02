@@ -84,8 +84,9 @@ pub(crate) fn sync_viewer(state: Option<Res<XrState>>, root: Root, eyes: Eyes, m
     located.sort_by_key(|(index, _)| *index);
     let located: Vec<Transform> = located.into_iter().map(|(_, eye)| eye).collect();
     let Some(head) = head_pose(&located) else { return };
-    // The root is a root entity: its `Transform` is already this frame's (a seat may just have moved it).
-    let pose = root.single().copied().unwrap_or_default().mul_transform(head);
+    // The root is a root entity: its `Transform` is already this frame's (a seat may just have
+    // moved it). The head is a pose: the root's scale moves it, but is not its own.
+    let pose = root.single().copied().unwrap_or_default().mul_transform(head).with_scale(Vec3::ONE);
     for (mut viewer, mut transform) in &mut viewer {
         viewer.set_if_neq(Viewer { pose, focused: false });
         transform.set_if_neq(pose);

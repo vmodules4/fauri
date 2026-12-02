@@ -71,12 +71,13 @@ pub(crate) fn resolution(flags: &Flags, recommended: UVec2, session: &mut OxrSes
 }
 
 /// Eye level: the world keeps its floor-based layout; the rig is lifted so that the tracking
-/// origin (the head at start / recentre) lands at `eyes`.
+/// origin (the head at start / recentre) lands at `eyes`, scaled by the app's `ViewerScale`.
 pub(crate) fn place_tracking_root(app: &mut App, eyes: Vec3) {
     if REFERENCE_SPACE == openxr::ReferenceSpaceType::LOCAL {
-        app.add_systems(Startup, move |mut root: Query<&mut Transform, With<bevy_mod_xr::session::XrTrackingRoot>>| {
+        app.add_systems(Startup, move |scale: Res<eng_input_core::ViewerScale>, mut root: Query<&mut Transform, With<bevy_mod_xr::session::XrTrackingRoot>>| {
             for mut root in &mut root {
                 root.translation = eyes;
+                root.scale = Vec3::splat(scale.0);
             }
         });
     }

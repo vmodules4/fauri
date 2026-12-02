@@ -62,6 +62,7 @@ fn hold_view(
     mut spin: ResMut<Spin>,
     time: Res<Time<Real>>,
     seat: Option<Res<ViewerSeat>>,
+    scale: Option<Res<eng_input_core::ViewerScale>>,
     mut roots: Query<&mut Transform, With<XrTrackingRoot>>,
     eyes: Query<&Transform, (With<XrCamera>, Without<XrTrackingRoot>)>,
 ) {
@@ -77,7 +78,8 @@ fn hold_view(
     };
     let target = base.with_rotation(Quat::from_rotation_y(yaw.to_radians()) * base.rotation);
     let head = Transform::from_translation(eye.translation).with_rotation(eye.rotation);
-    let root = Transform::from_matrix(target.to_matrix() * head.to_matrix().inverse());
+    let scale = Mat4::from_scale(Vec3::splat(scale.map_or(1.0, |scale| scale.0)));
+    let root = Transform::from_matrix(target.to_matrix() * scale * head.to_matrix().inverse());
     for mut transform in &mut roots {
         *transform = root;
     }

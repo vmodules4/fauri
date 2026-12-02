@@ -4,13 +4,19 @@
 //! * **Controllers**: aim-pose ray, trigger = press.
 //! * **Hand tracking, far**: ray from the hand, thumb-index pinch = press.
 //! * **Near, hand or controller**: the index fingertip is a *poke* pointer that physically
-//!   pushes buttons in and drags objects.
+//!   pushes buttons in and drags objects, and the pinch point (between the thumb and index
+//!   tips; a controller's trigger) is a *pinch* pointer that takes hold of the interactable
+//!   right next to it - a wire is pinched where it is, no ray needed.
 //!
 //! Far and near are switched automatically per hand, like the Meta Interaction SDK interactor
 //! groups / the XRI `NearFarInteractor`: once the fingertip is within [`NEAR_ENTER`] of
 //! anything interactive the ray of that hand goes away and only the fingertip acts; it comes
 //! back beyond [`NEAR_EXIT`]. Whichever of the two is in the middle of a press keeps the hand
-//! until it lets go.
+//! until it lets go. [`XrFarRays`] off: no far rays at all, only touch and pinch.
+//!
+//! Every length below is a real hand's, in metres; in the world it is that times
+//! `eng_input_core::ViewerScale`, which also scales the tracking root (`seat`): a world scaled
+//! up by it is reached as a real one is.
 //!
 //! Each hand has exactly **one** active source at a time ([`ActiveSource`]): the controller
 //! while the runtime reports it active, otherwise the tracked hand. The other source's
@@ -54,6 +60,7 @@ pub mod skeleton;
 pub mod viewer;
 
 pub use crate::{
+    pointers::XrFarRays,
     buttons::{FaceButton, XrButtons, XrButtonsPlugin},
     fake::{FakeHand, XrFakeHands},
     hand_state::{ActiveSource, HANDS, HandState, Joint, XrHands, side_index},
@@ -78,6 +85,8 @@ const PINCH_OFF: f32 = 0.032;
 const TRIGGER_ON: f32 = 0.6;
 const TRIGGER_OFF: f32 = 0.35;
 const RAY_LENGTH: f32 = 5.0;
+/// How far from the pinch point a pinch takes hold of something.
+pub const PINCH_REACH: f32 = 0.03;
 /// Fingertip to the nearest interactable: closer than this the hand switches from its ray to
 /// direct touch (tuned on the headset; the XRI near caster uses 0.1 m), and back beyond the second value.
 pub const NEAR_ENTER: f32 = 0.20;
@@ -116,6 +125,8 @@ pub enum XrInputSystems {
 impl Plugin for XrInputPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<XrHands>()
+            .init_resource::<XrFarRays>()
+            .init_resource::<eng_input_core::ViewerScale>()
             .init_resource::<XrFakeHands>()
             .init_resource::<ViewerSeat>()
             .init_resource::<seat::Reseat>()
