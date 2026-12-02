@@ -14,8 +14,9 @@
 #   -AndroidManifest  the application's AndroidManifest.xml (see AndroidManifest.template.xml)
 #   -Assets           directory packed as the APK asset root (Bevy's Android reader opens it)
 #   -ExtraAssets      another directory added at the asset root (files kept out of the repository)
-#   -NativeLibs       extra native libraries, <dir>/<abi>/*.so (default: libs/ next to this
-#                     script - the Khronos OpenXR loader); '' for none (an app without XR)
+#   -NativeLibs       extra native libraries, <dir>/<abi>/*.so, one folder or several (default:
+#                     libs/ next to this script - the Khronos OpenXR loader); '' for none (an
+#                     app without XR)
 #   -Dex              classes.dex for an application with Java code (its manifest then says
 #                     android:hasCode="true"); none by default
 #   -Abi              arm64-v8a (default, the headset) or x86_64 (an Android emulator)
@@ -36,7 +37,7 @@ param(
     [string]$AndroidManifest,
     [string]$Assets,
     [string]$ExtraAssets,
-    [string]$NativeLibs = (Join-Path $PSScriptRoot 'libs'),
+    [string[]]$NativeLibs = @(Join-Path $PSScriptRoot 'libs'),
     [string]$Dex,
     [ValidateSet('arm64-v8a', 'x86_64')][string]$Abi = 'arm64-v8a',
     [int]$ApiLevel = 29,
@@ -120,7 +121,7 @@ $libDir = "$stage\lib\$Abi"
 New-Item -ItemType Directory -Force $libDir | Out-Null
 & "$toolchain\llvm-strip.exe" --strip-unneeded -o "$libDir\$soName" $so
 if ($LASTEXITCODE) { throw 'strip failed' }
-if ($NativeLibs -and (Test-Path "$NativeLibs\$Abi")) { Copy-Item "$NativeLibs\$Abi\*.so" $libDir }
+foreach ($libs in $NativeLibs | Where-Object { $_ -and (Test-Path "$_\$Abi") }) { Copy-Item "$libs\$Abi\*.so" $libDir }
 # C++ dependencies (basis-universal and meshopt, via Jackdaw's runtime) link the NDK's shared
 # C++ library, which the APK has to carry itself.
 $needed = & "$toolchain\llvm-readelf.exe" -d "$libDir\$soName"
