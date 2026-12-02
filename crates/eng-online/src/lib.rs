@@ -5,7 +5,12 @@
 //! and gets a [`Matched`](OnlineEvent::Matched) event with a link to that rival. Without the
 //! resource the game simply has no online play. Voice chat with the rival: [`Voice`].
 
+mod code;
+mod room;
 mod voice;
+
+pub use code::{CODE_ALPHABET, CODE_LENGTH, code_seed, generate_code, parse_code};
+pub use room::{CODE_KEY, RoomInfo, RoomSpec, decode_room, encode_game, encode_room};
 
 pub use voice::{Microphone, Voice, VoiceChat, VoiceState};
 
