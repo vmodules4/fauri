@@ -96,7 +96,7 @@ fn the_edge_mesh_packs_flags() {
 /// cutoff 0.5 keeps a disc of 0.6 * 0.5^(1/5) = 0.5223 m.
 #[test]
 fn the_mask_follows_its_formula() {
-    let mask = DiscMask { enabled: true, center: Vec2::new(2.0, -1.0), radius: 0.6, power: 5.0, remap_min: 1.0, remap_max: 0.0, cutoff: 0.5 };
+    let mask = DiscMask { enabled: true, center: Vec2::new(2.0, -1.0), radius: 0.6, power: 5.0, remap_min: 1.0, remap_max: 0.0, cutoff: 0.5, ..default() };
     let at = |d: f32| mask.value(Vec2::new(2.0 + d, -1.0));
     let hand = |d: f32| {
         let p = (d / 0.6f32).powf(5.0);
@@ -110,6 +110,24 @@ fn the_mask_follows_its_formula() {
     assert!(mask.draws(Vec2::new(2.0, -0.4777)) && !mask.draws(Vec2::new(2.0, -0.4767)));
     assert!(!DiscMask { radius: 0.0, ..mask }.draws(Vec2::new(2.0, -1.0)), "radius 0 draws nothing");
     assert!(DiscMask::default().draws(Vec2::splat(100.0)), "disabled draws everything");
+}
+
+/// Two discs: a point is drawn when either draws it, each with its own centre and radius and
+/// the shared shape; a second radius of 0 is no second disc.
+#[test]
+fn two_discs_draw_their_union() {
+    let one = DiscMask { enabled: true, center: Vec2::new(0.0, 0.0), radius: 0.3, power: 5.0, remap_min: 1.0, remap_max: 0.0, cutoff: 0.5, ..default() };
+    let two = DiscMask { second_center: Vec2::new(1.0, 0.0), second_radius: 0.2, ..one };
+    let edge = |radius: f32| radius * 0.5f32.powf(0.2);
+    for mask in [one, two] {
+        assert!(mask.draws(Vec2::new(edge(0.3) - 1e-3, 0.0)) && !mask.draws(Vec2::new(-edge(0.3) - 1e-3, 0.0)));
+    }
+    assert!(!one.draws(Vec2::new(1.0, 0.0)), "no second disc");
+    assert!(two.draws(Vec2::new(1.0, edge(0.2) - 1e-3)) && !two.draws(Vec2::new(1.0, edge(0.2) + 1e-3)));
+    assert!(!two.draws(Vec2::new(0.5, 0.0)), "nothing between them");
+    assert_eq!(two.value(Vec2::new(1.05, 0.0)), DiscMask { center: Vec2::new(1.0, 0.0), radius: 0.2, ..one }.value(Vec2::new(1.05, 0.0)));
+    let closed = DiscMask { radius: 0.0, ..two };
+    assert!(!closed.draws(Vec2::ZERO) && closed.draws(Vec2::new(1.0, 0.0)), "the second alone");
 }
 
 /// The embedded shader paths are the ones `embedded_asset!` derives.

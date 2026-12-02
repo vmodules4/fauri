@@ -6,6 +6,7 @@ struct EdgeMaterial {
     line: vec4<f32>,
     mask_disc: vec4<f32>,
     mask_shape: vec4<f32>,
+    mask_second: vec4<f32>,
 };
 
 @group(2) @binding(0) var<uniform> material: EdgeMaterial;
@@ -36,14 +37,23 @@ fn edge_cofactor(m: mat4x4<f32>) -> mat3x3<f32> {
     return mat3x3<f32>(cross(a[1], a[2]), cross(a[2], a[0]), cross(a[0], a[1]));
 }
 
-fn mask_draws(xz: vec2<f32>, disc: vec4<f32>, shape: vec4<f32>) -> bool {
-    if shape.w < 0.5 {
-        return true;
-    }
+fn disc_value(xz: vec2<f32>, disc: vec4<f32>, shape: vec4<f32>) -> f32 {
     let shaped = pow(distance(xz, disc.xy) / max(disc.z, 1e-5), disc.w);
     let inside = select(0.0, 1.0, shaped <= 1.0 && disc.z >= 1e-5);
     let t = clamp((shaped - shape.x) / (shape.y - shape.x), 0.0, 1.0);
-    return inside * t * t * (3.0 - 2.0 * t) >= shape.z;
+    return inside * t * t * (3.0 - 2.0 * t);
+}
+
+// The larger of the two discs' values (the second shares the first's power).
+fn mask_value(xz: vec2<f32>, disc: vec4<f32>, shape: vec4<f32>, second: vec4<f32>) -> f32 {
+    return max(disc_value(xz, disc, shape), disc_value(xz, vec4<f32>(second.xyz, disc.w), shape));
+}
+
+fn mask_draws(xz: vec2<f32>, disc: vec4<f32>, shape: vec4<f32>, second: vec4<f32>) -> bool {
+    if shape.w < 0.5 {
+        return true;
+    }
+    return mask_value(xz, disc, shape, second) >= shape.z;
 }
 
 // Clip position of one vertex of an edge quad, and its unpulled world position.
@@ -116,7 +126,7 @@ fn vertex(v: VertexIn) -> EdgeOut {
 
 @fragment
 fn fragment(in: EdgeOut) -> @location(0) vec4<f32> {
-    if !mask_draws(in.world.xz, material.mask_disc, material.mask_shape) {
+    if !mask_draws(in.world.xz, material.mask_disc, material.mask_shape, material.mask_second) {
         discard;
     }
     return material.color;

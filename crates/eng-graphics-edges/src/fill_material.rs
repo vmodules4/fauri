@@ -44,17 +44,19 @@ pub struct FillUniform {
     pub cut: Vec4,
     pub mask_disc: Vec4,
     pub mask_shape: Vec4,
+    pub mask_second: Vec4,
 }
 
 impl FillMaterial {
     pub fn uniform(&self) -> FillUniform {
-        let [mask_disc, mask_shape] = self.mask.uniform();
+        let [mask_disc, mask_shape, mask_second] = self.mask.uniform();
         FillUniform {
             color: self.color.to_vec4(),
             cut_color: self.cut_color.to_vec4(),
             cut: Vec4::new(self.cut_width_px, self.reference_height, 0.0, 0.0),
             mask_disc,
             mask_shape,
+            mask_second,
         }
     }
 }

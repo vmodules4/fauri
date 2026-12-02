@@ -46,16 +46,18 @@ pub struct EdgeUniform {
     pub line: Vec4,
     pub mask_disc: Vec4,
     pub mask_shape: Vec4,
+    pub mask_second: Vec4,
 }
 
 impl EdgeMaterial {
     pub fn uniform(&self) -> EdgeUniform {
-        let [mask_disc, mask_shape] = self.mask.uniform();
+        let [mask_disc, mask_shape, mask_second] = self.mask.uniform();
         EdgeUniform {
             color: self.color.to_vec4(),
             line: Vec4::new(self.width_px, self.reference_height, self.min_width_px, self.depth_pull),
             mask_disc,
             mask_shape,
+            mask_second,
         }
     }
 }
