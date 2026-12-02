@@ -118,6 +118,9 @@ pub struct SeatedInput {
     pub active: bool,
     /// The player let the cursor go with Esc.
     pub released: bool,
+    /// Esc lets the cursor go and takes it back (`released`); off for an application whose Esc
+    /// opens a menu of its own (it frees the cursor with `active`).
+    pub escape: bool,
     /// Read the real mouse and lock its cursor; off for scripted runs (several windows on one
     /// desktop must not fight over the cursor).
     pub mouse: bool,
@@ -125,7 +128,7 @@ pub struct SeatedInput {
 
 impl Default for SeatedInput {
     fn default() -> Self {
-        Self { active: true, released: false, mouse: true }
+        Self { active: true, released: false, escape: true, mouse: true }
     }
 }
 
@@ -153,7 +156,7 @@ impl Plugin for SeatedLookPlugin {
 }
 
 fn toggle_release(keys: Res<ButtonInput<KeyCode>>, mut input: ResMut<SeatedInput>, cameras: Query<(), With<SeatedLook>>) {
-    if input.active && !cameras.is_empty() && keys.just_pressed(KeyCode::Escape) {
+    if input.escape && input.active && !cameras.is_empty() && keys.just_pressed(KeyCode::Escape) {
         input.released = !input.released;
     }
 }
