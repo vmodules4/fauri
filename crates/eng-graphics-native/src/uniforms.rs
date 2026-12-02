@@ -139,9 +139,10 @@ impl FrameUniforms {
 
 /// The pose `step` of the way from `now` to `before`.
 fn step_back(now: Mat4, before: Mat4, step: f32) -> Mat4 {
-    let (_, rotation, translation) = now.to_scale_rotation_translation();
-    let (_, rotation_before, translation_before) = before.to_scale_rotation_translation();
-    Mat4::from_rotation_translation(rotation.slerp(rotation_before, step), translation.lerp(translation_before, step))
+    // A scaled tracking space (a headset's world scale) scales the views too: keep it.
+    let (scale, rotation, translation) = now.to_scale_rotation_translation();
+    let (scale_before, rotation_before, translation_before) = before.to_scale_rotation_translation();
+    Mat4::from_scale_rotation_translation(scale.lerp(scale_before, step), rotation.slerp(rotation_before, step), translation.lerp(translation_before, step))
 }
 
 #[cfg(test)]
