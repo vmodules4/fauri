@@ -53,6 +53,7 @@ pub mod curls;
 mod fake;
 mod hand_state;
 mod hand_trackers;
+mod menu_gesture;
 mod pointers;
 mod sample;
 pub mod seat;

@@ -4,6 +4,14 @@
 //! controller and X on the left (A on both Index controllers), [`FaceButton::Secondary`] is B /
 //! Y (B). They live in an action set of their own, attached and synced with the pointers' set.
 //! Read [`XrButtons`] in `Update`: it is sampled in `PreUpdate`.
+//!
+//! [`FaceButton::Menu`] is the left hand's menu button: the Menu button of the left Touch
+//! controller, `/user/hand/left/input/menu/click` of the Touch and the simple controller
+//! profiles (the right hand's is the system button, which apps never see). With tracked hands
+//! Meta's runtime reports the system menu gesture (the left palm turned up, a pinch) as
+//! `XR_HAND_TRACKING_AIM_MENU_PRESSED_BIT_FB` of `XR_FB_hand_tracking_aim` (`menu_gesture`);
+//! a runtime that emulates the simple controller for hands may also deliver it through the
+//! action. Either counts. `XR_EXT_hand_interaction`'s profile has no menu input.
 
 use bevy::prelude::*;
 use bevy_mod_openxr::{
@@ -16,7 +24,11 @@ use bevy_mod_openxr::{
 use bevy_mod_xr::session::{XrSessionCreated, session_available};
 use eng_input_core::{Handedness, InteractSet};
 
-use crate::{HANDS, side_index};
+use crate::{
+    HANDS,
+    menu_gesture::{MenuGesture, read_menu_gesture},
+    side_index,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FaceButton {
@@ -24,13 +36,18 @@ pub enum FaceButton {
     Primary,
     /// B / Y.
     Secondary,
+    /// The menu button (left hand only): see the module documentation.
+    Menu,
 }
+
+/// Buttons per hand, in [`FaceButton`] order.
+const BUTTONS: usize = 3;
 
 /// The face buttons, per hand (left, right) and button (primary, secondary).
 #[derive(Resource, Debug, Default, Clone, PartialEq)]
 pub struct XrButtons {
-    held: [[bool; 2]; 2],
-    pressed: [[bool; 2]; 2],
+    held: [[bool; BUTTONS]; 2],
+    pressed: [[bool; BUTTONS]; 2],
 }
 
 impl XrButtons {
@@ -43,8 +60,8 @@ impl XrButtons {
         self.pressed[side_index(hand)][button as usize]
     }
 
-    /// Takes this frame's states (`held[hand][button]`, left first, primary first).
-    pub fn update(&mut self, held: [[bool; 2]; 2]) {
+    /// Takes this frame's states (`held[hand][button]`, left first, in [`FaceButton`] order).
+    pub fn update(&mut self, held: [[bool; BUTTONS]; 2]) {
         for (side, buttons) in held.iter().enumerate() {
             for (button, down) in buttons.iter().enumerate() {
                 self.pressed[side][button] = *down && !self.held[side][button];
@@ -64,6 +81,8 @@ struct ButtonActions {
     set: openxr::ActionSet,
     /// Per hand, primary and secondary.
     buttons: [[openxr::Action<bool>; 2]; 2],
+    /// The left hand's menu button.
+    menu: openxr::Action<bool>,
 }
 
 #[derive(Resource)]
@@ -72,6 +91,7 @@ struct SetName(&'static str);
 impl Plugin for XrButtonsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<XrButtons>()
+            .init_resource::<MenuGesture>()
             .insert_resource(SetName(self.action_set))
             .add_systems(Startup, create.run_if(session_available))
             .add_systems(OxrSendActionBindings, bind.run_if(resource_exists::<ButtonActions>))
@@ -80,7 +100,8 @@ impl Plugin for XrButtonsPlugin {
                 PreUpdate,
                 (
                     sync.before(OxrActionSetSyncSet).run_if(resource_exists::<ButtonActions>.and_then(resource_exists::<OxrSession>)),
-                    sample.after(OxrActionSetSyncSet).in_set(InteractSet::Input),
+                    read_menu_gesture.after(OxrActionSetSyncSet).in_set(InteractSet::Input),
+                    sample.after(read_menu_gesture).in_set(InteractSet::Input),
                 ),
             );
     }
@@ -92,8 +113,9 @@ fn create(instance: Res<OxrInstance>, name: Res<SetName>, mut commands: Commands
         return;
     };
     let action = |name: &str, label: &str| set.create_action::<bool>(name, label, &[]);
-    match (action("primary_left", "Left X"), action("secondary_left", "Left Y"), action("primary_right", "Right A"), action("secondary_right", "Right B")) {
-        (Ok(x), Ok(y), Ok(a), Ok(b)) => commands.insert_resource(ButtonActions { set, buttons: [[x, y], [a, b]] }),
+    let buttons = (action("primary_left", "Left X"), action("secondary_left", "Left Y"), action("primary_right", "Right A"), action("secondary_right", "Right B"));
+    match (buttons, action("menu_left", "Left Menu")) {
+        ((Ok(x), Ok(y), Ok(a), Ok(b)), Ok(menu)) => commands.insert_resource(ButtonActions { set, buttons: [[x, y], [a, b]], menu }),
         _ => error!("could not create the OpenXR button actions"),
     }
 }
@@ -116,6 +138,15 @@ fn bind(actions: Res<ButtonActions>, mut bindings: MessageWriter<OxrSuggestActio
             }
         }
     }
+    // The Index controllers' menu is their system button, reserved by the runtime.
+    for profile in ["/interaction_profiles/oculus/touch_controller", "/interaction_profiles/khr/simple_controller"] {
+        bindings.write(OxrSuggestActionBinding {
+            action: actions.menu.as_raw(),
+            interaction_profile: profile.into(),
+            bindings: vec!["/user/hand/left/input/menu/click".into()],
+        });
+    }
+    info!("menu button: suggested /user/hand/left/input/menu/click (Touch, simple controller)");
 }
 
 fn attach(actions: Res<ButtonActions>, mut attach: MessageWriter<OxrAttachActionSet>) {
@@ -126,14 +157,33 @@ fn sync(actions: Res<ButtonActions>, mut sync: MessageWriter<OxrSyncActionSet>) 
     sync.write(OxrSyncActionSet(actions.set.clone()));
 }
 
-fn sample(actions: Option<Res<ButtonActions>>, session: Option<Res<OxrSession>>, mut buttons: ResMut<XrButtons>) {
-    let held = match actions.as_ref().zip(session.as_ref()) {
-        Some((actions, session)) => actions.buttons.each_ref().map(|hand| {
-            hand.each_ref().map(|action| action.state(session, openxr::Path::NULL).is_ok_and(|state| state.is_active && state.current_state))
-        }),
-        None => [[false; 2]; 2],
+fn sample(
+    actions: Option<Res<ButtonActions>>,
+    session: Option<Res<OxrSession>>,
+    gesture: Res<MenuGesture>,
+    mut buttons: ResMut<XrButtons>,
+) {
+    let down = |action: &openxr::Action<bool>, session: &OxrSession| {
+        action.state(session, openxr::Path::NULL).is_ok_and(|state| state.is_active && state.current_state)
     };
-    if buttons.held != held || buttons.pressed != [[false; 2]; 2] {
+    let menu = FaceButton::Menu as usize;
+    let mut held = [[false; BUTTONS]; 2];
+    if let Some((actions, session)) = actions.as_ref().zip(session.as_ref()) {
+        for (side, hand) in actions.buttons.iter().enumerate() {
+            for (button, action) in hand.iter().enumerate() {
+                held[side][button] = down(action, session);
+            }
+        }
+        held[0][menu] = down(&actions.menu, session);
+    }
+    if held[0][menu] || gesture.0 {
+        if !buttons.held[0][menu] {
+            let source = if held[0][menu] { "the menu/click action" } else { "the hand menu gesture (XR_FB_hand_tracking_aim)" };
+            info!("menu button: pressed, from {source}");
+        }
+        held[0][menu] = true;
+    }
+    if buttons.held != held || buttons.pressed != [[false; BUTTONS]; 2] {
         buttons.update(held);
     }
 }
@@ -145,11 +195,20 @@ mod tests {
     #[test]
     fn a_press_is_reported_once() {
         let mut buttons = XrButtons::default();
-        buttons.update([[false, false], [true, false]]);
+        buttons.update([[false, false, false], [true, false, false]]);
         assert!(buttons.just_pressed(Handedness::Right, FaceButton::Primary) && buttons.held(Handedness::Right, FaceButton::Primary));
-        buttons.update([[false, false], [true, false]]);
+        buttons.update([[false, false, false], [true, false, false]]);
         assert!(!buttons.just_pressed(Handedness::Right, FaceButton::Primary) && buttons.held(Handedness::Right, FaceButton::Primary));
-        buttons.update([[false, true], [false, false]]);
+        buttons.update([[false, true, false], [false, false, false]]);
         assert!(buttons.just_pressed(Handedness::Left, FaceButton::Secondary) && !buttons.held(Handedness::Right, FaceButton::Primary));
+    }
+
+    #[test]
+    fn the_menu_button_is_the_left_hands() {
+        let mut buttons = XrButtons::default();
+        buttons.update([[false, false, true], [false; 3]]);
+        assert!(buttons.just_pressed(Handedness::Left, FaceButton::Menu) && !buttons.just_pressed(Handedness::Right, FaceButton::Menu));
+        buttons.update([[false, false, true], [false; 3]]);
+        assert!(!buttons.just_pressed(Handedness::Left, FaceButton::Menu) && buttons.held(Handedness::Left, FaceButton::Menu));
     }
 }

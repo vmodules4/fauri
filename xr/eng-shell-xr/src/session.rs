@@ -25,6 +25,8 @@ fn extensions(flags: &Flags) -> OxrExtensions {
     exts.enable_hand_tracking();
     // Hand poses while holding the controllers.
     exts.raw_mut().ext_hand_tracking_data_source = true;
+    // The system menu gesture of a tracked hand (`eng_input_xr::FaceButton::Menu`).
+    exts.raw_mut().fb_hand_tracking_aim = true;
     // Fixed foveated rendering (used by the native renderer).
     exts.raw_mut().fb_foveation = true;
     exts.raw_mut().fb_foveation_configuration = true;
