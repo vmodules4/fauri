@@ -76,6 +76,9 @@ pub struct ViewerHand {
     pub pose: Option<Transform>,
     /// Where the hand points now, if it does.
     pub pointing: Option<Ray3d>,
+    /// World position of the middle of the palm (between the wrist and the middle finger's
+    /// knuckle; for a held controller, the controller), when the hand is tracked.
+    pub palm: Option<Vec3>,
     /// How far the thumb and index finger are pinched, 0 open to 1 closed.
     pub pinch: f32,
     /// Finger curls, thumb to little finger, 0 straight to 1 curled, when the fingers are tracked.
@@ -84,7 +87,7 @@ pub struct ViewerHand {
 
 impl ViewerHand {
     pub fn new(hand: Handedness) -> Self {
-        Self { hand, pose: None, pointing: None, pinch: 0.0, curls: None }
+        Self { hand, pose: None, pointing: None, palm: None, pinch: 0.0, curls: None }
     }
 
     /// The ray of the hand that points, the right one first.

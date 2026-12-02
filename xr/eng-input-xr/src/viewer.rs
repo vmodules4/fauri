@@ -10,7 +10,8 @@
 //! * [`ViewerHand`] left and right, from [`XrHands`] after the pointers ran (they decide near /
 //!   far): the wrist joint as the pose, the curls of [`crate::curls`], the pinch, and as the
 //!   pointing ray the one that acts - the controller's aim or the hand ray when far, the index
-//!   fingertip (along the finger) when near.
+//!   fingertip (along the finger) when near; the palm joint as the palm (a controller held
+//!   without hand joints: its aim pose's origin).
 //!
 //! A controller held without hand joints (a runtime without `XR_EXT_hand_tracking_data_source`)
 //! points and pinches with its trigger, but the hand has no pose and no curls: `pose: None`
@@ -57,7 +58,11 @@ pub fn viewer_hand(hand: Handedness, side: &HandState) -> ViewerHand {
         ActiveSource::Controller => controller(),
         ActiveSource::Hand => side.hand_ray,
     };
-    ViewerHand { hand, pose, pointing, pinch: side.pinch, curls: joints.map(finger_curls) }
+    let palm = match side.source {
+        ActiveSource::None => None,
+        _ => side.joint(HandBone::Palm).map(|palm| palm.position).or(side.controller.map(|(aim, _)| aim.translation)),
+    };
+    ViewerHand { hand, pose, pointing, palm, pinch: side.pinch, curls: joints.map(finger_curls) }
 }
 
 pub(crate) fn spawn_viewer(mut commands: Commands) {
@@ -124,6 +129,7 @@ mod tests {
         let far = viewer_hand(Handedness::Right, &side);
         assert_eq!((far.pointing, far.pinch), (Some(ray), 0.4));
         assert!(far.pose.unwrap().translation.distance(wrist.translation) < 1e-6);
+        assert_eq!(far.palm, Some(joints[HandBone::Palm as usize].position));
         let curls = far.curls.expect("tracked fingers");
         assert!(curls[1] < 0.01 && curls[2] > 0.99, "{curls:?}");
         side.near = true;
@@ -134,6 +140,7 @@ mod tests {
         let held = HandState { source: ActiveSource::Controller, controller: Some((aim, 0.8)), pinch: 0.8, ..default() };
         let hand = viewer_hand(Handedness::Left, &held);
         assert!(hand.pose.is_none() && hand.curls.is_none());
+        assert_eq!(hand.palm, Some(aim.translation));
         assert!(hand.pointing.unwrap().direction.distance(Vec3::X) < 1e-6);
         assert!(viewer_hand(Handedness::Left, &HandState::default()).pointing.is_none());
     }
