@@ -64,7 +64,7 @@ Workspace два, и оба собирают крейты и engine, и игры
 | | `eng-graphics-fx` | эффекты из таблицы: всплески частиц, свечения, полёты, ленты; внешность берёт из `FxLooks` |
 | 4 | `eng-content-store` | контент-пакеты в приложении: выбор пакета на старте, чистка кэша, фоновая загрузка с прогрессом, раздача по LAN, активация, отставка сломанного |
 | | `eng-shell-desktop` | оболочка для плоского экрана (монитор, Android-телефон и эмулятор): окно, выбор backend или нативного рендера (`--native`: есть ли Vulkan, кэш пайплайнов, глубина), камера с мышью/тачем, скриптовые нажатия и скриншоты, замеры кадра и аллокаций |
-| онлайн | `eng-online` | онлайн без имени поставщика: `Matchmaker` находит соперника и отдаёт `BoxLink` к нему; ресурс `Online` вставляет приложение |
+| онлайн | `eng-online` | онлайн без имени поставщика: `Matchmaker` — быстрый матч (соперник) и комнаты на нескольких игроков по коду из 4 символов (`open` / `join` / `search`), `BoxLink` к каждому; голос с участниками комнаты (`Voice`: свой микрофон, «глухота», заглушить участника); ресурсы `Online` и `Voice` вставляет приложение |
 | | `eng-online-eos` | Epic Online Services: свой срез C SDK, загружаемый во время работы; вход по Device ID, поиск соперника через лобби, матч по P2P (с реле); Java-инициализация на Android; проба SDK (README крейта) |
 | XR | `eng-input-xr` | контроллеры, руки (щипок, poke), один активный источник на руку |
 | | `eng-graphics-xr` | XR-цель нативного рендера: оба глаза multiview прямо в swapchain OpenXR, позы глаз, foveation, небо слоем компоновщика, passthrough, SpaceWarp |
@@ -668,7 +668,7 @@ OpenXR loader (`libs/arm64-v8a/libopenxr_loader.so` 1.1.54, взят из пак
 ```
 pwsh engine/tools/quest/build-quest.ps1 -Workspace xr/Cargo.toml -Package my-xr [-Library my_xr] `
     -AppId com.example.quest -AndroidManifest my/android/AndroidManifest.xml -Assets my/assets `
-    -Keystore my/android/debug.keystore -Out dist/My-quest.apk [-NativeLibs <dir>] [-Install] [-Debug]
+    -Keystore my/android/debug.keystore -Out dist/My-quest.apk [-NativeLibs <dir>[,<dir>...]] [-Dex <classes.dex>] [-ExtraAssets <dir>] [-Install] [-Debug]
 ```
 
 SDK / NDK / JDK берутся из `ANDROID_HOME` / `ANDROID_NDK_HOME` / `JAVA_HOME`, а если их нет — из
