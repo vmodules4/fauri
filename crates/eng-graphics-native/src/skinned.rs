@@ -75,8 +75,7 @@ impl SkinnedPipelines {
             unsafe { device.create_shader_module(&vk::ShaderModuleCreateInfo::default().code(&code), None).expect("shader") }
         });
         let (fragment, entry) = pipelines.fragment(key.blend);
-        let state = State { blend: key.blend, cull: key.cull, depth_write: !key.blend.translucent(), color_write: true };
-        let pipeline = unsafe { pipelines.build(device, layout, [vertex, fragment], entry, Vertices::Skinned, state) };
+        let pipeline = unsafe { pipelines.build(device, layout, [vertex, fragment], entry, Vertices::Skinned, State::of(key)) };
         self.by_key.insert(key, pipeline);
         pipeline
     }

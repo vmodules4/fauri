@@ -39,6 +39,15 @@ pub struct State {
     pub cull: Cull,
     pub depth_write: bool,
     pub color_write: bool,
+    /// Units of the depth buffer, positive nearer.
+    pub depth_bias: i32,
+}
+
+impl State {
+    /// A standard material's.
+    pub fn of(key: PipelineKey) -> Self {
+        Self { blend: key.blend, cull: key.cull, depth_write: !key.blend.translucent(), color_write: true, depth_bias: key.depth_bias }
+    }
 }
 
 pub struct Pipelines {
@@ -56,6 +65,9 @@ pub struct Pipelines {
     /// What the standard shaders were made with (for their skinned variant).
     pub f16: bool,
     pub lighting: u32,
+    /// The depth buffer is 32-bit float: a depth bias is relative to the depth (on a 16-bit
+    /// buffer, whose unit is a fixed step, more than the gaps it is meant to close, none applies).
+    float_depth: bool,
 }
 
 pub fn set_layout(device: &ash::Device, bindings: &[vk::DescriptorType]) -> vk::DescriptorSetLayout {
@@ -79,7 +91,8 @@ pub fn pipeline_layout(device: &ash::Device, sets: &[vk::DescriptorSetLayout]) -
 impl Pipelines {
     /// # Safety
     /// `render_pass` must outlive the pipelines. `f16`: the device has `SHADER_F16`.
-    pub unsafe fn new(device: &ash::Device, render_pass: vk::RenderPass, samples: vk::SampleCountFlags, f16: bool, lighting: u32, cache: vk::PipelineCache) -> Self {
+    #[allow(clippy::too_many_arguments)]
+    pub unsafe fn new(device: &ash::Device, render_pass: vk::RenderPass, samples: vk::SampleCountFlags, f16: bool, lighting: u32, cache: vk::PipelineCache, float_depth: bool) -> Self {
         use vk::DescriptorType as D;
         let frame_layout = set_layout(device, &[D::UNIFORM_BUFFER]);
         let material_layout = set_layout(device, &[D::SAMPLED_IMAGE, D::SAMPLED_IMAGE, D::SAMPLER]);
@@ -98,9 +111,10 @@ impl Pipelines {
             cache,
             f16,
             lighting,
+            float_depth,
         };
         let sky = unsafe { modules(device, SKY) };
-        let state = State { blend: Blend::Opaque, cull: Cull::None, depth_write: false, color_write: true };
+        let state = State { blend: Blend::Opaque, cull: Cull::None, depth_write: false, color_write: true, depth_bias: 0 };
         pipelines.sky = unsafe { pipelines.build(device, layout, sky, ENTRY_FRAGMENT, Vertices::None, state) };
         pipelines
     }
@@ -109,9 +123,8 @@ impl Pipelines {
         if let Some(&pipeline) = self.by_key.get(&key) {
             return pipeline;
         }
-        let state = State { blend: key.blend, cull: key.cull, depth_write: !key.blend.translucent(), color_write: true };
         let (fragment, entry) = self.fragment(key.blend);
-        let pipeline = unsafe { self.build(device, self.layout, [self.standard[0], fragment], entry, Vertices::Instanced, state) };
+        let pipeline = unsafe { self.build(device, self.layout, [self.standard[0], fragment], entry, Vertices::Instanced, State::of(key)) };
         self.by_key.insert(key, pipeline);
         pipeline
     }
@@ -176,7 +189,10 @@ impl Pipelines {
             Cull::Front => vk::CullModeFlags::FRONT,
             Cull::None => vk::CullModeFlags::NONE,
         };
-        let raster = vk::PipelineRasterizationStateCreateInfo::default().cull_mode(cull_mode).front_face(vk::FrontFace::COUNTER_CLOCKWISE).line_width(1.0);
+        let mut raster = vk::PipelineRasterizationStateCreateInfo::default().cull_mode(cull_mode).front_face(vk::FrontFace::COUNTER_CLOCKWISE).line_width(1.0);
+        if state.depth_bias != 0 && self.float_depth {
+            raster = raster.depth_bias_enable(true).depth_bias_constant_factor(state.depth_bias as f32);
+        }
         let multisample = vk::PipelineMultisampleStateCreateInfo::default()
             .rasterization_samples(self.samples)
             .alpha_to_coverage_enable(state.blend == Blend::AlphaToCoverage && self.samples != vk::SampleCountFlags::TYPE_1);

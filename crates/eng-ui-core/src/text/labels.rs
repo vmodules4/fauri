@@ -34,7 +34,7 @@ pub(crate) fn rebuild_labels(
             continue;
         }
         let mesh = meshes.add(built);
-        let material = mesher.material(label.color, label.unlit, &mut materials);
+        let material = mesher.material(label.color, label.unlit, false, &mut materials);
         transform.scale = Vec3::new(label.size, label.size, 1.0);
         commands.entity(entity).insert((
             Mesh3d(mesh),
@@ -45,7 +45,7 @@ pub(crate) fn rebuild_labels(
         if let Some((color, width)) = label.outline {
             let stroke = mesher.build_outline(&label.text, label.align, width);
             if stroke.count_vertices() > 0 {
-                let material = mesher.material(color, label.unlit, &mut materials);
+                let material = mesher.material(color, label.unlit, true, &mut materials);
                 // Just behind the glyphs (the label's own scale applies to X / Y only).
                 let child = commands
                     .spawn((

@@ -12,12 +12,17 @@ use super::{
     glyph::{Glyph, tessellate_glyph},
 };
 
+/// How far behind its glyphs an opaque outline draws, in units of the depth buffer: on a
+/// 32-bit float one, 2^-23 to 2^-22 of the depth each, so about 1e-4 of the distance in all
+/// (0.15 mm at 1.5 m), well short of a panel's layer under the text.
+pub const OUTLINE_DEPTH_BIAS: f32 = 512.0;
+
 /// The UI font plus caches. Insert via [`crate::Ui3dPlugin`].
 #[derive(Resource)]
 pub struct TextMesher {
     font: &'static [u8],
     glyphs: HashMap<char, Glyph>,
-    materials: HashMap<(u32, bool), Handle<StandardMaterial>>,
+    materials: HashMap<(u32, bool, bool), Handle<StandardMaterial>>,
     cap_height: f32,
     line_height: f32,
 }
@@ -131,14 +136,16 @@ impl TextMesher {
             .with_inserted_indices(Indices::U32(indices))
     }
 
+    /// The material of glyphs, or of an outline (`outline`) behind them.
     pub(super) fn material(
         &mut self,
         color: Color,
         unlit: bool,
+        outline: bool,
         materials: &mut Assets<StandardMaterial>,
     ) -> Handle<StandardMaterial> {
-        let key = (color.to_srgba().to_u8_array(), unlit);
-        let key = (u32::from_le_bytes(key.0), key.1);
+        let key = (u32::from_le_bytes(color.to_srgba().to_u8_array()), unlit, outline);
+        let opaque = color.alpha() >= 1.0;
         self.materials
             .entry(key)
             .or_insert_with(|| {
@@ -148,8 +155,12 @@ impl TextMesher {
                     // Glyph winding depends on the font; never cull text.
                     cull_mode: None,
                     double_sided: true,
-                    alpha_mode: if color.alpha() < 1.0 { AlphaMode::Blend } else { AlphaMode::Opaque },
+                    alpha_mode: if opaque { AlphaMode::Opaque } else { AlphaMode::Blend },
                     perceptual_roughness: 0.6,
+                    // An opaque outline sits a hair behind its glyphs; how finely a GPU resolves
+                    // that gap varies (the Quest's did not, and they flickered through each
+                    // other), so the depth test is biased too. (A translucent one sorts by it.)
+                    depth_bias: if outline && opaque { -OUTLINE_DEPTH_BIAS } else { 0.0 },
                     ..default()
                 })
             })

@@ -94,7 +94,7 @@ impl Customs {
         let (source, skinned) = shaders.0[shader];
         let modules = *self.modules.entry(shader).or_insert_with(|| unsafe { modules(&gpu.device, &custom_source(source, skinned)) });
         let vertices = if skinned { Vertices::Skinned } else { Vertices::Standard };
-        let state = State { blend: state.blend, cull: state.cull, depth_write: state.depth_write, color_write: state.color_write };
+        let state = State { blend: state.blend, cull: state.cull, depth_write: state.depth_write, color_write: state.color_write, depth_bias: 0 };
         let pipeline = unsafe { pipelines.build(&gpu.device, self.layout, modules, crate::pipelines::ENTRY_FRAGMENT, vertices, state) };
         self.pipelines.insert(key, pipeline);
         pipeline

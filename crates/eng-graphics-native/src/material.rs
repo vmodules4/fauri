@@ -34,6 +34,9 @@ pub enum Cull {
 pub struct PipelineKey {
     pub blend: Blend,
     pub cull: Cull,
+    /// An opaque draw's depth bias, in the depth buffer's units (`StandardMaterial::depth_bias`
+    /// as Bevy applies it: positive is nearer); 0 for a translucent one, which sorts by it.
+    pub depth_bias: i32,
 }
 
 /// Flags in `MaterialParams::emissive.w`.
@@ -117,7 +120,7 @@ impl From<&StandardMaterial> for MaterialData {
         };
         let flags = if material.unlit { FLAG_UNLIT } else { 0 } | if material.double_sided { FLAG_DOUBLE_SIDED } else { 0 } | emissive_flag;
         Self {
-            key: PipelineKey { blend, cull },
+            key: PipelineKey { blend, cull, depth_bias: if blend.translucent() { 0 } else { material.depth_bias as i32 } },
             params: MaterialParams {
                 base_color: material.base_color.to_linear().to_f32_array(),
                 emissive: [emissive.red, emissive.green, emissive.blue, flags as f32],

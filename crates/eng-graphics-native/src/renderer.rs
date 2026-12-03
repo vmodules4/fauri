@@ -80,7 +80,7 @@ impl Renderer {
 
     /// The pipelines for `pass` (made by the target for its images).
     pub fn target(&mut self, pass: Pass, samples: vk::SampleCountFlags) -> Target {
-        let pipelines = unsafe { Pipelines::new(&self.gpu.device, pass.render_pass, samples, self.f16, self.lighting, self.cache.raw) };
+        let pipelines = unsafe { Pipelines::new(&self.gpu.device, pass.render_pass, samples, self.f16, self.lighting, self.cache.raw, self.depth_format == vk::Format::D32_SFLOAT) };
         if self.frame_set == vk::DescriptorSet::null() {
             self.frame_set = frame_set(&self.gpu, pipelines.frame_layout, self.ubo.raw);
         }
