@@ -45,11 +45,12 @@ pub struct FillUniform {
     pub mask_disc: Vec4,
     pub mask_shape: Vec4,
     pub mask_second: Vec4,
+    pub mask_sphere: Vec4,
 }
 
 impl FillMaterial {
     pub fn uniform(&self) -> FillUniform {
-        let [mask_disc, mask_shape, mask_second] = self.mask.uniform();
+        let [mask_disc, mask_shape, mask_second, mask_sphere] = self.mask.uniform();
         FillUniform {
             color: self.color.to_vec4(),
             cut_color: self.cut_color.to_vec4(),
@@ -57,6 +58,7 @@ impl FillMaterial {
             mask_disc,
             mask_shape,
             mask_second,
+            mask_sphere,
         }
     }
 }

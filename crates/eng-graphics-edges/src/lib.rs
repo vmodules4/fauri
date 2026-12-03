@@ -12,7 +12,8 @@
 //!   toward the eye and are depth-tested against what is drawn, so hidden edges stay hidden.
 //! * [`FillMaterial`]: a flat unlit colour that writes depth, for the surfaces the lines are
 //!   tested against.
-//! * Both can clip to a [`DiscMask`] in world XZ (with the fill optionally lining its cut).
+//! * Both can clip to a [`DiscMask`] in world XZ (with the fill optionally lining its cut), or
+//!   fade with the 3D distance from up to two balls ([`Sphere`]): lines dim, fills are cut.
 //! * [`EdgeOutline`] on a mesh entity adds the child that draws its edges; edge meshes are
 //!   cached per source mesh ([`EdgeMeshes`]).
 //!
@@ -50,7 +51,7 @@ use eng_graphics_native::NativeMaterialApp;
 pub use build::{Edge, find_edges, weld};
 pub use edge_material::{EdgeMaterial, EdgeUniform};
 pub use fill_material::{FillMaterial, FillUniform};
-pub use mask::{DiscMask, smoothstep};
+pub use mask::{DiscMask, FADE_MIN, Sphere, smoothstep};
 pub use outline::{EdgeLines, EdgeMeshes, EdgeOutline, EdgeSettings, HasEdgeLines};
 pub use pack::{build_edge_mesh, edge_mesh, mesh_edges, pack_normal, unpack_normal};
 

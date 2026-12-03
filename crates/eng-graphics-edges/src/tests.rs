@@ -130,6 +130,24 @@ fn two_discs_draw_their_union() {
     assert!(!closed.draws(Vec2::ZERO) && closed.draws(Vec2::new(1.0, 0.0)), "the second alone");
 }
 
+/// Balls fade with the 3D distance from their centres: full within `inner`, nothing beyond the
+/// radius, the larger of the two; heights count.
+#[test]
+fn balls_fade_with_the_distance_in_3d() {
+    let sphere = crate::Sphere { height: 1.0, second_height: 2.0, inner: 0.25 };
+    let mask = DiscMask { enabled: true, center: Vec2::new(0.0, 0.0), radius: 0.4, second_center: Vec2::new(3.0, 0.0), second_radius: 0.2, sphere: Some(sphere), ..default() };
+    assert_eq!(mask.fade(Vec3::new(0.0, 1.0, 0.0)), 1.0);
+    assert_eq!(mask.fade(Vec3::new(0.0, 0.9, 0.0)), 1.0, "within a quarter of the radius");
+    let half = mask.fade(Vec3::new(0.0, 1.0 - 0.25, 0.0));
+    assert!(half > 0.4 && half < 0.6, "{half}");
+    assert!(mask.fade(Vec3::new(0.0, 0.7, 0.0)) < mask.fade(Vec3::new(0.0, 0.8, 0.0)), "fainter further down");
+    assert_eq!(mask.fade(Vec3::new(0.0, 0.6, 0.0)), 0.0, "at the radius");
+    assert_eq!(mask.fade(Vec3::new(3.0, 1.0, 0.0)), 0.0, "the second ball is higher");
+    assert_eq!(mask.fade(Vec3::new(3.0, 2.0, 0.0)), 1.0);
+    assert_eq!(DiscMask { radius: 0.0, second_radius: 0.0, ..mask }.fade(Vec3::new(0.0, 1.0, 0.0)), 0.0, "closed");
+    assert_eq!(DiscMask::default().fade(Vec3::splat(9.0)), 1.0, "disabled");
+}
+
 /// The embedded shader paths are the ones `embedded_asset!` derives.
 #[test]
 fn shader_paths_match_the_embedded_ones() {
