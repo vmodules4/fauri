@@ -18,7 +18,8 @@
 //!
 //! This crate turns pointers + interactables into [`Interaction3d`] messages (enter / leave /
 //! down / drag / up / click). Gameplay and UI only ever read those messages, so adding a new
-//! platform means writing a new pointer backend and nothing else.
+//! platform means writing a new pointer backend and nothing else. On a [`Swipeable`] surface
+//! fingertips also swipe ([`Swipe3d`]) and tap ([`Tap3d`], told apart from swipes): `swipe`.
 //!
 //! The same backends fill the [`Viewer`] layer (`viewer`): the local player's head, view cameras,
 //! hands and seat, so that applications never read a device directly; [`PanelPlacement`] says
@@ -31,6 +32,7 @@ mod message;
 mod placement;
 mod pointer;
 mod process;
+mod swipe;
 mod viewer;
 
 use bevy::prelude::*;
@@ -40,6 +42,7 @@ pub use look::{LookAngles, LookLimits};
 pub use message::{Interaction3d, Phase};
 pub use placement::PanelPlacement;
 pub use pointer::{Handedness, Pointer, PointerDevice, PointerHit, PointerMode, PointerState, PokeContact};
+pub use swipe::{Swipe3d, SwipeSettings, Swipeable, Swipes, Tap3d, Track};
 pub use viewer::{SeatAt, ViewCamera, Viewer, ViewerHand, ViewerKind, ViewerScale, ViewerSeat};
 
 /// System ordering for a frame of interaction, all in `PreUpdate`.
@@ -49,6 +52,8 @@ pub enum InteractSet {
     Input,
     /// This crate resolves hits and writes [`Interaction3d`] messages.
     Process,
+    /// This crate reads those into gestures: [`Swipe3d`], [`Tap3d`].
+    Gestures,
 }
 
 pub struct InteractPlugin;
@@ -57,8 +62,12 @@ impl Plugin for InteractPlugin {
     fn build(&self, app: &mut App) {
         app.register_type::<Interactable>()
             .init_resource::<ViewerScale>()
+            .init_resource::<SwipeSettings>()
+            .init_resource::<Swipes>()
             .add_message::<Interaction3d>()
-            .configure_sets(PreUpdate, (InteractSet::Input, InteractSet::Process).chain())
-            .add_systems(PreUpdate, process::process_pointers.in_set(InteractSet::Process));
+            .add_message::<Swipe3d>()
+            .add_message::<Tap3d>()
+            .configure_sets(PreUpdate, (InteractSet::Input, InteractSet::Process, InteractSet::Gestures).chain())
+            .add_systems(PreUpdate, (process::process_pointers.in_set(InteractSet::Process), swipe::swipes.in_set(InteractSet::Gestures)));
     }
 }
