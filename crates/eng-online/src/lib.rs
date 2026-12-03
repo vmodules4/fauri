@@ -69,6 +69,9 @@ pub trait Matchmaker: Send {
     /// Leaves the room (the host's leaving closes it), or stops opening or joining one.
     fn leave(&mut self);
     fn poll(&mut self) -> Vec<OnlineEvent>;
+    /// The application went to the background (`false`: a headset taken off, a phone's home
+    /// button) or came back. Mobile providers must know: their audio stops and starts with it.
+    fn set_foreground(&mut self, _foreground: bool) {}
 }
 
 /// The application's matchmaker.
@@ -114,7 +117,29 @@ impl Online {
         self.with(|matchmaker| matchmaker.leave());
     }
 
+    pub fn set_foreground(&self, foreground: bool) {
+        self.with(|matchmaker| matchmaker.set_foreground(foreground));
+    }
+
     pub fn poll(&self) -> Vec<OnlineEvent> {
         self.0.lock().map(|mut matchmaker| matchmaker.poll()).unwrap_or_default()
+    }
+}
+
+/// Tells the provider when the application is suspended and resumed (Bevy's [`AppLifecycle`]);
+/// add it where the platform suspends applications (Android).
+///
+/// [`AppLifecycle`]: bevy::window::AppLifecycle
+pub fn follow_app_lifecycle(online: Option<Res<Online>>, mut lifecycle: MessageReader<bevy::window::AppLifecycle>) {
+    use bevy::window::AppLifecycle;
+    for event in lifecycle.read() {
+        let foreground = match event {
+            AppLifecycle::WillSuspend | AppLifecycle::Suspended => false,
+            AppLifecycle::WillResume | AppLifecycle::Running => true,
+            AppLifecycle::Idle => continue,
+        };
+        if let Some(online) = &online {
+            online.set_foreground(foreground);
+        }
     }
 }
