@@ -39,6 +39,15 @@ fn ball_fade(world: vec3<f32>, disc: vec4<f32>, height: f32, inner: f32) -> f32 
     return 1.0 - smoothstep(inner * disc.z, disc.z, distance);
 }
 
+// How far inside a ball a world point is (world units; negative outside, very negative for
+// a closed ball).
+fn ball_inside(world: vec3<f32>, disc: vec4<f32>, height: f32) -> f32 {
+    if disc.z < 1e-5 {
+        return -1e9;
+    }
+    return disc.z - length(world - vec3<f32>(disc.x, height, disc.y));
+}
+
 // How strongly a world point is drawn: 1 when the mask is off, the discs' cut as 0 or 1, or
 // the balls' fade (sphere: height, second height, 1 for balls, inner).
 fn mask_fade(world: vec3<f32>, disc: vec4<f32>, shape: vec4<f32>, second: vec4<f32>, sphere: vec4<f32>) -> f32 {
@@ -58,17 +67,27 @@ fn fill_color(world: vec3<f32>, viewport_height: f32) -> vec4<f32> {
     if shape.w < 0.5 {
         return vec4<f32>(material.color.rgb, 1.0);
     }
-    // Balls: wherever the fade is above zero, with no cut line.
+    let width = material.cut.x * viewport_height / material.cut.y;
+    // Balls: wherever the fade is above zero, the cut lined along the balls' surface (where it
+    // meets this one: a circle on a flat surface).
     if material.mask_sphere.z > 0.5 {
-        let fade = mask_fade(world, disc, shape, material.mask_second, material.mask_sphere);
-        return vec4<f32>(material.color.rgb, select(0.0, 1.0, fade >= 1.0 / 255.0));
+        let sphere = material.mask_sphere;
+        let inside = max(ball_inside(world, disc, sphere.x), ball_inside(world, material.mask_second, sphere.y));
+        let step = fwidth(inside);
+        let fade = mask_fade(world, disc, shape, material.mask_second, sphere);
+        if fade < 1.0 / 255.0 {
+            return vec4<f32>(0.0);
+        }
+        if width > 0.0 && inside < step * max(width, 1.0) {
+            return vec4<f32>(material.cut_color.rgb, 1.0);
+        }
+        return vec4<f32>(material.color.rgb, 1.0);
     }
     let value = mask_value(world.xz, disc, shape, material.mask_second);
     let step = fwidth(value);
     if value < shape.z {
         return vec4<f32>(0.0);
     }
-    let width = material.cut.x * viewport_height / material.cut.y;
     if width > 0.0 && value - shape.z < step * max(width, 1.0) {
         return vec4<f32>(material.cut_color.rgb, 1.0);
     }

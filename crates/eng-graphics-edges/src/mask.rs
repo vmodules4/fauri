@@ -14,7 +14,7 @@
 //! rather than cut: full inside `inner * radius` of the centre, nothing beyond `radius`, a
 //! smoothstep between ([`DiscMask::fade`]). Lines are dimmed by the fade (on the Blind's black
 //! the fade is a glow coming up as the hand comes close); a fill is drawn wherever it is above
-//! zero, without a cut line. The shape fields are not used then.
+//! zero, its cut line along the balls' surface. The shape fields are not used then.
 //!
 //! `smoothstep` is the Hermite curve over `t = saturate((x - min) / (max - min))`, so a
 //! `remap_min` above `remap_max` makes it fall from the centre outwards. A radius of zero
