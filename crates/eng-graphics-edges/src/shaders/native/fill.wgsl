@@ -75,14 +75,6 @@ fn fill_color(world: vec3<f32>, viewport_height: f32) -> vec4<f32> {
     return vec4<f32>(material.color.rgb, 1.0);
 }
 
-@vertex
-fn vertex(v: VertexIn) -> FillOut {
-    let world = draw.model * vec4<f32>(v.position, 1.0);
-    var out: FillOut;
-    out.position = frame.view_proj[v.view] * world;
-    out.world = world.xyz;
-    return out;
-}
 
 @fragment
 fn fragment(in: FillOut) -> @location(0) vec4<f32> {

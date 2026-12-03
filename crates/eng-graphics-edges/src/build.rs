@@ -23,6 +23,9 @@ pub struct Edge {
     pub n2: Option<Vec3>,
     /// The shading normals jump across it by more than the crease angle.
     pub crease: bool,
+    /// A source vertex at `a` and at `b` (the first of those welded there): for what else the
+    /// mesh has per vertex, such as its joints.
+    pub source: [u32; 2],
 }
 
 /// One face's use of a welded edge.
@@ -44,6 +47,10 @@ const COPLANAR: f32 = 0.99999;
 /// coplanar faces that are not creases are dropped.
 pub fn find_edges(positions: &[Vec3], normals: Option<&[Vec3]>, triangles: &[[u32; 3]], crease_cos: f32) -> Vec<Edge> {
     let (welded, points) = weld(positions);
+    let mut sources = vec![u32::MAX; points.len()];
+    for (index, id) in welded.iter().enumerate().rev() {
+        sources[*id as usize] = index as u32;
+    }
     let mut uses: HashMap<(u32, u32), Vec<Use>> = HashMap::default();
     let mut order: Vec<(u32, u32)> = Vec::new();
     for triangle in triangles {
@@ -76,6 +83,8 @@ pub fn find_edges(positions: &[Vec3], normals: Option<&[Vec3]>, triangles: &[[u3
         let first = &list[0];
         let (low, high) = (points[key.0 as usize], points[key.1 as usize]);
         let (a, b) = if first.forward { (low, high) } else { (high, low) };
+        let (low_source, high_source) = (sources[key.0 as usize], sources[key.1 as usize]);
+        let source = if first.forward { [low_source, high_source] } else { [high_source, low_source] };
         let edge = match list.as_slice() {
             [_, second] => {
                 let side = |used: &Use| (used.shading[0] + used.shading[1]).normalize_or_zero();
@@ -83,10 +92,10 @@ pub fn find_edges(positions: &[Vec3], normals: Option<&[Vec3]>, triangles: &[[u3
                 if !crease && first.face_normal.dot(second.face_normal) > COPLANAR {
                     continue;
                 }
-                Edge { a, b, n1: first.face_normal, n2: Some(second.face_normal), crease }
+                Edge { a, b, n1: first.face_normal, n2: Some(second.face_normal), crease, source }
             }
             // One face: a boundary. More than two: not a surface there; drawn like a boundary.
-            _ => Edge { a, b, n1: first.face_normal, n2: None, crease: false },
+            _ => Edge { a, b, n1: first.face_normal, n2: None, crease: false, source },
         };
         edges.push(edge);
     }

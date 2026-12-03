@@ -15,7 +15,8 @@ use eng_graphics_native::{Blend, Cull, CustomState, NativeMaterialDesc, std140};
 use crate::mask::DiscMask;
 
 pub(crate) const SHADER: &str = "embedded://eng_graphics_edges/shaders/fill.wgsl";
-pub(crate) const NATIVE: &str = include_str!("shaders/native/fill.wgsl");
+pub(crate) const NATIVE: &str = concat!(include_str!("shaders/native/fill.wgsl"), include_str!("shaders/native/fill_vertex.wgsl"));
+pub(crate) const NATIVE_SKINNED: &str = concat!(include_str!("shaders/native/fill.wgsl"), include_str!("shaders/native/fill_vertex_skinned.wgsl"));
 
 #[derive(Asset, TypePath, AsBindGroup, Clone, Debug)]
 #[uniform(0, FillUniform)]
@@ -88,15 +89,18 @@ impl Material for FillMaterial {
     }
 
     fn specialize(_: &MaterialPipeline, descriptor: &mut RenderPipelineDescriptor, layout: &MeshVertexBufferLayoutRef, _: MaterialPipelineKey<Self>) -> Result<(), SpecializedMeshPipelineError> {
-        descriptor.vertex.buffers = vec![layout.0.get_layout(&[Mesh::ATTRIBUTE_POSITION.at_shader_location(0)])?];
+        let mut attributes = vec![Mesh::ATTRIBUTE_POSITION.at_shader_location(0)];
+        attributes.extend(crate::skinning_attributes(layout));
+        descriptor.vertex.buffers = vec![layout.0.get_layout(&attributes)?];
         Ok(())
     }
 }
 
-pub(crate) fn native() -> NativeMaterialDesc<FillMaterial> {
+/// The native port for unskinned meshes, or for skinned ones.
+pub(crate) fn native(skinned: bool) -> NativeMaterialDesc<FillMaterial> {
     NativeMaterialDesc {
-        shader: NATIVE,
-        skinned: false,
+        shader: if skinned { NATIVE_SKINNED } else { NATIVE },
+        skinned,
         uniform: |material| std140(&material.uniform()),
         texture: |_| None,
         state: |_| CustomState { blend: Blend::Opaque, cull: Cull::Back, depth_write: true, color_write: true, order: 0.0 },

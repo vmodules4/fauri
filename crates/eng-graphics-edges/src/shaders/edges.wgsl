@@ -3,6 +3,9 @@
 // bindings are the same in the native port (native/edges.wgsl).
 
 #import bevy_pbr::{mesh_functions, mesh_view_bindings::view}
+#ifdef SKINNED
+#import bevy_pbr::skinning
+#endif
 
 struct EdgeMaterial {
     color: vec4<f32>,
@@ -16,6 +19,8 @@ struct EdgeMaterial {
     mask_second: vec4<f32>,
     // balls: height, second height, 1 for balls, inner fraction
     mask_sphere: vec4<f32>,
+    // x: 1 to draw silhouettes
+    options: vec4<f32>,
 }
 
 @group(#{MATERIAL_BIND_GROUP}) @binding(0) var<uniform> material: EdgeMaterial;
@@ -25,6 +30,11 @@ struct Vertex {
     @location(0) position: vec3<f32>,
     @location(1) other: vec3<f32>,
     @location(2) packed: vec2<f32>,
+#ifdef SKINNED
+    // Both ends' skins, packed (`pack.rs`).
+    @location(3) joint_indices: vec4<u32>,
+    @location(4) joint_weights: vec4<f32>,
+#endif
 }
 
 struct Varyings {
@@ -46,6 +56,24 @@ fn unpack_normal(packed: u32) -> vec3<f32> {
     n.x += select(t, -t, n.x >= 0.0);
     n.y += select(t, -t, n.y >= 0.0);
     return normalize(n);
+}
+
+// The two skins packed into a skinned edge vertex (`pack.rs`): this end's joints in the low
+// bytes, the other end's in the high bytes; 12-bit weights, this end's below the other's.
+fn own_joints(joints: vec4<u32>) -> vec4<u32> {
+    return joints & vec4<u32>(255u);
+}
+
+fn other_joints(joints: vec4<u32>) -> vec4<u32> {
+    return joints >> vec4<u32>(8u);
+}
+
+fn own_weights(weights: vec4<f32>) -> vec4<f32> {
+    return vec4<f32>(vec4<u32>(weights) & vec4<u32>(4095u)) / 4095.0;
+}
+
+fn other_weights(weights: vec4<f32>) -> vec4<f32> {
+    return vec4<f32>(vec4<u32>(weights) >> vec4<u32>(12u)) / 4095.0;
 }
 
 fn edge_cofactor(m: mat4x4<f32>) -> mat3x3<f32> {
@@ -88,7 +116,9 @@ fn mask_fade(world: vec3<f32>, disc: vec4<f32>, shape: vec4<f32>, second: vec4<f
 }
 
 // Clip position of one vertex of an edge quad, and its unpulled world position.
-fn edge_vertex(model: mat4x4<f32>, position: vec3<f32>, other: vec3<f32>, packed: vec2<f32>,
+// `model` places this end, `other_model` the other end (both the entity's transform for an
+// unskinned mesh, each end's skin for a skinned one): both ends of a quad compute the same edge.
+fn edge_vertex(model: mat4x4<f32>, other_model: mat4x4<f32>, position: vec3<f32>, other: vec3<f32>, packed: vec2<f32>,
                clip_from_world: mat4x4<f32>, eye: vec3<f32>, viewport: vec2<f32>, line: vec4<f32>) -> Varyings {
     // Exact: these are integers below 2^24 (adding 0.5 would round odd ones above 2^23).
     let first = u32(packed.x);
@@ -98,17 +128,18 @@ fn edge_vertex(model: mat4x4<f32>, position: vec3<f32>, other: vec3<f32>, packed
     let boundary = (second & BOUNDARY) != 0u;
     let crease = (second & CREASE) != 0u;
     let this_end = (model * vec4<f32>(position, 1.0)).xyz;
-    let other_end = (model * vec4<f32>(other, 1.0)).xyz;
+    let other_end = (other_model * vec4<f32>(other, 1.0)).xyz;
     let a = select(other_end, this_end, at_a);
     let b = select(this_end, other_end, at_a);
-    let cofactor = edge_cofactor(model);
+    // The faces turn with the mean of the ends' skins (the same sum at both ends).
+    let cofactor = edge_cofactor(model + other_model);
     let n1 = normalize(cofactor * unpack_normal(first & NORMAL_BITS));
     let n2 = normalize(cofactor * unpack_normal(second & NORMAL_BITS));
     let mid = 0.5 * (a + b);
     let to_eye = eye - mid;
     let front1 = dot(n1, to_eye) > 0.0;
     let front2 = dot(n2, to_eye) > 0.0;
-    let silhouette = !boundary && front1 != front2;
+    let silhouette = !boundary && front1 != front2 && material.options.x > 0.5;
     let keep = select(silhouette || (crease && front1 && front2), front1, boundary);
 
     var out: Varyings;
@@ -118,7 +149,7 @@ fn edge_vertex(model: mat4x4<f32>, position: vec3<f32>, other: vec3<f32>, packed
     var ca = clip_from_world * vec4<f32>(eye + (a - eye) * pull, 1.0);
     var cb = clip_from_world * vec4<f32>(eye + (b - eye) * pull, 1.0);
     let near = 1e-4;
-    if !keep || (ca.w < near && cb.w < near) {
+    if ca.w < near && cb.w < near {
         return out;
     }
     if ca.w < near {
@@ -126,6 +157,11 @@ fn edge_vertex(model: mat4x4<f32>, position: vec3<f32>, other: vec3<f32>, packed
     }
     if cb.w < near {
         cb = mix(cb, ca, (near - cb.w) / (ca.w - cb.w));
+    }
+    // A dropped edge collapses onto this end's point (both ends drop it together: no area).
+    if !keep {
+        out.position = select(cb, ca, at_a);
+        return out;
     }
     let half_size = viewport * 0.5;
     let sa = ca.xy / ca.w * half_size;
@@ -152,8 +188,14 @@ fn edge_vertex(model: mat4x4<f32>, position: vec3<f32>, other: vec3<f32>, packed
 
 @vertex
 fn vertex(v: Vertex) -> Varyings {
+#ifdef SKINNED
+    let model = skinning::skin_model(own_joints(v.joint_indices), own_weights(v.joint_weights), v.instance_index);
+    let other_model = skinning::skin_model(other_joints(v.joint_indices), other_weights(v.joint_weights), v.instance_index);
+#else
     let model = mesh_functions::get_world_from_local(v.instance_index);
-    return edge_vertex(model, v.position, v.other, v.packed, view.clip_from_world, view.world_position, view.viewport.zw, material.line);
+    let other_model = model;
+#endif
+    return edge_vertex(model, other_model, v.position, v.other, v.packed, view.clip_from_world, view.world_position, view.viewport.zw, material.line);
 }
 
 @fragment

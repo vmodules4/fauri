@@ -51,7 +51,9 @@ pub fn std140<T: ShaderType + WriteInto>(value: &T) -> Vec<u8> {
 pub struct NativeMaterialDesc<M> {
     /// WGSL written against `shaders/custom_prelude.wgsl`, with `vertex` and `fragment`.
     pub shader: &'static str,
-    /// The vertex shader reads joints (vertex buffer 1 and the joint matrices).
+    /// The vertex shader reads joints (vertex buffer 1 and the joint matrices). A material
+    /// registered once each way draws its skinned meshes with one and the rest with the other;
+    /// registered one way only, it draws only the meshes of that kind.
     pub skinned: bool,
     /// The material's uniform, std140 (at most `MAX_UNIFORM` bytes).
     pub uniform: fn(&M) -> Vec<u8>,
@@ -118,14 +120,14 @@ fn register<M: Material>(app: &mut App, desc: NativeMaterialDesc<M>) {
     let mut shaders = render_app.world_mut().get_resource_or_init::<CustomShaders>();
     let shader = shaders.0.len();
     shaders.0.push((desc.shader, desc.skinned));
-    let (uniform, texture, state) = (desc.uniform, desc.texture, desc.state);
+    let (uniform, texture, state, skinned) = (desc.uniform, desc.texture, desc.state, desc.skinned);
     let extract = move |mut frame: ResMut<SceneFrame>,
                         draws: Extract<Query<(&GlobalTransform, &Mesh3d, &MeshMaterial3d<M>, &InheritedVisibility, Option<&SkinnedMesh>)>>,
                         materials: Extract<Res<Assets<M>>>,
                         transforms: Extract<Query<&GlobalTransform>>,
                         bindposes: Extract<Res<Assets<SkinnedMeshInverseBindposes>>>| {
         for (transform, mesh, material, visible, skin) in &draws {
-            let Some(material) = materials.get(&material.0).filter(|_| visible.get()) else { continue };
+            let Some(material) = materials.get(&material.0).filter(|_| visible.get() && skin.is_some() == skinned) else { continue };
             let joints = match skin {
                 None => None,
                 Some(skin) => {

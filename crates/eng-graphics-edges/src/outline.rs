@@ -2,9 +2,12 @@
 //! plugin adds a child ([`EdgeLines`]) drawing its edge mesh with the given material. Edge
 //! meshes are built once per source mesh ([`EdgeMeshes`]), when the source mesh is loaded.
 //! Changing the component's material changes the child's; removing the component removes the
-//! child.
+//! child. A skinned entity's child gets the same `SkinnedMesh` (its edge mesh carries joints)
+//! and is never frustum culled (its bounds would be the bind pose's).
 
+use bevy::camera::visibility::NoFrustumCulling;
 use bevy::light::NotShadowCaster;
+use bevy::mesh::skinning::SkinnedMesh;
 use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 
@@ -74,13 +77,18 @@ fn attach(
     mut cache: ResMut<EdgeMeshes>,
     settings: Res<EdgeSettings>,
     mut meshes: ResMut<Assets<Mesh>>,
-    outlined: Query<(Entity, &Mesh3d, &EdgeOutline), Without<HasEdgeLines>>,
+    outlined: Query<(Entity, &Mesh3d, &EdgeOutline, Option<&SkinnedMesh>), Without<HasEdgeLines>>,
 ) {
-    for (entity, mesh, outline) in &outlined {
+    for (entity, mesh, outline, skin) in &outlined {
         let Some(edges) = cache.get_or_build(mesh.id(), &mut meshes, *settings) else { continue };
         let child = edges.map(|edges| {
             let lines = (EdgeLines, Mesh3d(edges), MeshMaterial3d(outline.0.clone()), Transform::IDENTITY, NotShadowCaster, ChildOf(entity));
-            commands.spawn(lines).id()
+            let mut child = commands.spawn(lines);
+            if let Some(skin) = skin {
+                // Its bounds are the bind pose's, not where the skin puts it.
+                child.insert((skin.clone(), NoFrustumCulling));
+            }
+            child.id()
         });
         commands.entity(entity).insert(HasEdgeLines(child));
     }

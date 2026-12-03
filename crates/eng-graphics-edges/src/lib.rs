@@ -14,8 +14,14 @@
 //!   tested against.
 //! * Both can clip to a [`DiscMask`] in world XZ (with the fill optionally lining its cut), or
 //!   fade with the 3D distance from up to two balls ([`Sphere`]): lines dim, fills are cut.
+//! * [`ContourMaterial`]: a fill with a line drawn per pixel where the surface turns edge-on
+//!   - the unbroken outline of a smooth shape (a character), where silhouette edges zigzag
+//!   and break up.
 //! * [`EdgeOutline`] on a mesh entity adds the child that draws its edges; edge meshes are
 //!   cached per source mesh ([`EdgeMeshes`]).
+//! * Skinned meshes work too: the edge mesh carries the joints of its ends, both materials
+//!   skin (a skinned variant of each native port), and the lines child shares the entity's
+//!   `SkinnedMesh`.
 //!
 //! Each material is WGSL for Bevy's renderer (embedded) and a port for the native renderer
 //! (registered by [`EdgesPlugin`]; a test compiles the ports).
@@ -41,6 +47,7 @@
 mod build;
 mod edge_material;
 mod fill_material;
+mod contour_material;
 mod mask;
 mod outline;
 mod pack;
@@ -51,9 +58,10 @@ use eng_graphics_native::NativeMaterialApp;
 pub use build::{Edge, find_edges, weld};
 pub use edge_material::{EdgeMaterial, EdgeUniform};
 pub use fill_material::{FillMaterial, FillUniform};
+pub use contour_material::{ContourMaterial, ContourUniform};
 pub use mask::{DiscMask, FADE_MIN, Sphere, smoothstep};
 pub use outline::{EdgeLines, EdgeMeshes, EdgeOutline, EdgeSettings, HasEdgeLines};
-pub use pack::{build_edge_mesh, edge_mesh, mesh_edges, pack_normal, unpack_normal};
+pub use pack::{Skin, build_edge_mesh, edge_mesh, mesh_edges, mesh_skin, pack_skins, unpack_skins, pack_normal, unpack_normal};
 
 /// Registers both materials with Bevy's renderer and the native renderer (when the app has
 /// one), and the [`EdgeOutline`] systems.
@@ -63,10 +71,25 @@ impl Plugin for EdgesPlugin {
     fn build(&self, app: &mut App) {
         bevy::asset::embedded_asset!(app, "shaders/edges.wgsl");
         bevy::asset::embedded_asset!(app, "shaders/fill.wgsl");
-        app.add_plugins((MaterialPlugin::<EdgeMaterial>::default(), MaterialPlugin::<FillMaterial>::default()))
-            .add_native_material(edge_material::native())
-            .add_native_material(fill_material::native());
+        bevy::asset::embedded_asset!(app, "shaders/contour.wgsl");
+        app.add_plugins((MaterialPlugin::<EdgeMaterial>::default(), MaterialPlugin::<FillMaterial>::default(), MaterialPlugin::<ContourMaterial>::default()))
+            .add_native_material(edge_material::native(false))
+            .add_native_material(edge_material::native(true))
+            .add_native_material(fill_material::native(false))
+            .add_native_material(fill_material::native(true))
+            .add_native_material(contour_material::native(false))
+            .add_native_material(contour_material::native(true));
         outline::plugin(app);
+    }
+}
+
+/// The joints and weights at locations 3 and 4, for a skinned mesh (Bevy's mesh pipeline then
+/// defines `SKINNED` and binds the joint matrices).
+pub(crate) fn skinning_attributes(layout: &bevy::mesh::MeshVertexBufferLayoutRef) -> Vec<bevy::mesh::VertexAttributeDescriptor> {
+    if layout.0.contains(Mesh::ATTRIBUTE_JOINT_INDEX) && layout.0.contains(Mesh::ATTRIBUTE_JOINT_WEIGHT) {
+        vec![Mesh::ATTRIBUTE_JOINT_INDEX.at_shader_location(3), Mesh::ATTRIBUTE_JOINT_WEIGHT.at_shader_location(4)]
+    } else {
+        Vec::new()
     }
 }
 

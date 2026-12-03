@@ -151,10 +151,42 @@ fn balls_fade_with_the_distance_in_3d() {
 /// The embedded shader paths are the ones `embedded_asset!` derives.
 #[test]
 fn shader_paths_match_the_embedded_ones() {
-    for (path, file) in [(edge_material::SHADER, "shaders/edges.wgsl"), (fill_material::SHADER, "shaders/fill.wgsl")] {
+    for (path, file) in [(edge_material::SHADER, "shaders/edges.wgsl"), (fill_material::SHADER, "shaders/fill.wgsl"), (contour_material::SHADER, "shaders/contour.wgsl")] {
         let registered = bevy::asset::io::embedded::_embedded_asset_path("eng_graphics_edges", "src".as_ref(), "src/lib.rs".as_ref(), file.as_ref());
         assert_eq!(path, format!("embedded://{}", registered.to_string_lossy().replace('\\', "/")));
     }
+}
+
+/// A skinned mesh's edge mesh carries, per vertex, the joints of the end it stands at.
+#[test]
+fn a_skinned_edge_mesh_keeps_each_ends_joints() {
+    use bevy::asset::RenderAssetUsages;
+    use bevy::mesh::{Indices, PrimitiveTopology, VertexAttributeValues};
+    let mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, vec![[0.0f32, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]])
+        .with_inserted_attribute(Mesh::ATTRIBUTE_JOINT_INDEX, VertexAttributeValues::Uint16x4(vec![[0, 0, 0, 0], [1, 0, 0, 0], [2, 0, 0, 0]]))
+        .with_inserted_attribute(Mesh::ATTRIBUTE_JOINT_WEIGHT, vec![[1.0f32, 0.0, 0.0, 0.0]; 3])
+        .with_inserted_indices(Indices::U32(vec![0, 1, 2]));
+    let edges = crate::build_edge_mesh(&mesh, 0.9).unwrap();
+    let Some(VertexAttributeValues::Float32x3(positions)) = edges.attribute(Mesh::ATTRIBUTE_POSITION) else { panic!() };
+    let Some(VertexAttributeValues::Uint16x4(joints)) = edges.attribute(Mesh::ATTRIBUTE_JOINT_INDEX) else { panic!("no joints") };
+    assert_eq!(positions.len(), 12, "three boundary edges");
+    let joint_of = |p: &[f32; 3]| if p[0] == 1.0 { 1 } else if p[1] == 1.0 { 2 } else { 0 };
+    let Some(VertexAttributeValues::Float32x3(others)) = edges.attribute(Mesh::ATTRIBUTE_NORMAL) else { panic!() };
+    let Some(VertexAttributeValues::Float32x4(weights)) = edges.attribute(Mesh::ATTRIBUTE_JOINT_WEIGHT) else { panic!() };
+    for (((position, other), joint), weight) in positions.iter().zip(others).zip(joints).zip(weights) {
+        // Vertex i of the triangle has joint i: this end's skin, then the other end's.
+        let [own, far] = crate::unpack_skins(*joint, *weight);
+        assert_eq!((own.0[0], far.0[0]), (joint_of(position), joint_of(other)), "{position:?}");
+        assert_eq!((own.1, far.1), ([1.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0]));
+    }
+    let packed = crate::pack_skins(([3, 7, 0, 0], [0.75, 0.25, 0.0, 0.0]), ([200, 1, 2, 3], [0.5, 0.2, 0.2, 0.1]));
+    let [own, far] = crate::unpack_skins(packed.0, packed.1);
+    assert_eq!((own.0, far.0), ([3, 7, 0, 0], [200, 1, 2, 3]));
+    assert!(own.1.iter().zip([0.75, 0.25, 0.0, 0.0]).chain(far.1.iter().zip([0.5, 0.2, 0.2, 0.1])).all(|(got, want)| (got - want).abs() < 1.0 / 4000.0));
+    assert!(packed.1.iter().all(|weight| *weight < 16_777_216.0 && weight.fract() == 0.0), "exact in f32");
+    let plain = crate::build_edge_mesh(&Mesh::from(Cuboid::default()), 0.9).unwrap();
+    assert!(plain.attribute(Mesh::ATTRIBUTE_JOINT_INDEX).is_none());
 }
 
 /// The native ports compile as the native renderer compiles them at start-up.
@@ -162,4 +194,8 @@ fn shader_paths_match_the_embedded_ones() {
 fn native_ports_compile() {
     eng_graphics_native::validate_custom_shader(edge_material::NATIVE, false);
     eng_graphics_native::validate_custom_shader(fill_material::NATIVE, false);
+    eng_graphics_native::validate_custom_shader(edge_material::NATIVE_SKINNED, true);
+    eng_graphics_native::validate_custom_shader(fill_material::NATIVE_SKINNED, true);
+    eng_graphics_native::validate_custom_shader(contour_material::NATIVE, false);
+    eng_graphics_native::validate_custom_shader(contour_material::NATIVE_SKINNED, true);
 }

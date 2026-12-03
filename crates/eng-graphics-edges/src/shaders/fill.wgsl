@@ -3,6 +3,9 @@
 // native port (native/fill.wgsl).
 
 #import bevy_pbr::{mesh_functions, mesh_view_bindings::view, view_transformations::position_world_to_clip}
+#ifdef SKINNED
+#import bevy_pbr::skinning
+#endif
 
 struct FillMaterial {
     color: vec4<f32>,
@@ -22,6 +25,10 @@ struct FillMaterial {
 struct Vertex {
     @builtin(instance_index) instance_index: u32,
     @location(0) position: vec3<f32>,
+#ifdef SKINNED
+    @location(3) joint_indices: vec4<u32>,
+    @location(4) joint_weights: vec4<f32>,
+#endif
 }
 
 struct Varyings {
@@ -89,7 +96,11 @@ fn fill_color(world: vec3<f32>, viewport_height: f32) -> vec4<f32> {
 
 @vertex
 fn vertex(v: Vertex) -> Varyings {
+#ifdef SKINNED
+    let model = skinning::skin_model(v.joint_indices, v.joint_weights, v.instance_index);
+#else
     let model = mesh_functions::get_world_from_local(v.instance_index);
+#endif
     let world = (model * vec4<f32>(v.position, 1.0)).xyz;
     var out: Varyings;
     out.position = position_world_to_clip(world);

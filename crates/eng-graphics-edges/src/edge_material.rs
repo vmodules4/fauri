@@ -15,7 +15,8 @@ use eng_graphics_native::{Blend, Cull, CustomState, NativeMaterialDesc, std140};
 use crate::mask::DiscMask;
 
 pub(crate) const SHADER: &str = "embedded://eng_graphics_edges/shaders/edges.wgsl";
-pub(crate) const NATIVE: &str = include_str!("shaders/native/edges.wgsl");
+pub(crate) const NATIVE: &str = concat!(include_str!("shaders/native/edges.wgsl"), include_str!("shaders/native/edges_vertex.wgsl"));
+pub(crate) const NATIVE_SKINNED: &str = concat!(include_str!("shaders/native/edges.wgsl"), include_str!("shaders/native/edges_vertex_skinned.wgsl"));
 
 #[derive(Asset, TypePath, AsBindGroup, Clone, Debug)]
 #[uniform(0, EdgeUniform)]
@@ -31,11 +32,14 @@ pub struct EdgeMaterial {
     /// on does not hide them (a depth bias that holds at any distance).
     pub depth_pull: f32,
     pub mask: DiscMask,
+    /// Silhouette lines too (creases and boundaries always). Off where something else draws
+    /// the outline ([`crate::ContourMaterial`]).
+    pub silhouettes: bool,
 }
 
 impl Default for EdgeMaterial {
     fn default() -> Self {
-        Self { color: LinearRgba::WHITE, width_px: 1.0, reference_height: 1080.0, min_width_px: 1.0, depth_pull: 0.004, mask: DiscMask::default() }
+        Self { color: LinearRgba::WHITE, width_px: 1.0, reference_height: 1080.0, min_width_px: 1.0, depth_pull: 0.004, mask: DiscMask::default(), silhouettes: true }
     }
 }
 
@@ -48,6 +52,8 @@ pub struct EdgeUniform {
     pub mask_shape: Vec4,
     pub mask_second: Vec4,
     pub mask_sphere: Vec4,
+    /// x: 1 to draw silhouettes.
+    pub options: Vec4,
 }
 
 impl EdgeMaterial {
@@ -60,6 +66,7 @@ impl EdgeMaterial {
             mask_shape,
             mask_second,
             mask_sphere,
+            options: Vec4::new(if self.silhouettes { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0),
         }
     }
 }
@@ -89,19 +96,18 @@ impl Material for EdgeMaterial {
 
     fn specialize(_: &MaterialPipeline, descriptor: &mut RenderPipelineDescriptor, layout: &MeshVertexBufferLayoutRef, _: MaterialPipelineKey<Self>) -> Result<(), SpecializedMeshPipelineError> {
         descriptor.primitive.cull_mode = None;
-        descriptor.vertex.buffers = vec![layout.0.get_layout(&[
-            Mesh::ATTRIBUTE_POSITION.at_shader_location(0),
-            Mesh::ATTRIBUTE_NORMAL.at_shader_location(1),
-            Mesh::ATTRIBUTE_UV_0.at_shader_location(2),
-        ])?];
+        let mut attributes = vec![Mesh::ATTRIBUTE_POSITION.at_shader_location(0), Mesh::ATTRIBUTE_NORMAL.at_shader_location(1), Mesh::ATTRIBUTE_UV_0.at_shader_location(2)];
+        attributes.extend(crate::skinning_attributes(layout));
+        descriptor.vertex.buffers = vec![layout.0.get_layout(&attributes)?];
         Ok(())
     }
 }
 
-pub(crate) fn native() -> NativeMaterialDesc<EdgeMaterial> {
+/// The native port for unskinned meshes, or for skinned ones.
+pub(crate) fn native(skinned: bool) -> NativeMaterialDesc<EdgeMaterial> {
     NativeMaterialDesc {
-        shader: NATIVE,
-        skinned: false,
+        shader: if skinned { NATIVE_SKINNED } else { NATIVE },
+        skinned,
         uniform: |material| std140(&material.uniform()),
         texture: |_| None,
         state: |_| CustomState { blend: Blend::Opaque, cull: Cull::None, depth_write: true, color_write: true, order: 0.0 },
