@@ -126,20 +126,31 @@ impl Online {
     }
 }
 
-/// Tells the provider when the application is suspended and resumed (Bevy's [`AppLifecycle`]);
-/// add it where the platform suspends applications (Android).
-///
-/// [`AppLifecycle`]: bevy::window::AppLifecycle
-pub fn follow_app_lifecycle(online: Option<Res<Online>>, mut lifecycle: MessageReader<bevy::window::AppLifecycle>) {
+/// Installs online play in an application.
+pub trait OnlineAppExt {
+    /// The matchmaker ([`Online`]) and its voice chat ([`Voice`], if any), with the provider
+    /// told whenever the application is suspended and resumed (a headset taken off and put
+    /// back, a phone sent home): mobile providers stop and restart their audio with it.
+    fn add_online(&mut self, matchmaker: impl Matchmaker + 'static, voice: Option<impl VoiceChat + 'static>) -> &mut Self;
+}
+
+impl OnlineAppExt for App {
+    fn add_online(&mut self, matchmaker: impl Matchmaker + 'static, voice: Option<impl VoiceChat + 'static>) -> &mut Self {
+        if let Some(voice) = voice {
+            self.insert_resource(Voice::new(voice));
+        }
+        self.insert_resource(Online::new(matchmaker)).add_systems(PreUpdate, follow_app_lifecycle)
+    }
+}
+
+/// Passes Bevy's [`AppLifecycle`](bevy::window::AppLifecycle) to the provider.
+fn follow_app_lifecycle(online: Res<Online>, mut lifecycle: MessageReader<bevy::window::AppLifecycle>) {
     use bevy::window::AppLifecycle;
     for event in lifecycle.read() {
-        let foreground = match event {
-            AppLifecycle::WillSuspend | AppLifecycle::Suspended => false,
-            AppLifecycle::WillResume | AppLifecycle::Running => true,
-            AppLifecycle::Idle => continue,
-        };
-        if let Some(online) = &online {
-            online.set_foreground(foreground);
+        match event {
+            AppLifecycle::WillSuspend | AppLifecycle::Suspended => online.set_foreground(false),
+            AppLifecycle::WillResume | AppLifecycle::Running => online.set_foreground(true),
+            AppLifecycle::Idle => {}
         }
     }
 }
