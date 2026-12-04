@@ -20,11 +20,13 @@
 //! down / drag / up / click). Gameplay and UI only ever read those messages, so adding a new
 //! platform means writing a new pointer backend and nothing else. On a [`Swipeable`] surface
 //! fingertips also swipe ([`Swipe3d`]) and tap ([`Tap3d`], told apart from swipes): `swipe`.
+//! A [`Grabbable`] one is taken, carried and thrown ([`Grab3d`], [`Release3d`]): `grab`.
 //!
 //! The same backends fill the [`Viewer`] layer (`viewer`): the local player's head, view cameras,
 //! hands and seat, so that applications never read a device directly; [`PanelPlacement`] says
 //! whether panels fit a flat screen or stand in the world.
 
+mod grab;
 mod hit;
 mod interactable;
 mod look;
@@ -37,6 +39,7 @@ mod viewer;
 
 use bevy::prelude::*;
 
+pub use grab::{Grab3d, GrabSettings, Grabbable, Grabs, Motion, Release3d};
 pub use interactable::{InteractState, Interactable};
 pub use look::{LookAngles, LookLimits};
 pub use message::{Interaction3d, Phase};
@@ -52,7 +55,7 @@ pub enum InteractSet {
     Input,
     /// This crate resolves hits and writes [`Interaction3d`] messages.
     Process,
-    /// This crate reads those into gestures: [`Swipe3d`], [`Tap3d`].
+    /// This crate reads those into gestures: [`Swipe3d`], [`Tap3d`], [`Grab3d`], [`Release3d`].
     Gestures,
 }
 
@@ -61,6 +64,11 @@ pub struct InteractPlugin;
 impl Plugin for InteractPlugin {
     fn build(&self, app: &mut App) {
         app.register_type::<Interactable>()
+            .register_type::<Grabbable>()
+            .init_resource::<GrabSettings>()
+            .init_resource::<Grabs>()
+            .add_message::<Grab3d>()
+            .add_message::<Release3d>()
             .init_resource::<ViewerScale>()
             .init_resource::<SwipeSettings>()
             .init_resource::<Swipes>()
@@ -68,6 +76,6 @@ impl Plugin for InteractPlugin {
             .add_message::<Swipe3d>()
             .add_message::<Tap3d>()
             .configure_sets(PreUpdate, (InteractSet::Input, InteractSet::Process, InteractSet::Gestures).chain())
-            .add_systems(PreUpdate, (process::process_pointers.in_set(InteractSet::Process), swipe::swipes.in_set(InteractSet::Gestures)));
+            .add_systems(PreUpdate, (process::process_pointers.in_set(InteractSet::Process), (swipe::swipes, grab::grabs).in_set(InteractSet::Gestures)));
     }
 }
