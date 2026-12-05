@@ -16,6 +16,9 @@ pub struct ShellArgs {
     /// `--no-vsync`: frames as fast as they go (also where no environment variable can be set,
     /// as on Android).
     pub no_vsync: bool,
+    /// `--background`: the window is off the screen and takes no focus, for unattended runs
+    /// (scripted input, `--screenshot`, `--exit-after`) while somebody works at the machine.
+    pub background: bool,
     pub(crate) automation: Automation,
 }
 
@@ -32,6 +35,7 @@ impl ShellArgs {
                 "--perf" => shell.perf = true,
                 "--native" => shell.native = true,
                 "--no-vsync" => shell.no_vsync = true,
+                "--background" => shell.background = true,
                 "--windowed" => {
                     let text = value();
                     let (w, h) = text.split_once('x').expect("--windowed expects WxH");

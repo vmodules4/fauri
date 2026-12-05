@@ -9,11 +9,15 @@ use bevy::{
         RenderPlugin,
         settings::{Backends, WgpuFeatures, WgpuSettings},
     },
-    window::{PresentMode, WindowResolution},
+    window::{PresentMode, WindowLevel, WindowPosition, WindowResolution},
 };
 
-/// `native`: the native renderer draws (Vulkan, with multiview).
-pub(crate) fn plugins(title: String, size: (u32, u32), vsync: bool, dev_assets: &str, native: bool) -> PluginGroupBuilder {
+/// Where a `--background` window is put: far off every screen.
+const OFF_SCREEN: IVec2 = IVec2::new(-20_000, -20_000);
+
+/// `native`: the native renderer draws (Vulkan, with multiview). `background`: the window is
+/// off the screen, takes no focus and has no taskbar button (unattended runs).
+pub(crate) fn plugins(title: String, size: (u32, u32), vsync: bool, dev_assets: &str, native: bool, background: bool) -> PluginGroupBuilder {
     editor_link(
         DefaultPlugins
             .set(WindowPlugin {
@@ -21,6 +25,10 @@ pub(crate) fn plugins(title: String, size: (u32, u32), vsync: bool, dev_assets: 
                     title,
                     resolution: WindowResolution::new(size.0, size.1),
                     present_mode: if vsync { PresentMode::AutoVsync } else { PresentMode::AutoNoVsync },
+                    focused: !background,
+                    skip_taskbar: background,
+                    position: if background { WindowPosition::At(OFF_SCREEN) } else { WindowPosition::Automatic },
+                    window_level: if background { WindowLevel::AlwaysOnBottom } else { WindowLevel::Normal },
                     ..default()
                 }),
                 ..default()
