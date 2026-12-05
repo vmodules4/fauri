@@ -64,6 +64,8 @@ pub trait VoiceChat: Send {
     fn set_deafened(&mut self, deafened: bool);
     /// Stops (or resumes) playing one member.
     fn set_member_muted(&mut self, member: &str, muted: bool);
+    /// How loud everybody is played: 1 as they come, 0 silent, up to 2.
+    fn set_volume(&mut self, volume: f32);
 }
 
 /// The application's voice chat.
@@ -94,6 +96,12 @@ impl Voice {
     pub fn set_member_muted(&self, member: &str, muted: bool) {
         if let Ok(mut chat) = self.0.lock() {
             chat.set_member_muted(member, muted);
+        }
+    }
+
+    pub fn set_volume(&self, volume: f32) {
+        if let Ok(mut chat) = self.0.lock() {
+            chat.set_volume(volume);
         }
     }
 }
