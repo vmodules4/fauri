@@ -1,0 +1,13 @@
+[package]
+name = "eng-physics-avian"
+description = "Rigid bodies by the Avian physics engine: its plugins set up for a game (step rate, gravity, smooth motion between steps), a scene's colliders and meshes made static solids, and a message for each hit of a body that asks for them."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bevy = { workspace = true }
+# The colliders scenes are authored with.
+eng-scene = { workspace = true }
+# No debug drawing (gizmos), scene serialisation or picking: only bodies, colliders (Parry's,
+# made of meshes too) and the solver on every core.
+avian3d = { version = "0.7", default-features = false, features = ["3d", "f32", "parry-f32", "collider-from-mesh", "parallel"] }
