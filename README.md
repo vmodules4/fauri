@@ -737,7 +737,7 @@ OpenXR loader (`libs/arm64-v8a/libopenxr_loader.so` 1.1.54, взят из пак
 ```
 pwsh engine/tools/quest/build-quest.ps1 -Workspace xr/Cargo.toml -Package my-xr [-Library my_xr] `
     -AppId com.example.quest -AndroidManifest my/android/AndroidManifest.xml -Assets my/assets `
-    -Keystore my/android/debug.keystore -Out dist/My-quest.apk [-NativeLibs <dir>[,<dir>...]] [-Dex <classes.dex>] [-ExtraAssets <dir>] [-Install] [-Debug]
+    -Keystore my/android/debug.keystore -Out dist/My-quest.apk [-NativeLibs <dir>[,<dir>...]] [-Dex <classes.dex>] [-ExtraAssets <dir>] [-Install] [-Debug] [-Fast]
 ```
 
 SDK / NDK / JDK берутся из `ANDROID_HOME` / `ANDROID_NDK_HOME` / `JAVA_HOME`, а если их нет — из

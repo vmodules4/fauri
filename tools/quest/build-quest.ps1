@@ -25,6 +25,8 @@
 #   -Out              the APK to write
 #   -Install          `adb install -r` on the connected headset and start the app
 #   -Debug            cargo debug profile instead of release
+#   -Fast             the `quest-dev` profile of the workspace (release without link-time
+#                     optimisation, incremental): a quick build to try a change on the headset
 #
 # Needs: rustup target aarch64-linux-android, an Android SDK (build-tools + a platform),
 # NDK and JDK. They are taken from ANDROID_HOME / ANDROID_NDK_HOME / JAVA_HOME when set,
@@ -44,7 +46,8 @@ param(
     [string]$Keystore,
     [string]$Out,
     [switch]$Install,
-    [switch]$Debug
+    [switch]$Debug,
+    [switch]$Fast
 )
 $ErrorActionPreference = 'Stop'
 
@@ -106,11 +109,13 @@ Set-Item "env:AR_$tripleEnv" "$toolchain\llvm-ar.exe"
 $env:ANDROID_NDK_HOME = $ndk
 $env:ANDROID_NDK_ROOT = $ndk
 
-$profile = if ($Debug) { 'debug' } else { 'release' }
+$clock = [System.Diagnostics.Stopwatch]::StartNew()
+$profile = if ($Debug) { 'debug' } elseif ($Fast) { 'quest-dev' } else { 'release' }
 $cargoArgs = @('build', '--manifest-path', $Workspace, '-p', $Package, '--lib', '--target', $triple)
-if (-not $Debug) { $cargoArgs += '--release' }
+if ($Debug) { } elseif ($Fast) { $cargoArgs += '--profile', 'quest-dev' } else { $cargoArgs += '--release' }
 & cargo @cargoArgs
 if ($LASTEXITCODE) { throw 'cargo build failed' }
+Write-Host ("cargo    {0:N0} s" -f $clock.Elapsed.TotalSeconds); $clock.Restart()
 $soName = "lib$Library.so"
 $so = "$xr\target\$triple\$profile\$soName"
 
@@ -155,6 +160,7 @@ try {
     }
 } finally { $zip.Dispose() }
 
+Write-Host ("package  {0:N0} s" -f $clock.Elapsed.TotalSeconds); $clock.Restart()
 # --- 3. align + sign --------------------------------------------------------------------
 New-Item -ItemType Directory -Force (Split-Path $Out -Parent) | Out-Null
 $apk = [System.IO.Path]::GetFullPath($Out)
@@ -175,6 +181,7 @@ if ($LASTEXITCODE) { throw 'apksigner failed' }
 if ($LASTEXITCODE) { throw 'APK signature did not verify' }
 Remove-Item "$apk.idsig" -ErrorAction SilentlyContinue
 
+Write-Host ("sign     {0:N0} s" -f $clock.Elapsed.TotalSeconds)
 Write-Host ("APK  {0}  ({1:N1} MB)" -f $apk, ((Get-Item $apk).Length / 1MB))
 
 if ($Install) {
