@@ -4,6 +4,7 @@
 use bevy::{
     app::PluginGroupBuilder,
     asset::AssetPlugin,
+    audio::{AudioPlugin, GlobalVolume, Volume},
     prelude::*,
     render::{
         RenderPlugin,
@@ -16,8 +17,9 @@ use bevy::{
 const OFF_SCREEN: IVec2 = IVec2::new(-20_000, -20_000);
 
 /// `native`: the native renderer draws (Vulkan, with multiview). `background`: the window is
-/// off the screen, takes no focus and has no taskbar button (unattended runs).
-pub(crate) fn plugins(title: String, size: (u32, u32), vsync: bool, dev_assets: &str, native: bool, background: bool) -> PluginGroupBuilder {
+/// off the screen, takes no focus and has no taskbar button (unattended runs). `mute`: the
+/// global volume is 0 (Bevy applies it to every sound it starts).
+pub(crate) fn plugins(title: String, size: (u32, u32), vsync: bool, dev_assets: &str, native: bool, background: bool, mute: bool) -> PluginGroupBuilder {
     editor_link(
         DefaultPlugins
             .set(WindowPlugin {
@@ -34,6 +36,7 @@ pub(crate) fn plugins(title: String, size: (u32, u32), vsync: bool, dev_assets: 
                 ..default()
             })
             .set(AssetPlugin { file_path: asset_dir(dev_assets), ..default() })
+            .set(AudioPlugin { global_volume: GlobalVolume::new(if mute { Volume::Linear(0.0) } else { Volume::Linear(1.0) }), ..default() })
             .set(RenderPlugin {
                 render_creation: if native {
                     WgpuSettings { backends: Some(Backends::VULKAN), features: WgpuFeatures::MULTIVIEW, ..default() }.into()

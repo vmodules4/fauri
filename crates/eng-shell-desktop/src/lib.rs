@@ -22,6 +22,7 @@
 //!   --windowed <w>x<h>                         window size
 //!   --background                               window off the screen, no focus, no taskbar
 //!                                              button: an unattended run does not get in the way
+//!   --mute                                     every sound at volume 0 (unattended runs)
 //!   --perf                                     measurements in the log (see `perf`)
 //!   --no-vsync                                 frames as fast as they go (as `no_vsync_env`)
 //!   --native                                   the native Vulkan renderer (`eng_graphics_native`)
@@ -78,7 +79,7 @@ impl DesktopShell {
         if args.native && !native {
             warn!("--native: no Vulkan on this device, Bevy's renderer draws");
         }
-        app.add_plugins(window::plugins(self.title.clone(), size, vsync, self.dev_assets, native, args.background));
+        app.add_plugins(window::plugins(self.title.clone(), size, vsync, self.dev_assets, native, args.background, args.mute));
         if native {
             // It blits the textures' mip chains on upload: none built on the CPU.
             app.add_plugins(native::plugin(&self.title)).insert_resource(eng_graphics_core::CpuMipChains(false));

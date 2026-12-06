@@ -19,6 +19,8 @@ pub struct ShellArgs {
     /// `--background`: the window is off the screen and takes no focus, for unattended runs
     /// (scripted input, `--screenshot`, `--exit-after`) while somebody works at the machine.
     pub background: bool,
+    /// `--mute`: every sound at volume 0, for unattended runs that must not be heard.
+    pub mute: bool,
     pub(crate) automation: Automation,
 }
 
@@ -36,6 +38,7 @@ impl ShellArgs {
                 "--native" => shell.native = true,
                 "--no-vsync" => shell.no_vsync = true,
                 "--background" => shell.background = true,
+                "--mute" => shell.mute = true,
                 "--windowed" => {
                     let text = value();
                     let (w, h) = text.split_once('x').expect("--windowed expects WxH");
@@ -73,11 +76,11 @@ mod tests {
 
     #[test]
     fn shell_arguments_are_taken_and_the_rest_kept_in_order() {
-        let args = "--no-content --bot --perf --join 10.0.0.2 --screenshot 3:a.png --windowed 640x360 --seed 1 --exit-after 4"
+        let args = "--no-content --bot --perf --mute --join 10.0.0.2 --screenshot 3:a.png --windowed 640x360 --seed 1 --exit-after 4"
             .split(' ')
             .map(str::to_owned);
         let (shell, rest) = ShellArgs::parse(args);
-        assert!(shell.perf);
+        assert!(shell.perf && shell.mute);
         assert_eq!(shell.size, Some((640, 360)));
         assert_eq!(shell.automation.screenshots, vec![(3.0, "a.png".to_owned())]);
         assert_eq!(shell.automation.exit_after, Some(4.0));
