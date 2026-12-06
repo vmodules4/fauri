@@ -21,12 +21,14 @@
 //! platform means writing a new pointer backend and nothing else. On a [`Swipeable`] surface
 //! fingertips also swipe ([`Swipe3d`]) and tap ([`Tap3d`], told apart from swipes): `swipe`.
 //! A [`Grabbable`] one is taken, carried and thrown ([`Grab3d`], [`Release3d`]): `grab`.
+//! What a hand holds is shown closed around it by the backend ([`ViewerGrasps`]): `grasp`.
 //!
 //! The same backends fill the [`Viewer`] layer (`viewer`): the local player's head, view cameras,
 //! hands and seat, so that applications never read a device directly; [`PanelPlacement`] says
 //! whether panels fit a flat screen or stand in the world.
 
 mod grab;
+mod grasp;
 mod hit;
 mod interactable;
 mod look;
@@ -40,6 +42,7 @@ mod viewer;
 use bevy::prelude::*;
 
 pub use grab::{Grab3d, GrabSettings, Grabbable, Grabs, Motion, Release3d};
+pub use grasp::{GraspShape, HandGrasp, ViewerGrasps};
 pub use interactable::{InteractState, Interactable};
 pub use look::{LookAngles, LookLimits};
 pub use message::{Interaction3d, Phase};
@@ -67,6 +70,7 @@ impl Plugin for InteractPlugin {
             .register_type::<Grabbable>()
             .init_resource::<GrabSettings>()
             .init_resource::<Grabs>()
+            .init_resource::<ViewerGrasps>()
             .add_message::<Grab3d>()
             .add_message::<Release3d>()
             .init_resource::<ViewerScale>()

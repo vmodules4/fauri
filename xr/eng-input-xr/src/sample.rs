@@ -67,6 +67,9 @@ pub(crate) fn sample_devices(
                 .map(|state| state.current_state)
         });
         side.controller = aim.zip(trigger);
+        let grip = actions.as_ref().zip(session.as_ref()).and_then(|(actions, session)| {
+            actions.grip[index].state(session, openxr::Path::NULL).ok().filter(|state| state.is_active).map(|state| state.current_state)
+        });
 
         let mut joints = [None; HAND_JOINT_COUNT];
         let mut read = |(bone, transform, radius, flags): (
@@ -121,6 +124,7 @@ pub(crate) fn sample_devices(
                 .map_or(0.0, |(thumb, index)| pinch_strength(thumb.position, index.position, scale)),
             ActiveSource::None => 0.0,
         };
+        side.grip = if side.source == ActiveSource::Controller { grip.unwrap_or(0.0) } else { 0.0 };
     }
 }
 

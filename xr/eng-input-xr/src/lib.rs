@@ -31,7 +31,8 @@
 //!
 //! The same state fills the device-neutral viewer layer of `eng-input-core` (`viewer`: the
 //! head, the eye cameras, both hands with their curls, [`ViewerKind::Headset`]) and seats the
-//! player at `ViewerSeat` by moving the tracking root (`seat`). Bring-up: [`XrFakeHands`]
+//! player at `ViewerSeat` by moving the tracking root (`seat`). A hand the application says
+//! holds a thing (`ViewerGrasps`) is drawn closed around it instead of as tracked (`grasp`). Bring-up: [`XrFakeHands`]
 //! stands in for the hands. The face buttons are [`XrButtonsPlugin`], added by apps that use them.
 
 
@@ -51,6 +52,7 @@ mod actions;
 mod buttons;
 pub mod curls;
 mod fake;
+pub mod grasp;
 mod hand_state;
 mod hand_trackers;
 mod menu_gesture;
@@ -121,6 +123,9 @@ pub enum XrInputSystems {
     Sample,
     /// [`XrHands`] drives the pointers.
     Pointers,
+    /// `PostUpdate`: a hand that holds something gets the joints it is drawn with
+    /// ([`HandState::shown`], `grasp`); the hand visuals draw after it.
+    Shown,
 }
 
 impl Plugin for XrInputPlugin {
@@ -161,6 +166,6 @@ impl Plugin for XrInputPlugin {
                 ),
             )
             // After the game wrote its seat this frame, before the transforms propagate.
-            .add_systems(PostUpdate, seat::seat.before(TransformSystems::Propagate));
+            .add_systems(PostUpdate, (seat::seat.before(TransformSystems::Propagate), grasp::show_grasps.in_set(XrInputSystems::Shown)));
     }
 }

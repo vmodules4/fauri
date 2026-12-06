@@ -1,5 +1,5 @@
-//! The OpenXR action set of the controllers: aim pose and select per hand, their bindings
-//! and the aim spaces.
+//! The OpenXR action set of the controllers: aim pose, select (the trigger) and grip (the
+//! squeeze under the middle finger) per hand, their bindings and the aim spaces.
 
 use bevy::prelude::*;
 use bevy_mod_openxr::{
@@ -21,6 +21,7 @@ pub(crate) struct PointerActions {
     pub(crate) set: openxr::ActionSet,
     pub(crate) aim: [openxr::Action<Posef>; 2],
     pub(crate) select: [openxr::Action<f32>; 2],
+    pub(crate) grip: [openxr::Action<f32>; 2],
 }
 
 /// Entity tracking a controller's aim pose.
@@ -46,13 +47,16 @@ pub(crate) fn create_actions(instance: Res<OxrInstance>, name: Res<ActionSetName
         pose("aim_right", "Right Aim"),
         value("select_left", "Left Select"),
         value("select_right", "Right Select"),
+        value("grip_left", "Left Grip"),
+        value("grip_right", "Right Grip"),
     );
     match actions {
-        (Ok(aim_left), Ok(aim_right), Ok(select_left), Ok(select_right)) => {
+        (Ok(aim_left), Ok(aim_right), Ok(select_left), Ok(select_right), Ok(grip_left), Ok(grip_right)) => {
             commands.insert_resource(PointerActions {
                 set,
                 aim: [aim_left, aim_right],
                 select: [select_left, select_right],
+                grip: [grip_left, grip_right],
             });
         }
         _ => error!("could not create OpenXR actions"),
@@ -60,13 +64,13 @@ pub(crate) fn create_actions(instance: Res<OxrInstance>, name: Res<ActionSetName
 }
 
 pub(crate) fn suggest_bindings(actions: Res<PointerActions>, mut bindings: MessageWriter<OxrSuggestActionBinding>) {
-    // (interaction profile, input component that means "select")
+    // (interaction profile, input component that means "select", the one that means "grip")
     let profiles = [
-        ("/interaction_profiles/oculus/touch_controller", "input/trigger/value"),
-        ("/interaction_profiles/valve/index_controller", "input/trigger/value"),
-        ("/interaction_profiles/khr/simple_controller", "input/select/click"),
+        ("/interaction_profiles/oculus/touch_controller", "input/trigger/value", Some("input/squeeze/value")),
+        ("/interaction_profiles/valve/index_controller", "input/trigger/value", Some("input/squeeze/value")),
+        ("/interaction_profiles/khr/simple_controller", "input/select/click", None),
     ];
-    for (profile, select) in profiles {
+    for (profile, select, grip) in profiles {
         for (index, hand) in HANDS.into_iter().enumerate() {
             bindings.write(OxrSuggestActionBinding {
                 action: actions.aim[index].as_raw(),
@@ -78,6 +82,13 @@ pub(crate) fn suggest_bindings(actions: Res<PointerActions>, mut bindings: Messa
                 interaction_profile: profile.into(),
                 bindings: vec![format!("{}/{select}", hand_path(hand)).into()],
             });
+            if let Some(grip) = grip {
+                bindings.write(OxrSuggestActionBinding {
+                    action: actions.grip[index].as_raw(),
+                    interaction_profile: profile.into(),
+                    bindings: vec![format!("{}/{grip}", hand_path(hand)).into()],
+                });
+            }
         }
     }
 }

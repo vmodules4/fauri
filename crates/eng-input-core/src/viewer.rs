@@ -81,13 +81,16 @@ pub struct ViewerHand {
     pub palm: Option<Vec3>,
     /// How far the thumb and index finger are pinched, 0 open to 1 closed.
     pub pinch: f32,
+    /// How far a held controller's grip (the button under the middle finger) is squeezed, 0 to
+    /// 1; `None` for a bare hand, which closes by its curls.
+    pub grip: Option<f32>,
     /// Finger curls, thumb to little finger, 0 straight to 1 curled, when the fingers are tracked.
     pub curls: Option<[f32; 5]>,
 }
 
 impl ViewerHand {
     pub fn new(hand: Handedness) -> Self {
-        Self { hand, pose: None, pointing: None, palm: None, pinch: 0.0, curls: None }
+        Self { hand, pose: None, pointing: None, palm: None, pinch: 0.0, grip: None, curls: None }
     }
 
     /// The ray of the hand that points, the right one first.

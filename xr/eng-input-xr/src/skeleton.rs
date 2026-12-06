@@ -13,7 +13,7 @@ use crate::{Joint, curls::{bend_range, finger_joints}};
 
 /// Per finger (thumb to little), in the wrist frame of a left hand (+X toward the thumb):
 /// where the metacarpal starts and where the proximal joint (the knuckle) is.
-const BASES: [(Vec3, Vec3); 5] = [
+pub(crate) const BASES: [(Vec3, Vec3); 5] = [
     (Vec3::new(0.020, -0.010, -0.025), Vec3::new(0.045, -0.020, -0.055)),
     (Vec3::new(0.012, 0.0, -0.015), Vec3::new(0.022, 0.0, -0.085)),
     (Vec3::new(0.0, 0.0, -0.015), Vec3::new(0.0, 0.0, -0.088)),
@@ -22,7 +22,7 @@ const BASES: [(Vec3, Vec3); 5] = [
 ];
 /// Bone lengths beyond the knuckle (the thumb has two) and how the bend is shared between the
 /// joints from the knuckle out.
-const PHALANGES: [&[(f32, f32)]; 5] = [
+pub(crate) const PHALANGES: [&[(f32, f32)]; 5] = [
     &[(0.033, 0.5), (0.030, 0.5)],
     &[(0.042, 0.37), (0.025, 0.40), (0.022, 0.23)],
     &[(0.046, 0.37), (0.028, 0.40), (0.023, 0.23)],

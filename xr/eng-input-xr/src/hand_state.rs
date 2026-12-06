@@ -32,11 +32,22 @@ pub struct HandState {
     pub hand_ray: Option<Ray3d>,
     /// 0..1: index pinch of the hand, or the trigger of the controller - whichever is active.
     pub pinch: f32,
+    /// 0..1: the grip of the controller (the squeeze under the middle finger) while it is the
+    /// active source; a bare hand has none.
+    pub grip: f32,
     /// Direct touch is on and the ray is off: the fingertip is next to something interactive.
     pub near: bool,
+    /// The joints to draw instead of the tracked ones: the hand closed around what it holds
+    /// (`grasp`). Input goes on reading [`Self::joints`].
+    pub shown: Option<[Joint; HAND_JOINT_COUNT]>,
 }
 
 impl HandState {
+    /// The joints the hand is drawn with: the closed hand's while it holds something.
+    pub fn drawn(&self) -> Option<&[Joint; HAND_JOINT_COUNT]> {
+        self.shown.as_ref().or(self.joints.as_ref())
+    }
+
     pub fn joint(&self, bone: HandBone) -> Option<Joint> {
         self.joints.as_ref().map(|joints| joints[bone as usize])
     }

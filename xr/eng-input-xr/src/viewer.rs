@@ -8,7 +8,8 @@
 //!   are. A headset is never focused: the player leans in;
 //! * [`ViewCamera`] on both eye cameras as they appear;
 //! * [`ViewerHand`] left and right, from [`XrHands`] after the pointers ran (they decide near /
-//!   far): the wrist joint as the pose, the curls of [`crate::curls`], the pinch, and as the
+//!   far): the wrist joint as the pose, the curls of [`crate::curls`], the pinch, a controller's grip,
+//!   and as the
 //!   pointing ray the one that acts - the controller's aim or the hand ray when far, the index
 //!   fingertip (along the finger) when near; the palm joint as the palm (a controller held
 //!   without hand joints: its aim pose's origin).
@@ -62,7 +63,7 @@ pub fn viewer_hand(hand: Handedness, side: &HandState) -> ViewerHand {
         ActiveSource::None => None,
         _ => side.joint(HandBone::Palm).map(|palm| palm.position).or(side.controller.map(|(aim, _)| aim.translation)),
     };
-    ViewerHand { hand, pose, pointing, palm, pinch: side.pinch, curls: joints.map(finger_curls) }
+    ViewerHand { hand, pose, pointing, palm, pinch: side.pinch, grip: (side.source == ActiveSource::Controller).then_some(side.grip), curls: joints.map(finger_curls) }
 }
 
 pub(crate) fn spawn_viewer(mut commands: Commands) {
@@ -127,7 +128,7 @@ mod tests {
         let ray = Ray3d::new(Vec3::new(0.2, 1.0, -0.4), Dir3::NEG_Z);
         let mut side = HandState { source: ActiveSource::Hand, joints: Some(joints), hand_ray: Some(ray), pinch: 0.4, ..default() };
         let far = viewer_hand(Handedness::Right, &side);
-        assert_eq!((far.pointing, far.pinch), (Some(ray), 0.4));
+        assert_eq!((far.pointing, far.pinch, far.grip), (Some(ray), 0.4, None));
         assert!(far.pose.unwrap().translation.distance(wrist.translation) < 1e-6);
         assert_eq!(far.palm, Some(joints[HandBone::Palm as usize].position));
         let curls = far.curls.expect("tracked fingers");
@@ -137,9 +138,9 @@ mod tests {
         assert_eq!(viewer_hand(Handedness::Right, &side).pointing.map(|ray| ray.origin), Some(tip));
         // A controller without hand joints: it points and presses, the hand is not tracked.
         let aim = Transform::from_xyz(0.1, 1.0, 0.0).looking_to(Vec3::X, Vec3::Y);
-        let held = HandState { source: ActiveSource::Controller, controller: Some((aim, 0.8)), pinch: 0.8, ..default() };
+        let held = HandState { source: ActiveSource::Controller, controller: Some((aim, 0.8)), pinch: 0.8, grip: 0.6, ..default() };
         let hand = viewer_hand(Handedness::Left, &held);
-        assert!(hand.pose.is_none() && hand.curls.is_none());
+        assert!(hand.pose.is_none() && hand.curls.is_none() && hand.grip == Some(0.6));
         assert_eq!(hand.palm, Some(aim.translation));
         assert!(hand.pointing.unwrap().direction.distance(Vec3::X) < 1e-6);
         assert!(viewer_hand(Handedness::Left, &HandState::default()).pointing.is_none());
