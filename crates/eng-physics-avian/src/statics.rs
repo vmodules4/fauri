@@ -1,7 +1,7 @@
 //! The solid things of a scene as static bodies (the physics never writes their transforms:
 //! what the scene animates - a lid, a page - stays the scene's): by the colliders it was
 //! authored with
-//! (`eng-scene`: boxes, capsules, meshes - a convex one as its hull; not triggers, not
+//! (`eng-scene`: boxes, spheres, capsules, meshes - a convex one as its hull; not triggers, not
 //! disabled ones), or by its meshes as drawn. The application says under which entities to
 //! look and what to leave out.
 
@@ -12,14 +12,14 @@ use bevy::{
     ecs::{entity::EntityHashSet, system::SystemParam},
     prelude::*,
 };
-use eng_scene::{Axis3, BoxCollider, CapsuleCollider, MeshCollider};
+use eng_scene::{Axis3, BoxCollider, CapsuleCollider, MeshCollider, SphereCollider};
 
 /// A static mesh is solid in about this many triangles at most, a convex one in this many
 /// corners: a body lying on it touches few of them (`mesh`).
 const TRIANGLES: usize = 400;
 const HULL_CORNERS: usize = 32;
 
-type Authored = (Option<&'static BoxCollider>, Option<&'static CapsuleCollider>, Option<&'static MeshCollider>);
+type Authored = (Option<&'static BoxCollider>, Option<&'static SphereCollider>, Option<&'static CapsuleCollider>, Option<&'static MeshCollider>);
 /// A part of an entity's collider: where it is in the entity, and its shape.
 type Part = (Vec3, Quat, Collider);
 
@@ -97,9 +97,12 @@ impl Statics {
     /// with all that is under it. Call again while `pending`.
     pub fn add_authored(&mut self, commands: &mut Commands, root: Entity, sources: &StaticSources, skip: impl Fn(Entity) -> bool) {
         self.add(commands, root, sources, skip, |statics, entity, parts| {
-            let Ok((boxed, round, mesh)) = sources.authored.get(entity) else { return };
+            let Ok((boxed, ball, round, mesh)) = sources.authored.get(entity) else { return };
             if let Some(boxed) = boxed.filter(|boxed| boxed.enabled && !boxed.trigger && boxed.size.min_element() > 0.0) {
                 parts.push((boxed.center, Quat::IDENTITY, Collider::cuboid(boxed.size.x, boxed.size.y, boxed.size.z)));
+            }
+            if let Some(ball) = ball.filter(|ball| ball.enabled && !ball.trigger && ball.radius > 0.0) {
+                parts.push((ball.center, Quat::IDENTITY, Collider::sphere(ball.radius)));
             }
             if let Some(round) = round.filter(|round| round.enabled && !round.trigger && round.radius > 0.0) {
                 parts.push(capsule(round));
