@@ -23,7 +23,9 @@
 #   -ApiLevel         Android API level the native code is linked for (default 29)
 #   -Keystore         signing key store (created as a debug key when missing)
 #   -Out              the APK to write
-#   -Install          `adb install -r` on the connected headset and start the app
+#   -Install          `adb install -r` on the connected headset, let it play sound (the
+#                     headset sets the app op PLAY_AUDIO of an app installed so to `ignore`,
+#                     which mutes it) and start the app
 #   -Debug            cargo debug profile instead of release
 #   -Fast             the `quest-dev` profile of the workspace (release without link-time
 #                     optimisation, incremental): a quick build to try a change on the headset
@@ -187,5 +189,6 @@ Write-Host ("APK  {0}  ({1:N1} MB)" -f $apk, ((Get-Item $apk).Length / 1MB))
 if ($Install) {
     & "$sdk\platform-tools\adb.exe" install -r $apk
     if ($LASTEXITCODE) { throw 'adb install failed' }
+    & "$sdk\platform-tools\adb.exe" shell appops set $AppId PLAY_AUDIO allow
     & "$sdk\platform-tools\adb.exe" shell am start -n "$AppId/android.app.NativeActivity"
 }
