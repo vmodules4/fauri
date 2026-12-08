@@ -35,6 +35,9 @@ pub struct HandState {
     /// 0..1: the grip of the controller (the squeeze under the middle finger) while it is the
     /// active source; a bare hand has none.
     pub grip: f32,
+    /// The hand is not seen well this frame: its joints are carried on from where it last was
+    /// (`steady`). What reads it takes no decision from such a frame.
+    pub coasting: bool,
     /// Direct touch is on and the ray is off: the fingertip is next to something interactive.
     pub near: bool,
     /// The joints to draw instead of the tracked ones: the hand closed around what it holds

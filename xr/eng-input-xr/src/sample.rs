@@ -14,6 +14,7 @@ use crate::{
     PINCH_STRENGTH_CLOSED, PINCH_STRENGTH_OPEN, SHOULDER_OFFSET,
     actions::{AimSpace, PointerActions},
     hand_state::{ActiveSource, HANDS, HandState, Joint, XrHands, side_index},
+    steady::Steady,
 };
 
 type JointQuery<'w, 's, Side, Other> = Query<
@@ -36,7 +37,9 @@ pub(crate) fn sample_devices(
     left: JointQuery<LeftHand, RightHand>,
     right: JointQuery<RightHand, LeftHand>,
     scale: Res<ViewerScale>,
+    time: Res<Time>,
     mut hands: ResMut<XrHands>,
+    mut steady: Local<[Steady; 2]>,
 ) {
     let scale = scale.0;
     if !matches!(state.as_deref(), Some(XrState::Running)) {
@@ -88,7 +91,14 @@ pub(crate) fn sample_devices(
             Handedness::Left => left.iter().for_each(&mut read),
             Handedness::Right => right.iter().for_each(&mut read),
         }
-        side.joints = joints.iter().all(Option::is_some).then(|| joints.map(|joint| joint.expect("checked")));
+        let tracked = joints.iter().all(Option::is_some).then(|| joints.map(|joint| joint.expect("checked")));
+        // A hand on a controller is posed by the controller: steady as it is.
+        (side.joints, side.coasting) = if side.controller.is_some() {
+            steady[index] = Steady::default();
+            (tracked, false)
+        } else {
+            steady[index].next(tracked, time.delta_secs(), scale)
+        };
 
         side.hand_ray = side.joints.as_ref().map(|joints| {
             let at = |bone: HandBone| joints[bone as usize].position;
@@ -119,13 +129,22 @@ pub(crate) fn sample_devices(
         side.pinch = match side.source {
             ActiveSource::Controller => side.controller.map_or(0.0, |(_, trigger)| trigger),
             ActiveSource::Hand => side
-                .joint(HandBone::ThumbTip)
-                .zip(side.joint(HandBone::IndexTip))
-                .map_or(0.0, |(thumb, index)| pinch_strength(thumb.position, index.position, scale)),
+                .joints
+                .as_ref()
+                .map_or(0.0, |joints| pinch_strength(thumb_point(joints, HandBone::IndexTip), joints[HandBone::IndexTip as usize].position, scale)),
             ActiveSource::None => 0.0,
         };
         side.grip = if side.source == ActiveSource::Controller { grip.unwrap_or(0.0) } else { 0.0 };
     }
+}
+
+/// The point of the thumb's last bone nearest the tip of a finger: a pinch is as closed with
+/// the fingertip a little down the thumb as on its tip (`FingerPinchGrabAPI` of the Meta
+/// Interaction SDK), so a pinch that slides in a swing does not open.
+pub(crate) fn thumb_point(joints: &[Joint; HAND_JOINT_COUNT], finger: HandBone) -> Vec3 {
+    let (from, to, tip) = (joints[HandBone::ThumbDistal as usize].position, joints[HandBone::ThumbTip as usize].position, joints[finger as usize].position);
+    let along = to - from;
+    from + along * ((tip - from).dot(along) / along.length_squared().max(1e-9)).clamp(0.0, 1.0)
 }
 
 /// 0..1 pinch strength from the thumb and index tips, in a world `scale` times a real hand.

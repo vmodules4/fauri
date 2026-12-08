@@ -79,6 +79,10 @@ pub struct ViewerHand {
     /// World position of the middle of the palm (between the wrist and the middle finger's
     /// knuckle; for a held controller, the controller), when the hand is tracked.
     pub palm: Option<Vec3>,
+    /// The hand is not seen well right now: the device carries it on from where it last was.
+    /// It still has a pose to draw and to carry things with, but its fingers and its motion
+    /// say nothing: decide nothing from them (letting go, how fast it goes).
+    pub coasting: bool,
     /// How far the thumb and index finger are pinched, 0 open to 1 closed.
     pub pinch: f32,
     /// How far a held controller's grip (the button under the middle finger) is squeezed, 0 to
@@ -90,7 +94,7 @@ pub struct ViewerHand {
 
 impl ViewerHand {
     pub fn new(hand: Handedness) -> Self {
-        Self { hand, pose: None, pointing: None, palm: None, pinch: 0.0, grip: None, curls: None }
+        Self { hand, pose: None, pointing: None, palm: None, coasting: false, pinch: 0.0, grip: None, curls: None }
     }
 
     /// The ray of the hand that points, the right one first.

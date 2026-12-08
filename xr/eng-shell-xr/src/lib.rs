@@ -92,7 +92,8 @@ impl XrShell {
         }
         session::resolution(&flags, self.eye_resolution, &mut session);
         app.insert_resource(session);
-        app.add_plugins((InteractPlugin, XrInputPlugin { action_set: self.action_set }));
+        // Meta's own hand extensions: read only where the runtime has them.
+        app.add_plugins((InteractPlugin, XrInputPlugin { action_set: self.action_set }, eng_input_xr_meta::MetaHandsPlugin));
         if !flags.has("novisuals") {
             app.add_plugins(XrVisualsPlugin { demo: flags.has("handdemo"), hand_opacity: flags.value("handalpha") });
         }

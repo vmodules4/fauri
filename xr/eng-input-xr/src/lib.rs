@@ -26,6 +26,13 @@
 //! it) asking for both unobstructed and controller data, so a hand pose is reported while the
 //! player holds the controllers too - the original's "controller driven hands: Natural".
 //!
+//! A tracked hand is steadied on the way (`steady`): small shaking is damped, and a hand not
+//! seen well for a moment goes on as it went instead of jumping or vanishing.
+//!
+//! Only extensions any runtime may have (`XR_EXT_*`) are read here. A vendor's own are read
+//! by a crate of its own, which writes into this crate's state in [`XrInputSystems::Device`]
+//! (`eng-input-xr-meta`: Meta's hand aim state).
+//!
 //! Nothing is drawn here. The sampled state is published as [`XrHands`] and the pointers are
 //! tagged with [`XrPointer`]; `eng-graphics-xr-hands` draws the hand, ray and cursor from those.
 //!
@@ -55,16 +62,16 @@ mod fake;
 pub mod grasp;
 mod hand_state;
 mod hand_trackers;
-mod menu_gesture;
 mod pointers;
 mod sample;
+mod steady;
 pub mod seat;
 pub mod skeleton;
 pub mod viewer;
 
 pub use crate::{
     pointers::XrFarRays,
-    buttons::{FaceButton, XrButtons, XrButtonsPlugin},
+    buttons::{FaceButton, MenuGesture, XrButtons, XrButtonsPlugin},
     fake::{FakeHand, XrFakeHands},
     hand_state::{ActiveSource, HANDS, HandState, Joint, XrHands, side_index},
     pointers::{Source, XrPointer},
@@ -94,8 +101,8 @@ pub const PINCH_REACH: f32 = 0.03;
 /// direct touch (tuned on the headset; the XRI near caster uses 0.1 m), and back beyond the second value.
 pub const NEAR_ENTER: f32 = 0.20;
 pub const NEAR_EXIT: f32 = 0.25;
-/// Thumb tip to index tip distance mapped to a 0..1 pinch strength (open .. closed), the
-/// stand-in for the runtime pinch strength the original reads.
+/// Index tip to thumb (its last bone) distance mapped to a 0..1 pinch strength (open ..
+/// closed), the stand-in for the runtime pinch strength the original reads.
 const PINCH_STRENGTH_OPEN: f32 = 0.07;
 const PINCH_STRENGTH_CLOSED: f32 = 0.015;
 /// Hand ray: it runs from an estimated shoulder through the pinch point, which is far steadier
@@ -119,6 +126,10 @@ impl Default for XrInputPlugin {
 /// is applied there). The viewer's hands are filled after `Pointers`.
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum XrInputSystems {
+    /// What one vendor's runtime says through its own extensions is read by a crate of that
+    /// vendor's (`eng-input-xr-meta`) and written into this crate's state ([`MenuGesture`]):
+    /// before the buttons are sampled. Nothing of this crate runs in it.
+    Device,
     /// Devices are read into [`XrHands`].
     Sample,
     /// [`XrHands`] drives the pointers.

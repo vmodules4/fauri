@@ -8,9 +8,9 @@
 //! [`FaceButton::Menu`] is the left hand's menu button: the Menu button of the left Touch
 //! controller, `/user/hand/left/input/menu/click` of the Touch and the simple controller
 //! profiles (the right hand's is the system button, which apps never see). With tracked hands
-//! Meta's runtime reports the system menu gesture (the left palm turned up, a pinch) as
-//! `XR_HAND_TRACKING_AIM_MENU_PRESSED_BIT_FB` of `XR_FB_hand_tracking_aim` (`menu_gesture`);
-//! a runtime that emulates the simple controller for hands may also deliver it through the
+//! a runtime may have a menu gesture of its own that reaches no action: a crate that knows
+//! that runtime reads it and says so in [`MenuGesture`] (Meta's: the left palm turned up, a
+//! pinch - `eng-input-xr-meta`); a runtime that emulates the simple controller for hands may also deliver it through the
 //! action. Either counts. `XR_EXT_hand_interaction`'s profile has no menu input.
 
 use bevy::prelude::*;
@@ -24,11 +24,12 @@ use bevy_mod_openxr::{
 use bevy_mod_xr::session::{XrSessionCreated, session_available};
 use eng_input_core::{Handedness, InteractSet};
 
-use crate::{
-    HANDS,
-    menu_gesture::{MenuGesture, read_menu_gesture},
-    side_index,
-};
+use crate::{HANDS, XrInputSystems, side_index};
+
+/// The left hand's menu gesture is held, as a runtime's own extension says it: written in
+/// [`XrInputSystems::Device`] by the crate that reads that extension, never by this one.
+#[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MenuGesture(pub bool);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FaceButton {
@@ -100,8 +101,7 @@ impl Plugin for XrButtonsPlugin {
                 PreUpdate,
                 (
                     sync.before(OxrActionSetSyncSet).run_if(resource_exists::<ButtonActions>.and_then(resource_exists::<OxrSession>)),
-                    read_menu_gesture.after(OxrActionSetSyncSet).in_set(InteractSet::Input),
-                    sample.after(read_menu_gesture).in_set(InteractSet::Input),
+                    sample.after(OxrActionSetSyncSet).after(XrInputSystems::Device).in_set(InteractSet::Input),
                 ),
             );
     }
@@ -178,7 +178,7 @@ fn sample(
     }
     if held[0][menu] || gesture.0 {
         if !buttons.held[0][menu] {
-            let source = if held[0][menu] { "the menu/click action" } else { "the hand menu gesture (XR_FB_hand_tracking_aim)" };
+            let source = if held[0][menu] { "the menu/click action" } else { "the hand menu gesture" };
             info!("menu button: pressed, from {source}");
         }
         held[0][menu] = true;

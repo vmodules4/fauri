@@ -11,7 +11,7 @@
 //!   far): the wrist joint as the pose, the curls of [`crate::curls`], the pinch, a controller's grip,
 //!   and as the
 //!   pointing ray the one that acts - the controller's aim or the hand ray when far, the index
-//!   fingertip (along the finger) when near; the palm joint as the palm (a controller held
+//!   fingertip (along the finger) when near; whether it coasts (`steady`); the palm joint as the palm (a controller held
 //!   without hand joints: its aim pose's origin).
 //!
 //! A controller held without hand joints (a runtime without `XR_EXT_hand_tracking_data_source`)
@@ -63,7 +63,7 @@ pub fn viewer_hand(hand: Handedness, side: &HandState) -> ViewerHand {
         ActiveSource::None => None,
         _ => side.joint(HandBone::Palm).map(|palm| palm.position).or(side.controller.map(|(aim, _)| aim.translation)),
     };
-    ViewerHand { hand, pose, pointing, palm, pinch: side.pinch, grip: (side.source == ActiveSource::Controller).then_some(side.grip), curls: joints.map(finger_curls) }
+    ViewerHand { hand, pose, pointing, palm, coasting: side.coasting, pinch: side.pinch, grip: (side.source == ActiveSource::Controller).then_some(side.grip), curls: joints.map(finger_curls) }
 }
 
 pub(crate) fn spawn_viewer(mut commands: Commands) {

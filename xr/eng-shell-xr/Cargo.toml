@@ -13,6 +13,7 @@ eng-input-core = { workspace = true }
 eng-ui-core = { workspace = true }
 eng-graphics-core = { workspace = true }
 eng-input-xr = { workspace = true }
+eng-input-xr-meta = { workspace = true }
 eng-graphics-xr = { workspace = true }
 eng-graphics-xr-hands = { workspace = true }
 openxr = "0.21"

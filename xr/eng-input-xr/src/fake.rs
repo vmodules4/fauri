@@ -9,7 +9,7 @@ use bevy::prelude::*;
 use bevy_mod_xr::hands::HandBone;
 use eng_input_core::ViewerScale;
 
-use crate::{ActiveSource, HANDS, XrHands, sample::pinch_strength, skeleton::skeleton};
+use crate::{ActiveSource, HANDS, XrHands, sample::{pinch_strength, thumb_point}, skeleton::skeleton};
 
 /// One fake hand.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -40,7 +40,8 @@ pub(crate) fn apply_fake_hands(fake: Res<XrFakeHands>, scale: Res<ViewerScale>, 
         let side = &mut hands.sides[index];
         side.source = ActiveSource::Hand;
         side.controller = None;
-        side.pinch = pinch_strength(at(HandBone::ThumbTip), at(HandBone::IndexTip), scale.0);
+        side.pinch = pinch_strength(thumb_point(&joints, HandBone::IndexTip), at(HandBone::IndexTip), scale.0);
+        side.coasting = false;
         side.hand_ray = Some(Ray3d::new(origin, Dir3::new(aim - origin).unwrap_or(Dir3::NEG_Z)));
         side.joints = Some(joints);
     }
