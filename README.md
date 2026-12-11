@@ -19,7 +19,7 @@ engine/
                 в том числе нативный рендер eng-graphics-native
   xr/           крейты OpenXR (собираются XR workspace, xr/Cargo.toml)
   vendor/       bevy_mod_openxr 0.6.0 с локальными доработками ([patch.crates-io] в xr/Cargo.toml)
-  tools/        pack, asset-import, render-bench, quest/ (сборка APK и замеры), eos-probe-android,
+  tools/        hub, editor (редактор на любой проект), pack, asset-import, render-bench, quest/ (сборка APK и замеры), eos-probe-android,
                 check-deps.ps1
   docs/         xr-performance.md — журнал оптимизации рендера на Quest
 ```
@@ -55,6 +55,7 @@ Workspace два, и оба собирают крейты и engine, и игры
 | 1 | `eng-input-core` | указатели (мышь, тач, луч контроллера, щипок, палец) против 3D-интерактивов; сообщения `Interaction3d`, свайпы и тапы пальцем `Swipe3d` / `Tap3d`, взять и бросить `Grab3d` / `Release3d` |
 | | `eng-app-screens` | переключение экранов любого `States` (`ScreenSwitch<S>`) с удержанием, пока следующий не готов |
 | | `eng-scene` | сцены, префабы (`IsA`) и материалы Jackdaw (`.bsn`) через asset server, без рантайма редактора; материалы игры из файлов (`add_scene_material`); данные импортированных сцен (коллайдеры, свет сцены, камеры, клипы; фича `clips` — проигрывание glTF-клипов) |
+| | `eng-editor` | редактор движка: проект (`project.ron`), Hierarchy, Project, Inspector (рефлексия), выбор мышью с обводкой, свободная камера, горячая перезагрузка; игра добавляет свои типы через `eng_editor::run` |
 | | `eng-physics-core` | брошенные тела без физического движка: твёрдое как сетки треугольников (`Solids` — из коллайдеров сцены или нарисованных мешей; луч `cast`, касание `touch`), форма тела `Form` (шар, цилиндр, коробка), полёт `step` (отскок, сухое трение, покой), опрокидывание и качение на полу `grounded` |
 | | `eng-physics-avian` | твёрдые тела на физическом движке Avian (прототип): `PhysicsPlugin` (один шаг на кадр, гравитация), `PhysicsLoad` — цена шага, `Statics` — коллайдеры сцены и нарисованные меши как статические тела, `hull_of` / `trimesh_of` — огрублённый коллайдер из меша, `Impacts` → сообщение `Impact` на каждый удар тела |
 | | `eng-graphics-native` | нативный Vulkan-рендер для всех платформ: `StandardMaterial` (направленный и до 8 точечных источников, скиновые меши) и материалы со своими шейдерами (регистрируются один раз, `add_native_material`), retained-отрисовка с instancing и отсечением, MSAA в тайлах; цель «окно» для монитора и телефона (`NativeWindowPlugin`) |
@@ -694,6 +695,27 @@ PC VR переменной (`flags_env`) и читаются при старте
   а без места в `XrShell::eyes`), `freeze=<с>`, `stages=a+b`, `quit=<с>` (их ставит `bench-quest.ps1`).
 
 ## Инструменты
+
+### `engine/tools/hub` и `engine/tools/editor` — хаб и редактор
+
+```
+cargo run -p eng-hub
+```
+
+Хаб находит проекты — папки с `project.ron` (`eng_editor::project`) — в своём workspace и
+держит добавленные вручную (`%LOCALAPPDATA%\eng-hub\projects.ron`). Open запускает
+`cargo run -p <editor> -- --project <папка>` в workspace проекта: `editor` из `project.ron`
+(пакет игры, который вызывает `eng_editor::run` со своими компонентами и материалами), иначе
+движковый `eng-editor-app` (бинарник `eng-editor`). Движковый редактор открывает любой проект
+без кода игры: её компоненты показываются в Inspector как в файле
+(`eng_scene::UnknownComponents`), не применяясь.
+
+Окно редактора: сверху тулбар (виды 1–9, переключатели, рендерер F9, статус); слева Hierarchy
+над Project; справа Inspector (Transform и компоненты с полями, пути ассетов); клик во вьюпорте
+выбирает меш и обводит выбранное (`EdgeOutline`). Камера: ПКМ — поворот, WASD/QE, колесо;
+F — кадрировать выбранное. Файлы сцен, префабов, материалов и текстур перезагружаются сами.
+Для снимков без человека: `--open`, `--view <n>`, `--switch <имя>`, `--select <путь/имён>`,
+`--camera` и флаги оболочки `--screenshot`, `--exit-after`, `--background`.
 
 ### `engine/tools/pack` — контент-пакеты
 

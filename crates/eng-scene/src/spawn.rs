@@ -13,13 +13,17 @@ use jackdaw_bsn::{BsnPatch, BsnSceneAssets, BsnValue, SceneBsnAst};
 
 use crate::{SceneInstance, loader::SceneFile, loader::instances};
 
-/// The scene of this [`SceneInstance`] has been spawned (or could not be).
-#[derive(Component)]
-pub(crate) struct Spawned;
+/// The scene of this [`SceneInstance`] has been spawned (or could not be): the entities made
+/// for its top nodes, children of the instance. Removed when the file changes and the scene is
+/// spawned again (`reload`).
+#[derive(Component, Debug, Default)]
+pub struct SceneSpawned {
+    pub roots: Vec<Entity>,
+}
 
 pub(crate) fn spawn_scenes(world: &mut World) {
     let pending: Vec<(Entity, Handle<SceneFile>)> = world
-        .query_filtered::<(Entity, &SceneInstance), Without<Spawned>>()
+        .query_filtered::<(Entity, &SceneInstance), Without<SceneSpawned>>()
         .iter(world)
         .map(|(entity, instance)| (entity, instance.0.clone()))
         .collect();
@@ -28,20 +32,19 @@ pub(crate) fn spawn_scenes(world: &mut World) {
             Some(RecursiveDependencyLoadState::Loaded) => {}
             Some(RecursiveDependencyLoadState::Failed(error)) => {
                 warn!("cannot spawn scene {:?}: {error}", handle.path());
-                world.entity_mut(root).insert(Spawned);
+                world.entity_mut(root).insert(SceneSpawned::default());
                 continue;
             }
             _ => continue,
         }
+        let mut roots = Vec::new();
         if let Some(ast) = resolved_document(world, &handle) {
             // Handle fields name assets by path; no scene-local asset table is needed.
             world.insert_resource(BsnSceneAssets::default());
             let registry = world.resource::<AppTypeRegistry>().clone();
-            for node in ast.roots.clone() {
-                spawn_node(world, &ast, node, root, &registry);
-            }
+            roots = ast.roots.iter().filter_map(|&node| spawn_node(world, &ast, node, root, &registry)).collect();
         }
-        world.entity_mut(root).insert(Spawned);
+        world.entity_mut(root).insert(SceneSpawned { roots });
     }
 }
 
@@ -96,12 +99,10 @@ fn point_instances_at_keys(ast: &mut SceneBsnAst, document_dir: &Path) {
 /// Spawns `node` under `parent`, then its children. Transform and visibility go in with the
 /// entity (with its global values already right, so insert hooks see them); the other
 /// components follow by reflection.
-fn spawn_node(world: &mut World, ast: &SceneBsnAst, node: Entity, parent: Entity, registry: &AppTypeRegistry) {
-    let Some(patches) = ast.get_patches(node).map(|patches| patches.0.clone()) else { return };
-    if patches.is_empty() {
-        return;
-    }
+fn spawn_node(world: &mut World, ast: &SceneBsnAst, node: Entity, parent: Entity, registry: &AppTypeRegistry) -> Option<Entity> {
+    let patches = ast.get_patches(node).map(|patches| patches.0.clone()).filter(|patches| !patches.is_empty())?;
     let (mut name, mut children, mut transform, mut visibility, mut deferred) = (None, Vec::new(), Transform::default(), Visibility::default(), Vec::new());
+    let mut unknown = Vec::new();
     {
         let registry = registry.read();
         for patch in patches.iter().filter_map(|&patch| ast.get_patch(patch)) {
@@ -111,7 +112,8 @@ fn spawn_node(world: &mut World, ast: &SceneBsnAst, node: Entity, parent: Entity
                 BsnPatch::Type(_) | BsnPatch::Struct(_) | BsnPatch::TupleStruct(_) => match component_type(&registry, patch) {
                     Some(id) if id == TypeId::of::<Transform>() => transform = convert(patch, &registry).unwrap_or(transform),
                     Some(id) if id == TypeId::of::<Visibility>() => visibility = convert(patch, &registry).unwrap_or(visibility),
-                    _ => deferred.push(patch.clone()),
+                    Some(_) => deferred.push(patch.clone()),
+                    None => unknown.extend(crate::unknown::describe(patch)),
                 },
                 _ => {}
             }
@@ -127,12 +129,16 @@ fn spawn_node(world: &mut World, ast: &SceneBsnAst, node: Entity, parent: Entity
     if let Some(name) = name {
         world.entity_mut(entity).insert(Name::new(name));
     }
+    if !unknown.is_empty() {
+        world.entity_mut(entity).insert(crate::UnknownComponents(unknown));
+    }
     for patch in &deferred {
         jackdaw_bsn::apply_component_patch(world, entity, patch);
     }
     for child in children {
         spawn_node(world, ast, child, entity, registry);
     }
+    Some(entity)
 }
 
 fn patch_value(patch: &BsnPatch) -> Option<BsnValue> {

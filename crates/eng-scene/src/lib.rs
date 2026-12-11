@@ -17,6 +17,10 @@
 //!   converted from Unity carry them; with the `clips` feature, [`PlaySceneClip`] plays an
 //!   entity's [`SceneClips`] (Bevy's glTF animation) and a [`SceneAnimator`] plays its default
 //!   state on spawn, others on [`PlaySceneState`], moving on by exit times.
+//! * A component the app does not know is not applied but kept as text
+//!   ([`UnknownComponents`]), for tools that show any game's scenes.
+//! * Hot reload, where the asset server watches the files: a changed scene or prefab file
+//!   spawns its instances again (their old entities despawned, [`SceneSpawned`] says which).
 //! * A [`SceneSkin`] (a skinned mesh as converted scenes carry it) becomes Bevy's
 //!   `SkinnedMesh` once spawned: joints found by path, inverse bind matrices from the glTF.
 
@@ -26,8 +30,10 @@ mod animator;
 mod clips;
 pub mod data;
 mod loader;
+mod reload;
 mod skin;
 mod spawn;
+pub mod unknown;
 
 use bevy::prelude::*;
 use bevy::reflect::{FromReflect, GetTypeRegistration};
@@ -38,6 +44,8 @@ pub use data::{
 };
 pub use skin::find as find_path;
 pub use loader::SceneFile;
+pub use spawn::SceneSpawned;
+pub use unknown::{UnknownComponent, UnknownComponents};
 #[cfg(feature = "clips")]
 pub use animator::{AnimatorRun, PlaySceneState, advance as advance_animator};
 #[cfg(feature = "clips")]
@@ -69,7 +77,7 @@ impl Plugin for ScenePlugin {
             .register_type::<DirectionalLight>()
             .register_type::<bevy::light::NotShadowCaster>()
             .register_type::<bevy::light::NotShadowReceiver>()
-            .add_systems(PreUpdate, (spawn::spawn_scenes, skin::bind_skins).chain());
+            .add_systems(PreUpdate, (reload::respawn_changed, spawn::spawn_scenes, skin::bind_skins).chain());
         data::register(app);
         #[cfg(feature = "clips")]
         app.add_systems(Update, (clips::play_clips, animator::start_animators, animator::run_animators).chain());

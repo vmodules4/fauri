@@ -21,6 +21,14 @@ pub struct ShellArgs {
     pub background: bool,
     /// `--mute`: every sound at volume 0, for unattended runs that must not be heard.
     pub mute: bool,
+    /// Not a flag: an app that edits nothing but shows files as they change (a scene viewer) sets
+    /// it. The asset server then loads a changed file again; it needs Bevy's `file_watcher`
+    /// feature, which such an app enables. Off, nothing is watched even if another package of
+    /// the same build enabled that feature.
+    pub watch_assets: bool,
+    /// Not a flag: the assets folder, set by an app that opens a project's (an editor); `None`:
+    /// next to the executable, else the app's development folder.
+    pub asset_dir: Option<String>,
     pub(crate) automation: Automation,
 }
 

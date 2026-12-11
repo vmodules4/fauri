@@ -18,8 +18,10 @@ const OFF_SCREEN: IVec2 = IVec2::new(-20_000, -20_000);
 
 /// `native`: the native renderer draws (Vulkan, with multiview). `background`: the window is
 /// off the screen, takes no focus and has no taskbar button (unattended runs). `mute`: the
-/// global volume is 0 (Bevy applies it to every sound it starts).
-pub(crate) fn plugins(title: String, size: (u32, u32), vsync: bool, dev_assets: &str, native: bool, background: bool, mute: bool) -> PluginGroupBuilder {
+/// global volume is 0 (Bevy applies it to every sound it starts). `watch`: changed asset files
+/// are loaded again (`ShellArgs::watch_assets`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn plugins(title: String, size: (u32, u32), vsync: bool, assets: String, native: bool, background: bool, mute: bool, watch: bool) -> PluginGroupBuilder {
     editor_link(
         DefaultPlugins
             .set(WindowPlugin {
@@ -35,7 +37,7 @@ pub(crate) fn plugins(title: String, size: (u32, u32), vsync: bool, dev_assets: 
                 }),
                 ..default()
             })
-            .set(AssetPlugin { file_path: asset_dir(dev_assets), ..default() })
+            .set(AssetPlugin { file_path: assets, watch_for_changes_override: Some(watch), ..default() })
             .set(AudioPlugin { global_volume: GlobalVolume::new(if mute { Volume::Linear(0.0) } else { Volume::Linear(1.0) }), ..default() })
             .set(RenderPlugin {
                 render_creation: if native {
@@ -79,7 +81,7 @@ fn graphics_backends() -> Backends {
 }
 
 /// `assets/` next to the executable when shipped, `dev_assets` during development.
-fn asset_dir(dev_assets: &str) -> String {
+pub fn asset_dir(dev_assets: &str) -> String {
     let beside_exe = std::env::current_exe()
         .ok()
         .and_then(|exe| exe.parent().map(|dir| dir.join("assets")))

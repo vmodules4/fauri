@@ -1,0 +1,12 @@
+[package]
+name = "eng-editor-app"
+description = "The engine's editor on any project, without a game's code: the game's components are listed as its files spell them."
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "eng-editor"
+path = "src/main.rs"
+
+[dependencies]
+eng-editor = { workspace = true }
