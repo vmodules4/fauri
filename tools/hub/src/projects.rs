@@ -1,7 +1,7 @@
 //! The hub's projects: the ones found under the hub's workspace and the ones added by hand
 //! (kept in the user's local app data, `eng-hub/projects.ron`), and opening one: `cargo run` of
-//! its editor package (its `project.ron`'s `editor`, else the engine's `eng-editor-app`) in its
-//! Cargo workspace, with the output's last line as the status.
+//! its editor package - its `project.ron`'s `editor` in the project's Cargo workspace, else the
+//! engine's `eng-editor-app` in the hub's own - with the output's last line as the status.
 
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -62,8 +62,11 @@ pub enum News {
 /// Starts the project's editor; its news come on the returned channel.
 pub fn open(entry: &Entry) -> Result<Receiver<News>, String> {
     let project = entry.project.as_ref().map_err(Clone::clone)?;
-    let workspace = project::workspace_of(&entry.dir).ok_or("the project is in no Cargo workspace")?;
-    let package = project.editor.clone().unwrap_or_else(|| ENGINE_EDITOR.to_owned());
+    // The project's own editor is a package of its workspace; the engine's is one of the hub's.
+    let (package, workspace) = match &project.editor {
+        Some(package) => (package.clone(), project::workspace_of(&entry.dir).ok_or("the project is in no Cargo workspace")?),
+        None => (ENGINE_EDITOR.to_owned(), project::workspace_of(Path::new(env!("CARGO_MANIFEST_DIR"))).ok_or("the hub's workspace is not on this machine")?),
+    };
     let mut child = Command::new("cargo")
         .args(["run", "-p", &package, "--", "--project"])
         .arg(&entry.dir)

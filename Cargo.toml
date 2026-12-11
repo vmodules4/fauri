@@ -1,0 +1,169 @@
+# The engine: a Cargo workspace of its own. It knows no game (tools/check-deps.ps1); the games'
+# workspaces (the repository root, `xr/`) depend on these crates by path.
+[workspace]
+resolver = "2"
+members = [
+    "crates/eng-app-screens",
+    "crates/eng-assets-core",
+    "crates/eng-codec",
+    "crates/eng-content-packs",
+    "crates/eng-content-store",
+    "crates/eng-editor",
+    "crates/eng-graphics-core",
+    "crates/eng-graphics-edges",
+    "crates/eng-graphics-fx",
+    "crates/eng-graphics-native",
+    "crates/eng-input-core",
+    "crates/eng-input-desktop",
+    "crates/eng-module-host",
+    "crates/eng-net-lan",
+    "crates/eng-net-link",
+    "crates/eng-net-room",
+    "crates/eng-online",
+    "crates/eng-online-eos",
+    "crates/eng-physics-avian",
+    "crates/eng-physics-core",
+    "crates/eng-scene",
+    "crates/eng-shell-desktop",
+    "crates/eng-ui-core",
+    "tools/editor",
+    "tools/hub",
+    "tools/pack",
+    "tools/asset-import",
+    "tools/render-bench",
+    "tools/eos-probe-android",
+    "xr/eng-input-xr",
+    "xr/eng-input-xr-meta",
+    "xr/eng-graphics-xr-hands",
+    "xr/eng-graphics-xr",
+    "xr/eng-shell-xr",
+]
+# What a plain `cargo build` here builds: everything but the OpenXR and Android crates, which
+# are built by name (`-p`) or through a game's XR application.
+default-members = [
+    "crates/eng-app-screens",
+    "crates/eng-assets-core",
+    "crates/eng-codec",
+    "crates/eng-content-packs",
+    "crates/eng-content-store",
+    "crates/eng-editor",
+    "crates/eng-graphics-core",
+    "crates/eng-graphics-edges",
+    "crates/eng-graphics-fx",
+    "crates/eng-graphics-native",
+    "crates/eng-input-core",
+    "crates/eng-input-desktop",
+    "crates/eng-module-host",
+    "crates/eng-net-lan",
+    "crates/eng-net-link",
+    "crates/eng-net-room",
+    "crates/eng-online",
+    "crates/eng-online-eos",
+    "crates/eng-physics-avian",
+    "crates/eng-physics-core",
+    "crates/eng-scene",
+    "crates/eng-shell-desktop",
+    "crates/eng-ui-core",
+    "tools/editor",
+    "tools/hub",
+    "tools/pack",
+    "tools/asset-import",
+    "tools/render-bench",
+]
+exclude = ["vendor"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+
+[workspace.dependencies]
+eng-app-screens = { path = "crates/eng-app-screens" }
+eng-assets-core = { path = "crates/eng-assets-core" }
+eng-codec = { path = "crates/eng-codec" }
+eng-content-packs = { path = "crates/eng-content-packs" }
+eng-content-store = { path = "crates/eng-content-store" }
+eng-editor = { path = "crates/eng-editor" }
+eng-graphics-core = { path = "crates/eng-graphics-core" }
+eng-graphics-edges = { path = "crates/eng-graphics-edges" }
+eng-graphics-fx = { path = "crates/eng-graphics-fx" }
+eng-graphics-native = { path = "crates/eng-graphics-native" }
+eng-input-core = { path = "crates/eng-input-core" }
+eng-input-desktop = { path = "crates/eng-input-desktop" }
+eng-module-host = { path = "crates/eng-module-host" }
+eng-net-lan = { path = "crates/eng-net-lan" }
+eng-net-link = { path = "crates/eng-net-link" }
+eng-net-room = { path = "crates/eng-net-room" }
+eng-online = { path = "crates/eng-online" }
+eng-online-eos = { path = "crates/eng-online-eos" }
+eng-physics-avian = { path = "crates/eng-physics-avian" }
+eng-physics-core = { path = "crates/eng-physics-core" }
+eng-scene = { path = "crates/eng-scene" }
+eng-shell-desktop = { path = "crates/eng-shell-desktop" }
+eng-ui-core = { path = "crates/eng-ui-core" }
+eng-graphics-xr = { path = "xr/eng-graphics-xr" }
+eng-graphics-xr-hands = { path = "xr/eng-graphics-xr-hands" }
+eng-input-xr = { path = "xr/eng-input-xr" }
+eng-input-xr-meta = { path = "xr/eng-input-xr-meta" }
+eng-shell-xr = { path = "xr/eng-shell-xr" }
+
+serde = { version = "1", features = ["derive"] }
+ron = "0.12"
+
+# Scenes / prefabs authored in the Jackdaw editor. The engine links only its .bsn parser and
+# prefab resolver (eng-scene); the editor runtime is the desktop shell's `editor` feature. The rc
+# line is the last one on bevy 0.19; Jackdaw 0.20 needs bevy 0.20, which bevy_mod_openxr lacks.
+jackdaw_bsn = "=0.19.0-rc.10"
+jackdaw_prefab = "=0.19.0-rc.10"
+jackdaw_runtime = { version = "=0.19.0-rc.10", default-features = false, features = ["render"] }
+
+# Pinned to 0.19: bevy_mod_openxr 0.6 (Meta Quest / OpenXR) targets bevy 0.19.
+# Only the Bevy subsystems the engine uses, listed one by one. The "3d" collection also brings
+# in start-up and per-frame work with no use here: the system information probe (~140 ms on
+# Windows), gamepads, clipboard, default font, scenes, picking, gizmos, sprites, text,
+# animation, post-processing, anti-aliasing passes and the tonemapping LUTs. A crate that needs
+# more names it itself (the editor: UI and text); an application adds its
+# platform's features (Android, texture formats) in its own workspace.
+bevy = { version = "0.19.1", default-features = false, features = [
+    "default_app",
+    "std",
+    "multi_threaded",
+    "bevy_winit",
+    "bevy_window",
+    "x11",
+    "wayland",
+    "bevy_render",
+    "bevy_core_pipeline",
+    "bevy_pbr",
+    "bevy_light",
+    "bevy_camera",
+    "bevy_color",
+    "bevy_image",
+    "bevy_mesh",
+    "bevy_shader",
+    "bevy_material",
+    "bevy_gltf",
+    "png",
+    "audio",
+] }
+bevy_mod_xr = "0.6"
+bevy_mod_openxr = "0.6"
+
+# Fast-ish debug builds: optimise dependencies, keep our own crates quick to compile.
+[profile.dev]
+# Line numbers for backtraces only (see the repository root's Cargo.toml).
+debug = "line-tables-only"
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+
+# A copy of bevy_mod_openxr 0.6.0 with the changes the native Vulkan renderer (eng-graphics-xr)
+# needs: the acquired swapchain image index, Bevy's own XR cameras kept off, foveation.
+# Cargo applies a patch only from the workspace being built, so an application's workspace
+# (`xr/`) repeats it.
+[patch.crates-io]
+bevy_mod_openxr = { path = "vendor/bevy_mod_openxr" }

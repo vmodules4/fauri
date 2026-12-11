@@ -1,7 +1,6 @@
 [package]
 name = "eng-graphics-xr"
 description = "The native renderer's XR target (eng-graphics-native draws): both eyes in one multiview pass straight into the OpenXR swapchain, eye poses, fixed foveation, sky layer, passthrough, Application SpaceWarp."
-workspace = "../../../xr"
 version.workspace = true
 edition.workspace = true
 

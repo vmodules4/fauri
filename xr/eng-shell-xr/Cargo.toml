@@ -1,7 +1,6 @@
 [package]
 name = "eng-shell-xr"
 description = "XR application shell: OpenXR session, eye-level tracking origin, native renderer from debug flags, XR pointers and hand visuals, passthrough, crash log, orderly quit; the game adds its plugins through a hook."
-workspace = "../../../xr"
 version.workspace = true
 edition.workspace = true
 

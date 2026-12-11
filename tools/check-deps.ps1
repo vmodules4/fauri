@@ -3,7 +3,8 @@
 #   pwsh engine/tools/check-deps.ps1
 #
 # Fails (exit 1) when
-#   (a) a package named eng-* depends on a game's package (m3-*, ac-*; root and xr workspaces), or
+#   (a) a package of the engine's workspace (engine/Cargo.toml) depends on a game's package
+#       (m3-*, ac-*) or on anything by a path outside engine/, or
 #   (b) a file under engine/ (except engine/vendor, target dirs and this script) mentions a game.
 $ErrorActionPreference = 'Stop'
 
@@ -13,17 +14,20 @@ $self = (Resolve-Path $PSCommandPath).Path
 $problems = [System.Collections.Generic.List[string]]::new()
 
 # --- (a) crate dependencies -------------------------------------------------------------
-$manifests = @((Join-Path $root 'Cargo.toml'), (Join-Path $root 'xr\Cargo.toml')) | Where-Object { Test-Path $_ }
+$manifests = @(Join-Path $engine 'Cargo.toml')
 $engCrates = 0
 foreach ($manifest in $manifests) {
     $json = & cargo metadata --format-version 1 --no-deps --manifest-path $manifest
     if ($LASTEXITCODE) { Write-Host "cargo metadata failed for $manifest"; exit 1 }
-    # --no-deps lists the workspace members; every eng-* crate is a member of one of the two
-    # workspaces. Declared dependencies of all kinds (normal, dev, build) are checked by name.
+    # --no-deps lists the workspace members: the whole engine. Declared dependencies of all
+    # kinds (normal, dev, build) are checked by name and, for path ones, by where they point.
     $meta = $json | ConvertFrom-Json
-    foreach ($package in $meta.packages | Where-Object { $_.name -like 'eng-*' }) {
+    foreach ($package in $meta.packages) {
         $engCrates++
-        foreach ($dep in $package.dependencies | Where-Object { $_.name -like 'm3-*' -or $_.name -like 'ac-*' }) {
+        foreach ($dep in $package.dependencies) {
+            $game = $dep.name -like 'm3-*' -or $dep.name -like 'ac-*'
+            $outside = $dep.path -and -not ([string]$dep.path).StartsWith("$engine\", 'OrdinalIgnoreCase')
+            if (-not ($game -or $outside)) { continue }
             $kind = if ($dep.kind) { $dep.kind } else { 'normal' }
             $problems.Add("dependency: $($package.name) -> $($dep.name) ($kind) in $manifest")
         }
@@ -56,8 +60,8 @@ foreach ($file in $files) {
 # --- result -----------------------------------------------------------------------------
 if ($problems.Count) {
     $problems | ForEach-Object { Write-Host $_ }
-    Write-Host "check-deps: FAILED, $($problems.Count) problem(s) ($engCrates eng-* crates, $($files.Count) engine files)"
+    Write-Host "check-deps: FAILED, $($problems.Count) problem(s) ($engCrates engine packages, $($files.Count) engine files)"
     exit 1
 }
-Write-Host "check-deps: OK ($engCrates eng-* crates, $($files.Count) engine files scanned, $($manifests.Count) workspaces)"
+Write-Host "check-deps: OK ($engCrates engine packages, $($files.Count) engine files scanned)"
 exit 0

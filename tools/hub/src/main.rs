@@ -2,7 +2,7 @@
 //! Cargo workspace and the ones added by hand; Open starts the project's editor (`projects`),
 //! the build's and the editor's output show in the status line.
 //!
-//!   cargo run -p eng-hub [-- --root <folder to look for projects in>]
+//!   cargo run --manifest-path engine/Cargo.toml -p eng-hub [-- --root <folder to look for projects in>]
 //!
 //! `--shot <seconds>:<file.png>` (testing): the window off the screen, a screenshot at that time,
 //! then the hub quits.

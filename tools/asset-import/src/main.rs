@@ -9,7 +9,7 @@
 //!   textures, lights, colliders and the game's components; `.anim` clips -> glTF animations;
 //!   a gradient skybox -> a cube map (`unity/`, list section `unity`).
 //!
-//! Usage: `cargo run -p eng-asset-import --release -- <import.ron> <unity project root> <assets dir>`
+//! Usage: `cargo run --manifest-path engine/Cargo.toml -p eng-asset-import --release -- <import.ron> <unity project root> <assets dir>`
 //!
 //! Coordinate conversion: Unity is left-handed (+Z into the screen), Bevy / glTF are
 //! right-handed (+Z out of the screen). Unity imports FBX geometry by negating X; mapping a

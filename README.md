@@ -11,34 +11,40 @@
 Префикс `eng-` временный (меняется одной заменой). Bevy закреплён на 0.19.1: `bevy_mod_openxr`
 0.6 вышел только под него.
 
-## Раскладка и два workspace
+## Раскладка и три workspace
 
 ```
 engine/
-  crates/       крейты без OpenXR (собираются корневым workspace, Cargo.toml в корне репозитория),
-                в том числе нативный рендер eng-graphics-native
-  xr/           крейты OpenXR (собираются XR workspace, xr/Cargo.toml)
-  vendor/       bevy_mod_openxr 0.6.0 с локальными доработками ([patch.crates-io] в xr/Cargo.toml)
+  Cargo.toml    workspace движка: все крейты и инструменты ниже
+  crates/       крейты без OpenXR, в том числе нативный рендер eng-graphics-native
+  xr/           крейты OpenXR
+  vendor/       bevy_mod_openxr 0.6.0 с локальными доработками ([patch.crates-io])
   tools/        hub, editor (редактор на любой проект), pack, asset-import, render-bench, quest/ (сборка APK и замеры), eos-probe-android,
                 check-deps.ps1
   docs/         xr-performance.md — журнал оптимизации рендера на Quest
 ```
 
-Workspace два, и оба собирают крейты и engine, и игры:
+Движок — отдельный Cargo workspace и ни от чего вне `engine/` не зависит (проверяет
+`tools/check-deps.ps1`). Игры берут его крейты как path-зависимости.
 
-* **корневой** (`Cargo.toml`): `engine/crates/*`, `engine/tools/{pack,asset-import,render-bench}` и
-  крейты игры;
-  десктоп-сборка, тесты, инструменты;
-* **XR и Android** (`xr/Cargo.toml`): `engine/xr/*`, проба EOS для Android
-  (`engine/tools/eos-probe-android`), XR-приложение игры и её Android-приложение без XR. Отдельно, потому что OpenXR,
-  Android-тулчейн, `[patch]` на `bevy_mod_openxr` и другой набор фич Bevy (`android-native-activity`,
-  `tonemapping_luts`, `ktx2`…) не должны влиять на десктоп-сборку и её `Cargo.lock`. Участники вне
-  `xr/` указывают `workspace = "<путь к xr>"` в `[package]`. Крейты из `engine/crates`, которые
-  нужны XR (`eng-input-core`, `eng-ui-core`, `eng-graphics-core`…), XR workspace берёт как
-  path-зависимости.
+* **движок** (`engine/Cargo.toml`): `engine/crates/*`, `engine/xr/*`, `engine/tools/*`. Он задаёт
+  версию Bevy и набор его фич, версии Jackdaw и `bevy_mod_openxr`. Обычный `cargo build` в `engine/`
+  собирает всё, кроме OpenXR и Android (`default-members`); их собирают по имени (`-p`).
+  `engine/.cargo/config.toml` направляет сборку в общий `target/` репозитория, чтобы Bevy не
+  собирался дважды (действует при запуске из `engine/`; с `--manifest-path` из корня каталог сборки —
+  `engine/target`);
+* **игры, десктоп** (`Cargo.toml` в корне): крейты игр, их десктоп-приложения, редакторы, инструменты;
+* **игры, XR и Android** (`xr/Cargo.toml`): XR-приложение игры и её Android-приложение без XR.
+  Отдельно, потому что Android-тулчейн и другой набор фич Bevy (`android-native-activity`,
+  `tonemapping_luts`, `ktx2`…) не должны влиять на десктоп-сборку и её `Cargo.lock`.
 
-Новый крейт: `version.workspace = true`, `edition.workspace = true`, запись в `members` и в
-`[workspace.dependencies]` нужного workspace (или обоих).
+Cargo берёт `[patch]`, профили и `Cargo.lock` только из того workspace, который собирается. Поэтому
+`[patch.crates-io]` на `bevy_mod_openxr` повторён в `xr/Cargo.toml`, а версия Bevy в workspace игр
+должна совпадать с версией движка.
+
+Новый крейт движка: `version.workspace = true`, `edition.workspace = true`, запись в `members`
+(и в `default-members`, если он без OpenXR) и в `[workspace.dependencies]` в `engine/Cargo.toml`;
+игре, которой он нужен, — path-запись в `[workspace.dependencies]` её workspace.
 
 ## Крейты по слоям
 
@@ -576,8 +582,8 @@ Bevy, по глубине центра границ меша вдоль взгл
 | 8000 шаров + 24 полупрозрачных слоя | 4,40 мс (медиана) | 2,56 мс |
 
 ```
-cargo build --release -p render-bench                    # Bevy
-cargo build --release -p render-bench --features native  # нативный
+cargo build --release --manifest-path engine/Cargo.toml -p render-bench                    # Bevy
+cargo build --release --manifest-path engine/Cargo.toml -p render-bench --features native  # нативный
 render-bench --count 20000 --layers 0 --segments 12 --moving 0.05 [--orbit] [--profile]
 ```
 
@@ -699,7 +705,7 @@ PC VR переменной (`flags_env`) и читаются при старте
 ### `engine/tools/hub` и `engine/tools/editor` — хаб и редактор
 
 ```
-cargo run -p eng-hub
+cargo run --manifest-path engine/Cargo.toml -p eng-hub
 ```
 
 Хаб находит проекты — папки с `project.ron` (`eng_editor::project`) — в своём workspace и
@@ -720,19 +726,19 @@ F — кадрировать выбранное. Файлы сцен, префа
 ### `engine/tools/pack` — контент-пакеты
 
 ```
-cargo run --release -p eng-pack -- keygen <pack.key> <pack.pub>
-cargo run --release -p eng-pack -- build <каталог> <пакет> --name <имя> --version <N> --key <pack.key> [--requires <N>]
-cargo run --release -p eng-pack -- serve <пакет> [порт]          # TCP-сервер, по умолчанию :47332
-cargo run --release -p eng-pack -- verify <пакет> --pub <pack.pub>
-cargo run --release -p eng-pack -- prune <кэш> --pub <pack.pub> [--keep 2]
-cargo run --release -p eng-pack -- fetch https://... <кэш> --pub <pack.pub>
+cargo run --release --manifest-path engine/Cargo.toml -p eng-pack -- keygen <pack.key> <pack.pub>
+cargo run --release --manifest-path engine/Cargo.toml -p eng-pack -- build <каталог> <пакет> --name <имя> --version <N> --key <pack.key> [--requires <N>]
+cargo run --release --manifest-path engine/Cargo.toml -p eng-pack -- serve <пакет> [порт]          # TCP-сервер, по умолчанию :47332
+cargo run --release --manifest-path engine/Cargo.toml -p eng-pack -- verify <пакет> --pub <pack.pub>
+cargo run --release --manifest-path engine/Cargo.toml -p eng-pack -- prune <кэш> --pub <pack.pub> [--keep 2]
+cargo run --release --manifest-path engine/Cargo.toml -p eng-pack -- fetch https://... <кэш> --pub <pack.pub>
 ```
 
 ### `engine/tools/asset-import` — арт из Unity-проекта
 
 ```
-cargo run --release -p eng-asset-import -- <import.ron> <Unity-проект> <каталог ассетов>
-cargo run --release -p eng-asset-import --bin hand -- <Unity-проект> [каталог] [--dump]
+cargo run --release --manifest-path engine/Cargo.toml -p eng-asset-import -- <import.ron> <Unity-проект> <каталог ассетов>
+cargo run --release --manifest-path engine/Cargo.toml -p eng-asset-import --bin hand -- <Unity-проект> [каталог] [--dump]
 ```
 
 FBX → `.glb` (по файлу на узел и слот материала, список — в `<ассеты>/models/MANIFEST.txt`),
