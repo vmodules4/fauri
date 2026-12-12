@@ -9,13 +9,14 @@
 //!     shader: "shaders/glow.wgsl",
 //!     blend: Add,
 //!     cull: None,
-//!     params: [glam::Vec4 { x: 1.0, y: 0.8, z: 0.2, w: 1.0 }],
+//!     params: map[("color", [1.0, 0.8, 0.2, 1.0]), ("speed", [3.0])],
 //!     texture0: "textures/noise.png",
 //! }
 //! ```
 
 use bevy::mesh::MeshVertexBufferLayoutRef;
 use bevy::pbr::{MaterialPipeline, MaterialPipelineKey};
+use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 use bevy::render::render_resource::{AsBindGroup, AsBindGroupShaderType, Face, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError};
 use bevy::render::texture::GpuImage;
@@ -62,8 +63,13 @@ pub struct ShaderMaterial {
     pub depth_write: bool,
     /// Among translucent draws at the same distance, a larger order draws later.
     pub order: f32,
-    /// The shader's `struct Material`, a vector at a time (at most [`MAX_PARAMS`]).
-    pub params: Vec<Vec4>,
+    /// Values of the shader's parameter struct (binding 0) by member name: one number for a
+    /// scalar, two to four for a vector. Members without a value are zero.
+    pub params: HashMap<String, Vec<f32>>,
+    /// `params` laid out as the shader reads them (`params::pack`, kept up to date by
+    /// `pack_params` when the material or its shader changes).
+    #[reflect(ignore)]
+    pub block: [Vec4; MAX_PARAMS],
     #[texture(1)]
     #[sampler(2)]
     pub texture0: Option<Handle<Image>>,
@@ -86,7 +92,8 @@ impl Default for ShaderMaterial {
             cull: MaterialCull::Back,
             depth_write: true,
             order: 0.0,
-            params: Vec::new(),
+            params: HashMap::default(),
+            block: [Vec4::ZERO; MAX_PARAMS],
             texture0: None,
             texture1: None,
             texture2: None,
@@ -96,15 +103,6 @@ impl Default for ShaderMaterial {
 }
 
 impl ShaderMaterial {
-    /// The parameters as the shader reads them: [`MAX_PARAMS`] vectors, unset ones zero.
-    pub fn block(&self) -> [Vec4; MAX_PARAMS] {
-        let mut block = [Vec4::ZERO; MAX_PARAMS];
-        for (slot, value) in block.iter_mut().zip(&self.params) {
-            *slot = *value;
-        }
-        block
-    }
-
     pub fn textures(&self) -> [Option<&Handle<Image>>; 4] {
         [self.texture0.as_ref(), self.texture1.as_ref(), self.texture2.as_ref(), self.texture3.as_ref()]
     }
@@ -118,7 +116,7 @@ pub struct ParamsBlock {
 
 impl AsBindGroupShaderType<ParamsBlock> for ShaderMaterial {
     fn as_bind_group_shader_type(&self, _: &RenderAssets<GpuImage>) -> ParamsBlock {
-        ParamsBlock { values: self.block() }
+        ParamsBlock { values: self.block }
     }
 }
 

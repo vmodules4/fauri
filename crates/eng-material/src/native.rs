@@ -9,7 +9,7 @@ pub(crate) fn desc() -> NativeMaterialDesc<ShaderMaterial> {
     NativeMaterialDesc {
         shader: NativeShader::PerMaterial(|material| material.shader.id()),
         skinned: false,
-        uniform: |material| param_bytes(&material.block()),
+        uniform: |material| param_bytes(&material.block),
         textures: |material| material.textures().map(|texture| texture.map(Handle::id)),
         state,
     }

@@ -9,8 +9,9 @@ use naga_oil::compose::{ComposableModuleDescriptor, Composer, NagaModuleDescript
 
 const ENG_API: &str = include_str!("shaders/eng_api.wgsl");
 
-/// The bind group of the material's parameters in the native renderer.
-const MATERIAL_BIND_GROUP: u32 = 2;
+/// The bind group of the material's parameters in the native renderer (what
+/// `#{MATERIAL_BIND_GROUP}` is in a composed module).
+pub const MATERIAL_BIND_GROUP: u32 = 2;
 
 /// The composed module of a material shader (`path` names it in errors), or the composer's
 /// message.

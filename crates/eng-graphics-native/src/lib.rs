@@ -58,7 +58,7 @@ use bevy::render::{ExtractSchedule, RenderApp};
 pub use custom::{CustomShader, CustomShaders, CustomState, NO_TEXTURES, NativeMaterialApp, NativeMaterialDesc, NativeShader, TEXTURE_SLOTS, Textures, std140};
 pub use extract::{NativeView, VertexLitMaterials};
 pub use material::{Blend, Cull};
-pub use material_shader::{compose_material_shader, validate_material_shader};
+pub use material_shader::{MATERIAL_BIND_GROUP, compose_material_shader, validate_material_shader};
 pub use shaders::validate_custom_shader;
 pub use window::NativeWindowPlugin;
 

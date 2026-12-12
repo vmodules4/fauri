@@ -185,7 +185,7 @@ impl Importer<'_> {
         } else if let Some(map) = self.config.shaders.iter().find(|map| map.shader == unity.shader) {
             let text = custom_material::write(&unity, map, &mut self.textures)?;
             self.writer.write(&file, &text)?;
-            MaterialRef::Custom(map.material.clone(), file.clone())
+            MaterialRef::Custom(custom_material::MATERIAL.to_owned(), file.clone())
         } else {
             return Err(format!("{}: shader {:?} is neither URP Lit / Unlit nor mapped in `shaders`", unity.source, unity.shader));
         };

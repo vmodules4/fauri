@@ -6,9 +6,6 @@ eng_material::ShaderMaterial {
     cull: None,
     depth_write: false,
     order: 2.0,
-    params: [
-        glam::Vec4 { x: 1.0, y: 0.5, z: 0.25, w: 1.0 },
-        glam::Vec4 { x: 3.0, y: 0.0, z: 0.0, w: 0.0 },
-    ],
+    params: map[("color", [1.0, 0.5, 0.25, 1.0]), ("speed", [3.0])],
     texture1: "textures/noise.png",
 }

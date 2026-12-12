@@ -3202,6 +3202,7 @@ dependencies = [
  "bevy",
  "eng-graphics-native",
  "eng-scene",
+ "naga",
 ]
 
 [[package]]

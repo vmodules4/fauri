@@ -11,6 +11,8 @@
 
 mod material;
 mod native;
+mod pack;
+pub mod params;
 mod pipeline;
 
 use bevy::asset::ReflectHandle;
@@ -46,11 +48,13 @@ impl Plugin for ShaderMaterialPlugin {
             // A material file names its shader by path.
             .register_type::<Handle<Shader>>()
             .register_type_data::<Handle<Shader>, ReflectHandle>()
+            .register_type::<bevy::platform::collections::HashMap<String, Vec<f32>>>()
             .register_type::<MaterialBlend>()
             .register_type::<MaterialCull>()
             .add_native_material(native::desc())
             .add_scene_material::<ShaderMaterial>()
-            .add_systems(PostUpdate, pipeline::translucent_casts_no_shadow);
+            .init_resource::<pack::Layouts>()
+            .add_systems(PostUpdate, (pack::pack_params, pipeline::translucent_casts_no_shadow));
     }
 }
 

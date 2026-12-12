@@ -19,14 +19,20 @@
 //!         (when: Layer(8), insert: ["my_game::Interactive"]),
 //!         (when: Name("Spawn"), insert: ["my_game::SpawnPoint"]),
 //!     ],
-//!     // Materials of custom shaders -> the game's material type, field by field.
+//!     // Materials of custom shaders -> `eng_material::ShaderMaterial` files: the game's shader
+//!     // file (on the engine's shader API), the pipeline state (`blend`: Opaque | Mask | Blend |
+//!     // Add, `cull`: Back | Front | None, `depth_write`; left out: the defaults), texture slots
+//!     // and parameters named as in the shader's parameter struct.
 //!     shaders: [
-//!         (shader: "My/Ramp Lit", material: "my_game::RampLit", fields: [
-//!             (field: "ramp", from: Texture("_Ramp")),
+//!         (shader: "My/Ramp Lit", wgsl: "shaders/ramp_lit.wgsl", fields: [
+//!             (field: "texture0", from: Texture("_Ramp")),
 //!             (field: "light_direction", from: Direction("_Light_Direction")),
 //!             (field: "tint", from: Color("_Tint")),
 //!             (field: "strength", from: Float("_Strength")),
 //!             (field: "params", from: Vector("_Params")),
+//!         ]),
+//!         (shader: "My/Glow", wgsl: "shaders/glow.wgsl", blend: Some("Add"), cull: Some("None"), depth_write: Some(false), fields: [
+//!             (field: "color", from: Color("_Color")),
 //!         ]),
 //!     ],
 //!     // A scene whose skybox uses this shader gets it baked into a cube map.
@@ -90,8 +96,14 @@ pub enum When {
 pub struct ShaderMap {
     /// The name the `.shader` file declares.
     pub shader: String,
-    /// Type path of the game's material asset.
-    pub material: String,
+    /// The shader file (asset path) that draws it.
+    pub wgsl: String,
+    #[serde(default)]
+    pub blend: Option<String>,
+    #[serde(default)]
+    pub cull: Option<String>,
+    #[serde(default)]
+    pub depth_write: Option<bool>,
     pub fields: Vec<FieldMap>,
 }
 
@@ -104,14 +116,16 @@ pub struct FieldMap {
 /// A material property and how it is written.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub enum Property {
-    /// A converted texture's asset path (`Handle<Image>`); left out when none is assigned.
+    /// A converted texture's asset path, into a slot (`texture0`..`texture3`); left out when
+    /// none is assigned.
     Texture(String),
+    /// One number.
     Float(String),
-    /// Linear `LinearRgba` from Unity's sRGB colour (HDR allowed).
+    /// Linear RGBA from Unity's sRGB colour (HDR allowed).
     Color(String),
-    /// The vector as it is (`Vec4`).
+    /// The vector as it is (four numbers).
     Vector(String),
-    /// x, y, z of the vector as a Bevy-space direction (`Vec3`, z negated).
+    /// x, y, z of the vector as a Bevy-space direction (three numbers, z negated).
     Direction(String),
 }
 

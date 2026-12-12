@@ -1,4 +1,5 @@
-//! A material file loads as a `ShaderMaterial`: shader path, state, parameters, texture slots.
+//! A material file loads as a `ShaderMaterial`: shader path, state, parameters by name (laid
+//! out by the shader), texture slots.
 
 use bevy::asset::ReflectHandle;
 use bevy::prelude::*;
@@ -18,6 +19,7 @@ fn material_file_loads() {
         .register_type_data::<Handle<Shader>, ReflectHandle>()
         .register_type::<Handle<Image>>()
         .register_type_data::<Handle<Image>, ReflectHandle>()
+        .register_type::<bevy::platform::collections::HashMap<String, Vec<f32>>>()
         .register_type::<MaterialBlend>()
         .register_type::<MaterialCull>()
         .add_scene_material::<ShaderMaterial>();
@@ -33,9 +35,14 @@ fn material_file_loads() {
     let material = materials.get(&handle).expect("the material file loads");
     assert_eq!(material.shader.path().map(|path| path.to_string()).as_deref(), Some("shaders/glow.wgsl"));
     assert_eq!((material.blend, material.cull, material.depth_write, material.order), (MaterialBlend::Add, MaterialCull::None, false, 2.0));
-    assert_eq!(material.params, vec![Vec4::new(1.0, 0.5, 0.25, 1.0), Vec4::new(3.0, 0.0, 0.0, 0.0)]);
-    assert_eq!(material.block()[1], Vec4::new(3.0, 0.0, 0.0, 0.0));
-    assert_eq!(material.block()[2], Vec4::ZERO);
+    assert_eq!(material.params.get("color"), Some(&vec![1.0, 0.5, 0.25, 1.0]));
+    assert_eq!(material.params.get("speed"), Some(&vec![3.0]));
+    // Laid out by the shader's parameter struct.
+    let source = std::fs::read_to_string(format!("{}/tests/assets/shaders/glow.wgsl", env!("CARGO_MANIFEST_DIR"))).expect("shader");
+    let members = eng_material::params::members(&source, "glow.wgsl").expect("compiles");
+    let (block, problems) = eng_material::params::pack(&members, &material.params);
+    assert!(problems.is_empty(), "{problems:?}");
+    assert_eq!((block[0], block[1]), (Vec4::new(1.0, 0.5, 0.25, 1.0), Vec4::new(3.0, 0.0, 0.0, 0.0)));
     assert!(material.texture0.is_none());
     assert_eq!(material.texture1.as_ref().and_then(|texture| texture.path()).map(|path| path.to_string()).as_deref(), Some("textures/noise.png"));
 }

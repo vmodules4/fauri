@@ -600,12 +600,13 @@ render-bench --count 20000 --layers 0 --segments 12 --moving 0.05 [--orbit] [--p
 
 ## Shader API: один шейдер для двух рендереров
 
-Цель и этапы — `docs/unified-shaders-plan.md`. Сделаны этапы 0–3: API, проверка, что один файл
+Цель и этапы — `docs/unified-shaders-plan.md`. Сделаны этапы 0–4: API, проверка, что один файл
 собирается обоими путями, нативный рендерер, который рисует такие шейдеры (из файлов, с
-перезагрузкой), материал `eng_material::ShaderMaterial`, и свои материалы игры переведены на
-один файл шейдера. Тип материала игры тоже может писать шейдер на API: `vertex_shader` и
-`fragment_shader` — один файл, в `Material::specialize` — `eng_material::api_defs`, в
-`NativeMaterialDesc` — `NativeShader::Asset` с тем же путём.
+перезагрузкой), материал `eng_material::ShaderMaterial` — данные с параметрами по именам, и
+свои материалы игры стали такими файлами (типов материалов у игры больше нет). Новый материал —
+это `.wgsl` и `.bsn`, без сборки. Тип материала со своим Rust-кодом тоже может писать шейдер
+на API: `vertex_shader` и `fragment_shader` — один файл, в `Material::specialize` —
+`eng_material::api_defs`, в `NativeMaterialDesc` — `NativeShader::Asset` с тем же путём.
 
 **Материал.** `ShaderMaterial` — один тип на любой шейдер API: шейдер — поле материала, а не
 типа (в Bevy шейдер входит в ключ конвейера, `Material::specialize` ставит его вершинным и
@@ -620,13 +621,20 @@ eng_material::ShaderMaterial {
     cull: None,              // Back | Front | None
     depth_write: false,
     order: 0.0,              // порядок среди полупрозрачных на одном месте
-    params: [glam::Vec4 { x: 1.0, y: 0.8, z: 0.2, w: 1.0 }],
+    params: map[
+        ("color", [1.0, 0.8, 0.2, 1.0]),
+        ("speed", [3.0]),
+    ],
     texture0: "textures/noise.png",   // texture0..texture3
 }
 ```
 
-`params` — вектора блока `struct Material` по порядку (до 16, 256 байт; незаданные — нули);
-параметры по именам — этап 4. `ShaderMaterialPlugin` регистрирует его в обоих рендерерах и в
+`params` — значения полей структуры параметров шейдера (uniform в `@binding(0)` группы
+материала, до 256 байт) по именам: одно число для скаляра (`f32`, `i32`, `u32`), два–четыре для
+вектора; незаданные — нули. Имена, типы и смещения движок берёт из шейдера (naga, модуль,
+собранный как для нативного рендерера: `eng_material::params::members`) и раскладывает значения
+в блок (`params::pack`), заново при правке материала или шейдера; имя, которого нет в шейдере,
+или не то число значений — предупреждение в логе. `ShaderMaterialPlugin` регистрирует его в обоих рендерерах и в
 загрузчике сцен; `eng-editor` подключает его сам, так что такие материалы видны в общем редакторе
 без кода игры. Непрозрачный и с маской материал попадает в depth prepass и отбрасывает тени —
 шейдерами Bevy, по мешу как он есть (шейдер, двигающий вершины, отбросит тень исходной формы;
@@ -853,9 +861,10 @@ rotation_degrees, vertical_offset, saturation))`. Координаты: Unity л
 * материалы URP Lit / Simple Lit / Unlit → `StandardMaterial` (`materials/*.bsn`): base map ×
   цвет (sRGB), тайлинг, metallic, `1 - smoothness`, эмиссия (карта × HDR-цвет), alpha clip /
   blend / premultiply / add / multiply, `Cull Off` → двусторонний. Материалы своих шейдеров —
-  в тип материала игры по таблице полей списка (`shaders`: текстура, число, цвет → линейный,
-  вектор, направление → оси Bevy); файл `// jackdaw asset <тип>`, тип регистрирует игра
-  (`eng_scene::SceneMaterialApp::add_scene_material`);
+  в `eng_material::ShaderMaterial` по таблице списка (`shaders`: файл шейдера игры на API,
+  `blend` / `cull` / `depth_write`, поля: текстура → слот `texture0`..`texture3`, число, цвет →
+  линейный, вектор, направление → оси Bevy → параметр по имени из структуры шейдера); кода игры
+  для них не нужно;
 * текстуры — по мере надобности материалам, `textures/<имя>.png`: размер не больше
   `maxTextureSize` импорта Unity (сначала переопределение Standalone) и `max_texture_size`
   списка (Lanczos-3); рядом Bevy-`.meta` с настройками Unity: sRGB или линейные данные, wrap,
