@@ -44,6 +44,9 @@ pub struct SceneFrame {
     pub camera: Option<(Mat4, f32, f32)>,
     /// Seconds since start, wrapped as Bevy's `globals.time` (shaders' `eng::time()`).
     pub time: f32,
+    /// The scene's depth is drawn for the materials (`depth_pass`): the view's camera has
+    /// `DepthPrepass`, as in Bevy's renderer.
+    pub scene_depth: bool,
     pub captured: Captured,
 }
 
@@ -132,6 +135,9 @@ pub fn capture_assets(
     }
 }
 
+/// The view's camera wants the scene's depth.
+type DepthView = (With<NativeView>, With<bevy::core_pipeline::prepass::DepthPrepass>);
+
 /// Render world, `ExtractSchedule`: the frame's lights, sky and camera. Runs before the
 /// custom materials' and skinned meshes' extraction (which append to the cleared lists).
 #[allow(clippy::too_many_arguments)]
@@ -145,8 +151,10 @@ pub fn extract_frame(
     ambient: Extract<Option<Res<GlobalAmbientLight>>>,
     clear: Extract<Option<Res<ClearColor>>>,
     time: Extract<Res<Time>>,
+    depth: Extract<Query<(), DepthView>>,
 ) {
     frame.time = time.elapsed_secs_wrapped();
+    frame.scene_depth = !depth.is_empty();
     // Appended: what the renderer could not take yet (no session) waits for it.
     let new = std::mem::take(&mut *queue.0.lock().unwrap());
     frame.captured.meshes.extend(new.meshes);

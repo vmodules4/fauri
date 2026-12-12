@@ -28,6 +28,7 @@ pub mod batch;
 pub mod cache;
 pub mod convert;
 pub mod cull;
+pub mod depth_pass;
 mod custom;
 pub mod customs;
 pub mod draw;

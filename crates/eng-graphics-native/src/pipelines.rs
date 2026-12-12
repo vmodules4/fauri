@@ -11,7 +11,7 @@ use crate::material::{Blend, Cull, PipelineKey, PushConstants};
 use crate::shaders::{SKY, standard};
 use crate::spirv::{modules, modules_with};
 
-const ENTRY_VERTEX: &CStr = c"vertex";
+pub(crate) const ENTRY_VERTEX: &CStr = c"vertex";
 pub const ENTRY_FRAGMENT: &CStr = c"fragment";
 /// `standard.wgsl`'s variant with `discard`, for `AlphaMode::Mask`.
 const ENTRY_MASKED: &CStr = c"fragment_masked";
@@ -56,14 +56,14 @@ pub struct Pipelines {
     /// Custom materials' texture slots (`custom::TEXTURE_SLOTS` of texture + sampler).
     pub textures_layout: vk::DescriptorSetLayout,
     pub layout: vk::PipelineLayout,
-    standard: [vk::ShaderModule; 2],
+    pub(crate) standard: [vk::ShaderModule; 2],
     masked: [vk::ShaderModule; 2],
     opaque: [vk::ShaderModule; 2],
     pub sky: vk::Pipeline,
     by_key: HashMap<PipelineKey, vk::Pipeline>,
     pub render_pass: vk::RenderPass,
     pub samples: vk::SampleCountFlags,
-    cache: vk::PipelineCache,
+    pub(crate) cache: vk::PipelineCache,
     /// What the standard shaders were made with (for their skinned variant).
     pub f16: bool,
     pub lighting: u32,
@@ -160,40 +160,11 @@ impl Pipelines {
             vk::PipelineShaderStageCreateInfo::default().stage(vk::ShaderStageFlags::VERTEX).module(modules[0]).name(ENTRY_VERTEX),
             vk::PipelineShaderStageCreateInfo::default().stage(vk::ShaderStageFlags::FRAGMENT).module(modules[1]).name(fragment),
         ];
-        let buffers = [
-            vk::VertexInputBindingDescription::default().binding(0).stride(size_of::<Vertex>() as u32),
-            vk::VertexInputBindingDescription::default().binding(1).stride(size_of::<SkinVertex>() as u32),
-        ];
-        let instanced_buffers = [
-            buffers[0],
-            vk::VertexInputBindingDescription::default().binding(INSTANCE_BINDING).stride(64).input_rate(vk::VertexInputRate::INSTANCE),
-        ];
-        let attribute = |location: u32, binding: u32, format: vk::Format, offset: u32| {
-            vk::VertexInputAttributeDescription::default().location(location).binding(binding).format(format).offset(offset)
-        };
-        let attributes = [
-            attribute(0, 0, vk::Format::R32G32B32_SFLOAT, 0),
-            attribute(1, 0, vk::Format::R32G32B32_SFLOAT, 12),
-            attribute(2, 0, vk::Format::R32G32_SFLOAT, 24),
-            attribute(3, 1, vk::Format::R16G16B16A16_UINT, 0),
-            attribute(4, 1, vk::Format::R32G32B32A32_SFLOAT, 8),
-        ];
-        let mut instanced_attributes = attributes[..3].to_vec();
-        instanced_attributes.extend((0..4).map(|column| attribute(5 + column, INSTANCE_BINDING, vk::Format::R32G32B32A32_SFLOAT, column * 16)));
-        let input = match vertices {
-            Vertices::None => vk::PipelineVertexInputStateCreateInfo::default(),
-            Vertices::Standard => vk::PipelineVertexInputStateCreateInfo::default().vertex_binding_descriptions(&buffers[..1]).vertex_attribute_descriptions(&attributes[..3]),
-            Vertices::Skinned => vk::PipelineVertexInputStateCreateInfo::default().vertex_binding_descriptions(&buffers).vertex_attribute_descriptions(&attributes),
-            Vertices::Instanced => vk::PipelineVertexInputStateCreateInfo::default().vertex_binding_descriptions(&instanced_buffers).vertex_attribute_descriptions(&instanced_attributes),
-        };
+        let (buffers, attributes) = vertex_input(vertices);
+        let input = vk::PipelineVertexInputStateCreateInfo::default().vertex_binding_descriptions(&buffers).vertex_attribute_descriptions(&attributes);
         let assembly = vk::PipelineInputAssemblyStateCreateInfo::default().topology(vk::PrimitiveTopology::TRIANGLE_LIST);
         let viewport = vk::PipelineViewportStateCreateInfo::default().viewport_count(1).scissor_count(1);
-        let cull_mode = match state.cull {
-            Cull::Back => vk::CullModeFlags::BACK,
-            Cull::Front => vk::CullModeFlags::FRONT,
-            Cull::None => vk::CullModeFlags::NONE,
-        };
-        let mut raster = vk::PipelineRasterizationStateCreateInfo::default().cull_mode(cull_mode).front_face(vk::FrontFace::COUNTER_CLOCKWISE).line_width(1.0);
+        let mut raster = vk::PipelineRasterizationStateCreateInfo::default().cull_mode(cull_mode(state.cull)).front_face(vk::FrontFace::COUNTER_CLOCKWISE).line_width(1.0);
         if state.depth_bias != 0 && self.float_depth {
             raster = raster.depth_bias_enable(true).depth_bias_constant_factor(state.depth_bias as f32);
         }
@@ -227,6 +198,41 @@ impl Pipelines {
         let pipeline = unsafe { device.create_graphics_pipelines(self.cache, &[info], None).expect("pipeline")[0] };
         crate::spirv::PIPELINE_MICROS.fetch_add(started.elapsed().as_micros() as u64, std::sync::atomic::Ordering::Relaxed);
         pipeline
+    }
+}
+
+pub(crate) fn cull_mode(cull: Cull) -> vk::CullModeFlags {
+    match cull {
+        Cull::Back => vk::CullModeFlags::BACK,
+        Cull::Front => vk::CullModeFlags::FRONT,
+        Cull::None => vk::CullModeFlags::NONE,
+    }
+}
+
+/// The vertex buffers and attributes `vertices` reads.
+pub(crate) fn vertex_input(vertices: Vertices) -> (Vec<vk::VertexInputBindingDescription>, Vec<vk::VertexInputAttributeDescription>) {
+    let standard = vk::VertexInputBindingDescription::default().binding(0).stride(size_of::<Vertex>() as u32);
+    let skin = vk::VertexInputBindingDescription::default().binding(1).stride(size_of::<SkinVertex>() as u32);
+    let instance = vk::VertexInputBindingDescription::default().binding(INSTANCE_BINDING).stride(64).input_rate(vk::VertexInputRate::INSTANCE);
+    let attribute = |location: u32, binding: u32, format: vk::Format, offset: u32| vk::VertexInputAttributeDescription::default().location(location).binding(binding).format(format).offset(offset);
+    let base = vec![
+        attribute(0, 0, vk::Format::R32G32B32_SFLOAT, 0),
+        attribute(1, 0, vk::Format::R32G32B32_SFLOAT, 12),
+        attribute(2, 0, vk::Format::R32G32_SFLOAT, 24),
+    ];
+    match vertices {
+        Vertices::None => (Vec::new(), Vec::new()),
+        Vertices::Standard => (vec![standard], base),
+        Vertices::Skinned => {
+            let mut attributes = base;
+            attributes.extend([attribute(3, 1, vk::Format::R16G16B16A16_UINT, 0), attribute(4, 1, vk::Format::R32G32B32A32_SFLOAT, 8)]);
+            (vec![standard, skin], attributes)
+        }
+        Vertices::Instanced => {
+            let mut attributes = base;
+            attributes.extend((0..4).map(|column| attribute(5 + column, INSTANCE_BINDING, vk::Format::R32G32B32A32_SFLOAT, column * 16)));
+            (vec![standard, instance], attributes)
+        }
     }
 }
 

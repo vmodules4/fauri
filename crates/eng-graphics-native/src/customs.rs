@@ -41,6 +41,10 @@ pub struct Customs {
     cursor: u64,
     modules: HashMap<usize, Compiled>,
     pipelines: HashMap<(usize, Blend, Cull, bool, bool), vk::Pipeline>,
+    /// Depth-only pipelines (`depth_pass`), by shader and culling.
+    depth_pipelines: HashMap<(usize, Cull), vk::Pipeline>,
+    /// The shaders are compiled with the scene's depth (`ENG_SCENE_DEPTH`).
+    scene_depth: bool,
     /// Replaced pipelines and modules, with the frame they were replaced in: destroyed once no
     /// frame in flight can use them.
     retired: Vec<(u64, Retired)>,
@@ -52,12 +56,13 @@ pub struct Customs {
 impl Customs {
     pub fn new(gpu: &mut Gpu, frame_layout: vk::DescriptorSetLayout, texture_layout: vk::DescriptorSetLayout, slots_layout: vk::DescriptorSetLayout) -> Self {
         let dynamic = vk::DescriptorType::UNIFORM_BUFFER_DYNAMIC;
-        let custom_layout = set_layout(&gpu.device, &[dynamic, dynamic]);
+        // The material's uniform, the joints, the scene's depth (`depth_pass`).
+        let custom_layout = set_layout(&gpu.device, &[dynamic, dynamic, vk::DescriptorType::SAMPLED_IMAGE]);
         let layout = pipeline_layout(&gpu.device, &[frame_layout, texture_layout, custom_layout]);
         let material_layout = pipeline_layout(&gpu.device, &[frame_layout, slots_layout, custom_layout]);
         let ring = gpu.buffer(SLOTS * SLOT_SIZE, vk::BufferUsageFlags::UNIFORM_BUFFER, MemoryLocation::CpuToGpu, "custom uniforms");
         let set = unsafe {
-            let sizes = [vk::DescriptorPoolSize { ty: dynamic, descriptor_count: 2 }];
+            let sizes = [vk::DescriptorPoolSize { ty: dynamic, descriptor_count: 2 }, vk::DescriptorPoolSize { ty: vk::DescriptorType::SAMPLED_IMAGE, descriptor_count: 1 }];
             let pool = gpu.device.create_descriptor_pool(&vk::DescriptorPoolCreateInfo::default().max_sets(1).pool_sizes(&sizes), None).expect("custom pool");
             let layouts = [custom_layout];
             let set = gpu.device.allocate_descriptor_sets(&vk::DescriptorSetAllocateInfo::default().descriptor_pool(pool).set_layouts(&layouts)).expect("custom set")[0];
@@ -76,6 +81,8 @@ impl Customs {
             cursor: 0,
             modules: HashMap::new(),
             pipelines: HashMap::new(),
+            depth_pipelines: HashMap::new(),
+            scene_depth: false,
             retired: Vec::new(),
             frame: 0,
             skinned: SkinnedPipelines::default(),
@@ -126,6 +133,54 @@ impl Customs {
         (self.slot * SLOT_SIZE) as u32
     }
 
+    /// The scene's depth (`depth_pass`) for the shaders that read it.
+    pub fn bind_scene_depth(&self, gpu: &Gpu, view: vk::ImageView) {
+        let image = [vk::DescriptorImageInfo::default().image_view(view).image_layout(vk::ImageLayout::DEPTH_STENCIL_READ_ONLY_OPTIMAL)];
+        let write = vk::WriteDescriptorSet::default().dst_set(self.set).dst_binding(2).descriptor_type(vk::DescriptorType::SAMPLED_IMAGE).image_info(&image);
+        unsafe { gpu.device.update_descriptor_sets(&[write], &[]) };
+    }
+
+    /// Whether the shaders get the scene's depth: when it changes, every shader is compiled
+    /// again (with or without `ENG_SCENE_DEPTH`).
+    pub fn set_scene_depth(&mut self, on: bool) {
+        if self.scene_depth == on {
+            return;
+        }
+        self.scene_depth = on;
+        let shaders: Vec<usize> = self.modules.keys().copied().collect();
+        for shader in shaders {
+            self.retire_pipelines(shader);
+            if let Some(Compiled { modules: Some(modules), .. }) = self.modules.remove(&shader) {
+                self.retired.push((self.frame, Retired::Modules(modules)));
+            }
+        }
+    }
+
+    /// The depth-only pipeline of `shader` (opaque, not skinned) culled `cull`, for `depth`'s
+    /// pass; `None` until the shader compiles.
+    pub fn depth_pipeline(&mut self, gpu: &Gpu, pipelines: &Pipelines, depth: vk::RenderPass, shader: usize, cull: Cull) -> Option<vk::Pipeline> {
+        if let Some(&pipeline) = self.depth_pipelines.get(&(shader, cull)) {
+            return Some(pipeline);
+        }
+        let vertex = self.modules.get(&shader)?.modules?[0];
+        let pipeline = unsafe { pipelines.build_depth(&gpu.device, depth, self.material_layout, vertex, Vertices::Standard, cull) };
+        self.depth_pipelines.insert((shader, cull), pipeline);
+        Some(pipeline)
+    }
+
+    fn retire_pipelines(&mut self, shader: usize) {
+        let stale: Vec<_> = self.pipelines.keys().filter(|key| key.0 == shader).copied().collect();
+        for key in stale {
+            let pipeline = self.pipelines.remove(&key).expect("listed");
+            self.retired.push((self.frame, Retired::Pipeline(pipeline)));
+        }
+        let stale: Vec<_> = self.depth_pipelines.keys().filter(|key| key.0 == shader).copied().collect();
+        for key in stale {
+            let pipeline = self.depth_pipelines.remove(&key).expect("listed");
+            self.retired.push((self.frame, Retired::Pipeline(pipeline)));
+        }
+    }
+
     /// The pipeline of `shader` in `state`; `None` while its text is loading or until it first
     /// compiles. New text is compiled when it arrives; if it fails, the message goes to the log
     /// and the previous pipelines keep drawing.
@@ -149,16 +204,12 @@ impl Customs {
 
     fn compile(&mut self, gpu: &Gpu, shader: usize, source: &str, entry: &CustomShader) {
         let (name, version) = (&entry.name, entry.version);
-        let compiled = custom_module(source, entry.skinned, name).and_then(|module| unsafe { try_modules(&gpu.device, &module) });
+        let compiled = custom_module(source, entry.skinned, name, self.scene_depth).and_then(|module| unsafe { try_modules(&gpu.device, &module) });
         let previous = self.modules.get(&shader).and_then(|compiled| compiled.modules);
         let modules = match compiled {
             Ok(modules) => {
                 // Pipelines of the old text go; they are built again from the new.
-                let stale: Vec<_> = self.pipelines.keys().filter(|key| key.0 == shader).copied().collect();
-                for key in stale {
-                    let pipeline = self.pipelines.remove(&key).expect("listed");
-                    self.retired.push((self.frame, Retired::Pipeline(pipeline)));
-                }
+                self.retire_pipelines(shader);
                 self.retired.extend(previous.map(|old| (self.frame, Retired::Modules(old))));
                 if version > 1 {
                     bevy::log::info!("{name}: changed, compiled again");

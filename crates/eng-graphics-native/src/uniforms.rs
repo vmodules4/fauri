@@ -30,7 +30,7 @@ pub struct FrameUniforms {
     /// Where the eyes look (xyz, unit; between both): translucent draws sort by depth along it,
     /// as Bevy's do.
     forward: [f32; 4],
-    /// x: seconds (`SceneFrame::time`).
+    /// x: seconds (`SceneFrame::time`); y: the near plane.
     time: [f32; 4],
     /// Each eye's right and up in the world (unit).
     right: [[f32; 4]; 2],
@@ -112,7 +112,7 @@ impl FrameUniforms {
         uniforms.ambient = frame.ambient.extend(sky_brightness).to_array();
         uniforms.viewport = [size.x as f32, size.y as f32, 0.0, 0.0];
         uniforms.motion_test = [0.0, 0.0, 0.0, 1.0 / step];
-        uniforms.time = [frame.time, 0.0, 0.0, 0.0];
+        uniforms.time = [frame.time, near, 0.0, 0.0];
         uniforms
     }
 

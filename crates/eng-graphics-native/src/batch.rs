@@ -31,6 +31,8 @@ pub struct Prepared {
     pub entity: Option<Entity>,
     /// `StandardMaterial` draws: what they may be instanced with.
     pub key: Option<Key>,
+    /// Its pipeline in the scene's depth pass (`depth_pass`), for opaque draws that have one.
+    pub depth: Option<vk::Pipeline>,
 }
 
 pub fn key(pipeline: vk::Pipeline, set: vk::DescriptorSet, vertices: vk::Buffer, push: &PushConstants) -> Key {

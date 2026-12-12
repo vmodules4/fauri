@@ -16,6 +16,7 @@ use crate::convert::ImageData;
 use crate::cull::Cache;
 use crate::custom::CustomShaders;
 use crate::customs::Customs;
+use crate::depth_pass::DepthPass;
 use crate::draw::{Context, Drawn};
 use crate::extract::{Captured, SceneFrame};
 use crate::gpu::{Buffer, Gpu, GpuImage, frame_set};
@@ -31,6 +32,8 @@ pub struct Target {
     pub pass: Pass,
     pub pipelines: Pipelines,
     pub customs: Customs,
+    /// The scene's depth pass, made when a frame first wants it.
+    pub depth: Option<DepthPass>,
 }
 
 pub struct Renderer {
@@ -85,12 +88,15 @@ impl Renderer {
             self.frame_set = frame_set(&self.gpu, pipelines.frame_layout, self.ubo.raw);
         }
         let customs = Customs::new(&mut self.gpu, pipelines.frame_layout, pipelines.material_layout, pipelines.textures_layout);
-        Target { pass, pipelines, customs }
+        Target { pass, pipelines, customs, depth: None }
     }
 
     /// Frees a target's images and pass (once the GPU is done with them).
     pub fn drop_target(&mut self, target: Target) {
         target.pass.destroy(&mut self.gpu);
+        if let Some(depth) = target.depth {
+            depth.destroy(&mut self.gpu);
+        }
     }
 
     /// Records the uploads of what was captured (before the pass). False until the materials
@@ -109,6 +115,12 @@ impl Renderer {
     /// `framebuffer`. `sky_layer`: something else shows behind the image (left transparent).
     #[allow(clippy::too_many_arguments)]
     pub fn draw(&mut self, cb: vk::CommandBuffer, target: &mut Target, framebuffer: vk::Framebuffer, frame: &SceneFrame, retained: &Retained, shaders: &CustomShaders, uniforms: &FrameUniforms, sky_layer: bool) -> Option<Drawn> {
+        if frame.scene_depth && target.depth.is_none() {
+            let depth = unsafe { DepthPass::new(&mut self.gpu, target.pass.size, target.pass.views, self.depth_format) };
+            target.customs.bind_scene_depth(&self.gpu, depth.image.view);
+            target.depth = Some(depth);
+        }
+        target.customs.set_scene_depth(frame.scene_depth);
         let materials = self.materials.as_mut()?;
         let shown = self.groups.prepare(&mut self.gpu, retained, &self.assets, materials, uniforms);
         let instances = self.instances.begin(&mut self.gpu, shown.translucent.len());
@@ -118,6 +130,7 @@ impl Renderer {
             framebuffer,
             pipelines: &mut target.pipelines,
             customs: &mut target.customs,
+            depth: target.depth.as_mut().filter(|_| frame.scene_depth),
             shaders,
             materials,
             assets: &self.assets,

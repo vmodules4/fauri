@@ -98,14 +98,19 @@ fn diffuse_light(n: vec3<f32>, world: vec3<f32>, frag_coord: vec4<f32>) -> vec3<
     return pbr_functions::apply_pbr_lighting(input).rgb;
 }
 
-// The distance along the view direction from the camera to `world`.
-fn view_depth(world: vec3<f32>) -> f32 {
+// Which view the vertex is drawn for: one here (the native renderer draws both eyes at once).
+fn view_index(v: VertexIn) -> u32 {
+    return 0u;
+}
+
+// The distance along the view direction from the camera to `world` (`view`: `view_index`).
+fn view_depth(world: vec3<f32>, view: u32) -> f32 {
     return -position_world_to_view(world).z;
 }
 
 #ifdef DEPTH_PREPASS
 // The view depth of the opaque scene behind the fragment (`ENG_SCENE_DEPTH` is defined).
-fn scene_depth(frag_coord: vec4<f32>) -> f32 {
+fn scene_depth(frag_coord: vec4<f32>, view: u32) -> f32 {
     return -depth_ndc_to_view_z(prepass_depth(frag_coord, 0u));
 }
 #endif

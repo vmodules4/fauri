@@ -19,7 +19,7 @@ struct Frame {
     point_count: vec4<u32>,
     // Where the eyes look (between both).
     forward: vec4<f32>,
-    // x: seconds since start (wrapped as Bevy's `globals.time`).
+    // x: seconds since start (wrapped as Bevy's `globals.time`); y: the near plane (metres).
     time: vec4<f32>,
     // Each eye's right and up in the world (unit).
     right: array<vec4<f32>, 2>,

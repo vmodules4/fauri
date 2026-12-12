@@ -24,7 +24,7 @@ struct Frame {
     point_count: vec4<u32>,
     // Where the eyes look (between both).
     forward: vec4<f32>,
-    // x: seconds since start (wrapped as Bevy's `globals.time`).
+    // x: seconds since start (wrapped as Bevy's `globals.time`); y: the near plane (metres).
     time: vec4<f32>,
     // Each eye's right and up in the world (unit).
     right: array<vec4<f32>, 2>,
@@ -130,12 +130,29 @@ fn diffuse_light(n: vec3<f32>, world: vec3<f32>, frag_coord: vec4<f32>) -> vec3<
     return light;
 }
 
-// The distance along the view direction from the camera to `world`: the clip w (perspective).
-// The fragment stage does not know the eye; the left eye's is taken (the eyes look the same
-// way, a few centimetres apart).
-fn view_depth(world: vec3<f32>) -> f32 {
-    return (frame.view_proj[0] * vec4(world, 1.0)).w;
+// Which view (eye) the vertex is drawn for; pass it to the fragment stage as a flat varying
+// for `view_depth` and `scene_depth` there.
+fn view_index(v: VertexIn) -> u32 {
+    return v.view;
 }
+
+// The distance along the view direction from view `view`'s camera to `world`: the clip w
+// (perspective).
+fn view_depth(world: vec3<f32>, view: u32) -> f32 {
+    return (frame.view_proj[view] * vec4(world, 1.0)).w;
+}
+
+#ifdef ENG_SCENE_DEPTH
+// The opaque scene's depth, a layer per view (`depth_pass`).
+@group(2) @binding(2) var scene_depth_texture: texture_depth_2d_array;
+
+// The view depth of the opaque scene behind the fragment at `frag_coord` in view `view`: the
+// depth is reversed with the far plane at infinity, near / distance.
+fn scene_depth(frag_coord: vec4<f32>, view: u32) -> f32 {
+    let depth = textureLoad(scene_depth_texture, vec2<i32>(frag_coord.xy), i32(view), 0);
+    return frame.time.y / max(depth, 1e-7);
+}
+#endif
 
 // Additive output: the native renderer adds the colour times its alpha (SrcAlpha, One).
 fn additive(rgb: vec3<f32>) -> vec4<f32> {

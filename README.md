@@ -671,14 +671,27 @@ struct Material { color: vec4<f32> }
 | `world_to_clip(v, world)` | мир → экран | `position_world_to_clip` | `view_proj[v.view]` |
 | `time()` | секунды | `globals.time` | `frame.time.x` (то же время) |
 | `camera_position(v)`, `camera_right(v)`, `camera_up(v)` | камера (только в вершинном шейдере) | `view` | `eye`, `right`, `up` глаза |
-| `view_depth(world)` | глубина точки вдоль взгляда | `position_world_to_view` | `w` клипа левого глаза |
+| `view_index(v)` | глаз, для которого рисуется вершина (передать во фрагментный шейдер flat-варьингом) | 0 | `view_index` multiview |
+| `view_depth(world, view)` | глубина точки вдоль взгляда | `position_world_to_view` | `w` клипа этого глаза |
 | `diffuse_light(n, world, frag_coord)` | рассеянный свет сцены (множитель цвета) | свет Bevy белой матовой поверхности без зеркального отражения, с тенями | ambient + 2 направленных + 8 точечных, Ламберт, без теней |
-| `scene_depth(frag_coord)` | глубина сцены за пикселем, только `#ifdef ENG_SCENE_DEPTH` | depth prepass | нет (не определено) |
+| `scene_depth(frag_coord, view)` | глубина сцены за пикселем, только `#ifdef ENG_SCENE_DEPTH` | depth prepass | проход глубины (`depth_pass`) |
 | `additive(rgb)` | аддитивный вывод | альфа 0 | альфа 1 |
 | `texture0`…`texture3`, `sampler0`…`sampler3` | слоты текстур | `@binding(2i + 1)`, `2i + 2` группы материала | `@group(1)`, `@binding(2i)`, `2i + 1` |
 
 Определения: `MATERIAL_BIND_GROUP` (2 в нативном), `ENG_NATIVE` или `ENG_BEVY`,
-`ENG_SCENE_DEPTH` (Bevy, если у камеры `DepthPrepass`). Параметры — структура в `@binding(0)`
+`ENG_SCENE_DEPTH` (если у камеры `DepthPrepass`; его ставит `SceneLightPlugin` по `scene_depth`
+проекта — в обоих рендерерах).
+
+**Глубина сцены в нативном рендерере** (`depth_pass.rs`). Пока у камеры вида есть
+`DepthPrepass` (`SceneFrame::scene_depth`), перед проходом кадра непрозрачная геометрия
+(`StandardMaterial` без маски и свои непрозрачные материалы, кроме скиновых) рисуется ещё раз,
+только глубина, в отдельную текстуру — один сэмпл, слой на глаз (multiview), — и шейдеры
+читают её (`@group(2) @binding(2)`, `eng::scene_depth`: near / глубина, проекция с обратной
+глубиной и дальней плоскостью в бесконечности; ближняя плоскость — `frame.time.y`). Шейдеры
+своих материалов собираются с `ENG_SCENE_DEPTH`, только пока он включён (при переключении —
+заново). Не попадают в глубину: маска, полупрозрачное, скиновые меши, небо. Цена — вершины
+непрозрачного второй раз и запись текстуры глубины в память (на тайловых GPU); на Quest не
+замерена. Параметры — структура в `@binding(0)`
 группы материала, не больше 256 байт (`MAX_UNIFORM` нативного).
 
 Примеры на API — `eng-material/src/shaders/samples` (какой материал игры каждый повторяет —

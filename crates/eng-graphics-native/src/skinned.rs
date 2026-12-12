@@ -96,6 +96,7 @@ pub fn list(cx: &mut Context, frame: &SceneFrame, uniforms: &crate::uniforms::Fr
         // Where the skin is: its bounds as the first joint carries them.
         let world = frame.joints[first].transform_point3(mesh.sphere.truncate());
         let prepared = Prepared {
+            depth: None,
             pipeline,
             layout,
             set,

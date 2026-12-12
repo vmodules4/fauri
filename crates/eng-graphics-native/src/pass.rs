@@ -19,6 +19,8 @@ const DENSITY_LAYOUT: vk::ImageLayout = vk::ImageLayout::FRAGMENT_DENSITY_MAP_OP
 pub struct Pass {
     pub render_pass: vk::RenderPass,
     pub size: UVec2,
+    /// Views drawn at once (multiview layers).
+    pub views: u32,
     color: Option<GpuImage>,
     depth: GpuImage,
     density: bool,
@@ -149,7 +151,7 @@ impl Pass {
                 (owned, gpu.device.create_framebuffer(&info, None).expect("framebuffer"))
             })
             .collect();
-        Self { render_pass, size, color, depth, density: density.is_some(), targets }
+        Self { render_pass, size, views, color, depth, density: density.is_some(), targets }
     }
 
     /// A framebuffer whose output is `view` (a window's image of this pass's size and format).

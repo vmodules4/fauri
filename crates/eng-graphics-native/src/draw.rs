@@ -11,6 +11,7 @@ use crate::cull::{Cache, Shown, world_sphere};
 use crate::retained::{DrawKey, Retained};
 use crate::custom::CustomShaders;
 use crate::customs::Customs;
+use crate::depth_pass::DepthPass;
 use crate::extract::SceneFrame;
 use crate::gpu::{Buffer, Gpu};
 use crate::material::{Blend, PushConstants};
@@ -27,6 +28,8 @@ pub struct Context<'a> {
     pub framebuffer: vk::Framebuffer,
     pub pipelines: &'a mut Pipelines,
     pub customs: &'a mut Customs,
+    /// The scene's depth pass, when the frame draws it.
+    pub depth: Option<&'a mut DepthPass>,
     pub shaders: &'a CustomShaders,
     pub materials: &'a mut Materials,
     pub assets: &'a GpuAssets,
@@ -64,6 +67,10 @@ fn standard(cx: &mut Context, key: DrawKey) -> Option<(Prepared, bool)> {
     let (blend, params) = (data.key.blend, data.params);
     let pipeline = cx.pipelines.get(&cx.gpu.device, data.key);
     let push = PushConstants { material: params, ..default() };
+    let depth = match cx.depth.as_deref_mut() {
+        Some(pass) if blend == Blend::Opaque => Some(pass.standard(&cx.gpu.device, cx.pipelines, data.key.cull)),
+        _ => None,
+    };
     let prepared = Prepared {
         pipeline,
         layout: cx.pipelines.layout,
@@ -74,6 +81,7 @@ fn standard(cx: &mut Context, key: DrawKey) -> Option<(Prepared, bool)> {
         push,
         sort: 0.0,
         entity: None,
+        depth,
     };
     // Surfaces, blended ones too (a game board's plate, say), have motion vectors; glows do not.
     Some((prepared, !matches!(blend, Blend::Add | Blend::Multiply)))
@@ -123,6 +131,10 @@ fn lists(cx: &mut Context, frame: &SceneFrame, uniforms: &FrameUniforms) -> Draw
             _ => Some(cx.customs.no_joints()),
         };
         let Some(pipeline) = cx.customs.pipeline(cx.gpu, cx.pipelines, cx.shaders, item.shader, item.state) else { continue };
+        let depth = match cx.depth.as_deref() {
+            Some(pass) if item.state.blend == Blend::Opaque && item.state.depth_write && !skinned => cx.customs.depth_pipeline(cx.gpu, cx.pipelines, pass.render_pass, item.shader, item.state.cull),
+            _ => None,
+        };
         let (Some(uniform), Some(joints)) = (cx.customs.push_uniform(&item.uniform), joints) else { continue };
         let prepared = Prepared {
             pipeline,
@@ -134,6 +146,7 @@ fn lists(cx: &mut Context, frame: &SceneFrame, uniforms: &FrameUniforms) -> Draw
             sort: uniforms.depth(item.model.transform_point3(mesh.sphere.truncate())) - item.state.order,
             entity: None,
             key: None,
+            depth,
         };
         if item.state.blend.translucent() { lists.translucent.push(prepared) } else { lists.opaque.push((prepared, None, None)) }
     }
@@ -161,6 +174,9 @@ pub fn record(mut cx: Context, cb: vk::CommandBuffer, frame: &SceneFrame, unifor
         let barrier = vk::MemoryBarrier::default().src_access_mask(vk::AccessFlags::TRANSFER_WRITE).dst_access_mask(vk::AccessFlags::UNIFORM_READ);
         let shaders = vk::PipelineStageFlags::VERTEX_SHADER | vk::PipelineStageFlags::FRAGMENT_SHADER;
         device.cmd_pipeline_barrier(cb, vk::PipelineStageFlags::TRANSFER, shaders, vk::DependencyFlags::empty(), &[barrier], &[], &[]);
+        if let Some(depth) = cx.depth.as_deref() {
+            crate::depth_pass::record(device, cb, depth, cx.pipelines.layout, cx.frame_set, &opaque);
+        }
 
         let clear = cx.pass.clear_values(cx.sky_layer, frame.clear);
         let area = vk::Rect2D { offset: vk::Offset2D::default(), extent: vk::Extent2D { width: cx.pass.size.x, height: cx.pass.size.y } };

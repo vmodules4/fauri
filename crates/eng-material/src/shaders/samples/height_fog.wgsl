@@ -17,6 +17,8 @@ struct Varyings {
     @builtin(position) clip: vec4<f32>,
     @location(0) world: vec3<f32>,
     @location(1) camera_y: f32,
+    // The view (eye) drawn: the scene's depth is per view.
+    @location(2) @interpolate(flat) view: u32,
 }
 
 @vertex
@@ -26,6 +28,7 @@ fn vertex(v: eng::VertexIn) -> Varyings {
     out.clip = base.clip;
     out.world = base.world;
     out.camera_y = eng::camera_position(v).y;
+    out.view = eng::view_index(v);
     return out;
 }
 
@@ -33,8 +36,8 @@ fn vertex(v: eng::VertexIn) -> Varyings {
 fn fragment(in: Varyings) -> @location(0) vec4<f32> {
 #ifdef ENG_SCENE_DEPTH
     // The scene point behind, on the view ray through the plane's point.
-    let fog_depth = max(0.0001, eng::view_depth(in.world));
-    let scene_y = in.camera_y + (in.world.y - in.camera_y) * eng::scene_depth(in.clip) / fog_depth;
+    let fog_depth = max(0.0001, eng::view_depth(in.world, in.view));
+    let scene_y = in.camera_y + (in.world.y - in.camera_y) * eng::scene_depth(in.clip, in.view) / fog_depth;
 #else
     let scene_y = material.floor;
 #endif
