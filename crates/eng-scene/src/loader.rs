@@ -110,6 +110,12 @@ fn strings(value: &BsnValue) -> Vec<&str> {
     }
 }
 
+/// Whether a path names an image (a material's other paths, a shader say, are not textures).
+fn is_image(path: &str) -> bool {
+    let extension = Path::new(path).extension().and_then(|extension| extension.to_str()).unwrap_or("").to_ascii_lowercase();
+    matches!(extension.as_str(), "png" | "jpg" | "jpeg" | "ktx2" | "dds" | "tga" | "bmp" | "hdr" | "exr" | "webp" | "basis" | "qoi")
+}
+
 /// A Jackdaw material file (`// jackdaw asset <type path of M>`), loaded as `M`.
 #[derive(TypePath)]
 pub(crate) struct MaterialFileLoader<M: TypePath> {
@@ -145,6 +151,7 @@ impl<M: Asset + FromReflect + TypePath> AssetLoader for MaterialFileLoader<M> {
         // below then gets the same handles.
         let textures: Vec<Handle<Image>> = strings(&value)
             .into_iter()
+            .filter(|path| is_image(path))
             .map(|path| {
                 self.server
                     .load_builder()

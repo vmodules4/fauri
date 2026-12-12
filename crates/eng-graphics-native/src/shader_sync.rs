@@ -25,6 +25,9 @@ pub(crate) fn load(app: &mut App, path: &'static str) -> AssetId<Shader> {
 pub(crate) fn sync(mut shaders: ResMut<CustomShaders>, files: Extract<Res<Assets<Shader>>>) {
     for shader in shaders.bypass_change_detection().0.iter_mut() {
         let Some(file) = shader.asset.and_then(|id| files.get(id)) else { continue };
+        if shader.name.is_empty() {
+            shader.name = file.path.clone();
+        }
         let text = file.source.as_str();
         if shader.source.as_deref() != Some(text) {
             shader.source = Some(text.to_owned());

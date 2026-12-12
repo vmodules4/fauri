@@ -4,8 +4,21 @@
 //! `eng::time()`...): the same names in Bevy's renderer ([`ShaderApiPlugin`], `shaders/eng_api.wgsl`)
 //! and in the native one (`eng-graphics-native`, composed with naga_oil the same way). See
 //! "Shader API" in engine/README.md; `shaders/samples` shows each part of it.
+//!
+//! [`ShaderMaterial`] draws any such shader: which one, the pipeline state, parameters and
+//! textures are the material's data (a material file), not its type. [`ShaderMaterialPlugin`]
+//! registers it with both renderers and the scene loader.
 
+mod material;
+mod native;
+
+use bevy::asset::ReflectHandle;
 use bevy::prelude::*;
+use bevy::shader::Shader;
+use eng_graphics_native::NativeMaterialApp;
+use eng_scene::SceneMaterialApp;
+
+pub use material::{MAX_PARAMS, MaterialBlend, MaterialCull, ParamsBlock, ShaderMaterial, ShaderMaterialKey};
 
 /// The `eng` shader module for Bevy's renderer.
 pub struct ShaderApiPlugin;
@@ -13,6 +26,24 @@ pub struct ShaderApiPlugin;
 impl Plugin for ShaderApiPlugin {
     fn build(&self, app: &mut App) {
         bevy::shader::load_shader_library!(app, "shaders/eng_api.wgsl");
+    }
+}
+
+/// [`ShaderMaterial`] in Bevy's renderer, the native renderer (when the app has one) and the
+/// scene loader (`// jackdaw asset eng_material::ShaderMaterial`). Add after the engine's
+/// plugins (the scene plugin).
+pub struct ShaderMaterialPlugin;
+
+impl Plugin for ShaderMaterialPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_plugins((ShaderApiPlugin, MaterialPlugin::<ShaderMaterial>::default()))
+            // A material file names its shader by path.
+            .register_type::<Handle<Shader>>()
+            .register_type_data::<Handle<Shader>, ReflectHandle>()
+            .register_type::<MaterialBlend>()
+            .register_type::<MaterialCull>()
+            .add_native_material(native::desc())
+            .add_scene_material::<ShaderMaterial>();
     }
 }
 

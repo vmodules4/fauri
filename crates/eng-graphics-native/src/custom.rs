@@ -37,12 +37,13 @@ pub type Textures = [Option<AssetId<Image>>; TEXTURE_SLOTS];
 pub const NO_TEXTURES: Textures = [None; TEXTURE_SLOTS];
 
 /// Where a material's native shader comes from.
-#[derive(Clone, Copy, Debug)]
-pub enum NativeShader {
+pub enum NativeShader<M> {
     /// Built into the program.
     Text(&'static str),
     /// A `.wgsl` file in the assets (path), compiled again when it changes (Bevy's `file_watcher`).
     Asset(&'static str),
+    /// Each material names its own file (a material type for any shader). Not for skinned meshes.
+    PerMaterial(fn(&M) -> AssetId<Shader>),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -72,7 +73,7 @@ pub fn std140<T: ShaderType + WriteInto>(value: &T) -> Vec<u8> {
 
 pub struct NativeMaterialDesc<M> {
     /// WGSL with `vertex` and `fragment`: a port or a shader on the shader API.
-    pub shader: NativeShader,
+    pub shader: NativeShader<M>,
     /// The vertex shader reads joints (vertex buffer 1 and the joint matrices). A material
     /// registered once each way draws its skinned meshes with one and the rest with the other;
     /// registered one way only, it draws only the meshes of that kind.
@@ -110,6 +111,18 @@ pub struct CustomShader {
 /// Registered shaders (render world), indexed by `CustomDraw::shader`.
 #[derive(Resource, Default)]
 pub struct CustomShaders(pub Vec<CustomShader>);
+
+impl CustomShaders {
+    /// The index of the shader file `asset` (not skinned), added on first use: its text comes
+    /// with `shader_sync`.
+    pub fn of_asset(&mut self, asset: AssetId<Shader>) -> usize {
+        if let Some(index) = self.0.iter().position(|shader| shader.asset == Some(asset) && !shader.skinned) {
+            return index;
+        }
+        self.0.push(CustomShader { source: None, skinned: false, name: String::new(), version: 0, asset: Some(asset) });
+        self.0.len() - 1
+    }
+}
 
 pub trait NativeMaterialApp {
     /// Draws `M` with the native renderer, whenever the app has one: it may be added before or
@@ -152,18 +165,26 @@ fn register<M: Material>(app: &mut App, desc: NativeMaterialDesc<M>) {
     if app.get_sub_app(RenderApp).is_none() {
         return;
     }
-    let (source, asset, name) = match desc.shader {
-        NativeShader::Text(text) => (Some(text.to_owned()), None, format!("the built-in shader of {}", M::type_path())),
-        NativeShader::Asset(path) => (None, Some(crate::shader_sync::load(app, path)), path.to_owned()),
+    let fixed = match desc.shader {
+        NativeShader::Text(text) => Some((Some(text.to_owned()), None, format!("the built-in shader of {}", M::type_path()))),
+        NativeShader::Asset(path) => Some((None, Some(crate::shader_sync::load(app, path)), path.to_owned())),
+        NativeShader::PerMaterial(_) => None,
+    };
+    let per_material = match desc.shader {
+        NativeShader::PerMaterial(of) => Some(of),
+        _ => None,
     };
     let Some(render_app) = app.get_sub_app_mut(RenderApp) else {
         return;
     };
     let mut shaders = render_app.world_mut().get_resource_or_init::<CustomShaders>();
-    let shader = shaders.0.len();
-    shaders.0.push(CustomShader { source, skinned: desc.skinned, name, version: 0, asset });
+    let fixed = fixed.map(|(source, asset, name)| {
+        shaders.0.push(CustomShader { source, skinned: desc.skinned, name, version: 0, asset });
+        shaders.0.len() - 1
+    });
     let (uniform, textures, state, skinned) = (desc.uniform, desc.textures, desc.state, desc.skinned);
     let extract = move |mut frame: ResMut<SceneFrame>,
+                        mut shaders: ResMut<CustomShaders>,
                         draws: Extract<Query<(&GlobalTransform, &Mesh3d, &MeshMaterial3d<M>, &InheritedVisibility, Option<&SkinnedMesh>)>>,
                         materials: Extract<Res<Assets<M>>>,
                         transforms: Extract<Query<&GlobalTransform>>,
@@ -187,6 +208,11 @@ fn register<M: Material>(app: &mut App, desc: NativeMaterialDesc<M>) {
                     frame.joints.extend(matrices);
                     Some((first, count))
                 }
+            };
+            let shader = match (fixed, per_material) {
+                (Some(index), _) => index,
+                (None, Some(of)) => shaders.of_asset(of(material)),
+                (None, None) => continue,
             };
             frame.custom.push(CustomDraw {
                 shader,
