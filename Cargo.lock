@@ -3096,6 +3096,7 @@ version = "0.1.0"
 dependencies = [
  "bevy",
  "eng-assets-core",
+ "eng-scene",
  "serde",
 ]
 

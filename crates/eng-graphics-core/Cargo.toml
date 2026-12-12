@@ -8,3 +8,4 @@ edition.workspace = true
 bevy = { workspace = true }
 serde = { workspace = true }
 eng-assets-core = { workspace = true }
+eng-scene = { workspace = true }

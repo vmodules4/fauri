@@ -11,13 +11,16 @@
 //! * [`Clips`] - keyframe animation clips (scale, offset, rotation) read from a content table
 //!   the application names ([`ClipsPlugin`]), evaluated to a [`Pose`];
 //! * [`RoomView`] - whether the player's real room is shown instead of the sky (passthrough);
-//! * [`MipmapPlugin`] - mip chains for loaded textures whose sampler asks for them.
+//! * [`MipmapPlugin`] - mip chains for loaded textures whose sampler asks for them;
+//! * [`SceneLightPlugin`] - the light a scene file brings (`eng_scene::SceneLighting`) on the
+//!   cameras: ambient, sky, exposure, MSAA and the scene's depth.
 
 mod anim;
 mod environment;
 mod material;
 mod mipmaps;
 mod model;
+mod scene_light;
 mod sky;
 
 use bevy::prelude::*;
@@ -27,6 +30,7 @@ pub use environment::{EnvironmentPlugin, UNIT_EXPOSURE_EV100};
 pub use material::{MaterialDesc, first_mesh};
 pub use mipmaps::{CpuMipChains, MipmapPlugin, mip_chain};
 pub use model::{Part, Shadow, Spin, spawn_model, spin_parts};
+pub use scene_light::SceneLightPlugin;
 pub use sky::{SkyAssets, SkyTexture};
 
 /// The player's room around the scene instead of the sky (a headset's passthrough). The
