@@ -1,3 +1,0 @@
-# The engine's own builds share the repository's target directory, so Bevy is compiled once.
-[build]
-target-dir = "../target"

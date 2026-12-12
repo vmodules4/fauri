@@ -1,5 +1,5 @@
 # The engine: a Cargo workspace of its own. It knows no game (tools/check-deps.ps1); the games'
-# workspaces (the repository root, `xr/`) depend on these crates by path.
+# workspaces (`games/*`, `games/*/xr`) and the editor (`editor/`) depend on these crates by path.
 [workspace]
 resolver = "2"
 members = [
@@ -143,7 +143,8 @@ bevy_mod_openxr = "0.6"
 
 # Fast-ish debug builds: optimise dependencies, keep our own crates quick to compile.
 [profile.dev]
-# Line numbers for backtraces only (see the repository root's Cargo.toml).
+# Line numbers for backtraces only: full debug info made a 1.2 GB .pdb written again at every
+# link. For a debugger session: `CARGO_PROFILE_DEV_DEBUG=true`.
 debug = "line-tables-only"
 opt-level = 1
 
@@ -157,6 +158,6 @@ lto = "thin"
 # A copy of bevy_mod_openxr 0.6.0 with the changes the native Vulkan renderer (eng-graphics-xr)
 # needs: the acquired swapchain image index, Bevy's own XR cameras kept off, foveation.
 # Cargo applies a patch only from the workspace being built, so an application's workspace
-# (`xr/`) repeats it.
+# (`games/*/xr`) repeats it.
 [patch.crates-io]
 bevy_mod_openxr = { path = "vendor/bevy_mod_openxr" }

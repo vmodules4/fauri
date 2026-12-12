@@ -31,18 +31,19 @@ engine/
 * **движок** (`engine/Cargo.toml`): `engine/crates/*`, `engine/xr/*`, `engine/tools/*`. Он задаёт
   версию Bevy и набор его фич, версии Jackdaw и `bevy_mod_openxr`. Обычный `cargo build` в `engine/`
   собирает всё, кроме OpenXR и Android (`default-members`); их собирают по имени (`-p`).
-  `engine/.cargo/config.toml` направляет сборку в общий `target/` репозитория, чтобы Bevy не
-  собирался дважды (действует при запуске из `engine/`; с `--manifest-path` из корня каталог сборки —
-  `engine/target`);
+  Сборку всех workspace корневой `.cargo/config.toml` направляет в общий `target/` репозитория,
+  чтобы Bevy не собирался для каждого заново; сборки под Android идут в `xr/target`
+  (`build-quest.ps1 -TargetDir`);
 * **редактор** (`editor/Cargo.toml`): хаб, редактор и его интерфейс для игр `eng-editor-api`;
   зависит только от движка (см. `editor/README.md`);
-* **игры, десктоп** (`Cargo.toml` в корне): крейты игр, их десктоп-приложения, редакторы, инструменты;
-* **игры, XR и Android** (`xr/Cargo.toml`): XR-приложение игры и её Android-приложение без XR.
+* **игра, десктоп** (`games/<игра>/Cargo.toml`): крейты игры, её десктоп-приложение, редактор, инструменты.
+  Игры друг от друга не зависят;
+* **игра, XR и Android** (`games/<игра>/xr/Cargo.toml`): XR-приложение игры и её Android-приложение без XR.
   Отдельно, потому что Android-тулчейн и другой набор фич Bevy (`android-native-activity`,
   `tonemapping_luts`, `ktx2`…) не должны влиять на десктоп-сборку и её `Cargo.lock`.
 
 Cargo берёт `[patch]`, профили и `Cargo.lock` только из того workspace, который собирается. Поэтому
-`[patch.crates-io]` на `bevy_mod_openxr` повторён в `xr/Cargo.toml`, а версия Bevy в workspace игр
+`[patch.crates-io]` на `bevy_mod_openxr` повторён в `games/<игра>/xr/Cargo.toml`, а версия Bevy в workspace игр
 должна совпадать с версией движка.
 
 Новый крейт движка: `version.workspace = true`, `edition.workspace = true`, запись в `members`
@@ -170,7 +171,7 @@ pub fn run() -> AppExit {
 }
 ```
 
-Крейт приложения — `crate-type = ["cdylib", "rlib"]`, участник `xr/Cargo.toml`. APK собирает
+Крейт приложения — `crate-type = ["cdylib", "rlib"]`, участник XR workspace игры (`games/<игра>/xr/Cargo.toml`). APK собирает
 `engine/tools/quest/build-quest.ps1` (см. ниже), манифест — из `AndroidManifest.template.xml`.
 Папку данных приложения даёт `eng_shell_xr::data_dir("<имя>")`. Игра, которая ищет хосты в LAN по UDP-широковещанию,
 зовёт `eng_shell_xr::hold_multicast_lock()`: на Android берётся `WifiManager.MulticastLock` (Wi-Fi
@@ -508,7 +509,7 @@ app.insert_resource(store).insert_resource(content);
 
 * один графический бэкенд вместо перебора всех (Vulkan, если установлен, иначе DX12;
   `WGPU_BACKEND` переопределяет) — около −200 мс запуска;
-* из Bevy подключены только нужные подсистемы (список в корневом `Cargo.toml`), в том числе без
+* из Bevy подключены только нужные подсистемы (список в `engine/Cargo.toml`), в том числе без
   опроса системной информации (−140 мс запуска на Windows);
 * один кластер света на камеру (`ClusterConfig::Single`) — −0,25 МБ аллокаций на кадр.
 
@@ -649,7 +650,7 @@ render-bench --count 20000 --layers 0 --segments 12 --moving 0.05 [--orbit] [--p
 * fixed foveated rendering Meta (`XR_FB_foveation` + `VK_EXT_fragment_density_map`) есть, но
   уровень по умолчанию задаёт игра (`XrShell::foveation_level`; у m3 выключен, `fov=1..4`
   включает): на уровне high он экономил ~0,1 мс. Это локальная доработка `bevy_mod_openxr` в
-  `engine/vendor` (`foveation.rs`; `[patch.crates-io]` в `xr/Cargo.toml`);
+  `engine/vendor` (`foveation.rs`; `[patch.crates-io]` в `engine/Cargo.toml` и в XR workspace игр);
 * `StandardMaterial` (PBR как у Bevy: направленный и точечный свет, ambient, emission, текстуры,
   режимы альфы, скиновые меши), `Skybox` камеры и материалы со своими шейдерами — руки (3 прохода, скиннинг), курсор
   луча, контур наведения. Порты их WGSL лежат рядом с материалами (`shaders/native/` в
@@ -804,7 +805,7 @@ OpenXR loader (`libs/arm64-v8a/libopenxr_loader.so` 1.1.54, взят из пак
 ассетами в корне `assets/` APK, выравнивает и подписывает:
 
 ```
-pwsh engine/tools/quest/build-quest.ps1 -Workspace xr/Cargo.toml -Package my-xr [-Library my_xr] `
+pwsh engine/tools/quest/build-quest.ps1 -Workspace my/xr/Cargo.toml [-TargetDir xr/target] -Package my-xr [-Library my_xr] `
     -AppId com.example.quest -AndroidManifest my/android/AndroidManifest.xml -Assets my/assets `
     -Keystore my/android/debug.keystore -Out dist/My-quest.apk [-NativeLibs <dir>[,<dir>...]] [-Dex <classes.dex>] [-ExtraAssets <dir>] [-Install] [-Debug] [-Fast]
 ```

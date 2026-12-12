@@ -2,12 +2,13 @@
 # whose application crate is a `cdylib` loaded by Android's NativeActivity. Everything that
 # names the application is a parameter; a game calls this from a wrapper of a few lines.
 #
-#   pwsh engine/tools/quest/build-quest.ps1 -Workspace xr/Cargo.toml -Package my-xr `
+#   pwsh engine/tools/quest/build-quest.ps1 -Workspace my/xr/Cargo.toml -Package my-xr `
 #       -AppId com.example.quest -AndroidManifest my/android/AndroidManifest.xml `
 #       -Assets my/assets -Keystore my/android/debug.keystore -Out dist/My-quest.apk [-Install] [-Debug]
 #
-#   -Workspace        XR workspace manifest; its target/ holds the build, the APK staging dir and
-#                     the NDK junction
+#   -Workspace        XR workspace manifest
+#   -TargetDir        where the build, the APK staging dir and the NDK junction go (default:
+#                     target/ next to the workspace manifest); games share one to build Bevy once
 #   -Package          cargo package of the application library
 #   -Library          library name inside lib<name>.so (default: -Package with '-' -> '_')
 #   -AppId            Android package id (the `package` of the manifest); used by -Install
@@ -35,6 +36,7 @@
 # otherwise from a Unity editor with Android Build Support (it bundles all three).
 param(
     [string]$Workspace,
+    [string]$TargetDir,
     [string]$Package,
     [string]$Library,
     [string]$AppId,
@@ -59,7 +61,9 @@ foreach ($name in 'Workspace', 'Package', 'AppId', 'AndroidManifest', 'Assets', 
 }
 if (-not $Library) { $Library = $Package.Replace('-', '_') }
 $Workspace = (Resolve-Path $Workspace).Path
-$xr = Split-Path $Workspace -Parent
+$target = if ($TargetDir) { $TargetDir } else { Join-Path (Split-Path $Workspace -Parent) 'target' }
+New-Item -ItemType Directory -Force $target | Out-Null
+$target = (Resolve-Path $target).Path
 $apiLevel = $ApiLevel
 $triple = if ($Abi -eq 'x86_64') { 'x86_64-linux-android' } else { 'aarch64-linux-android' }
 $tripleEnv = $triple.Replace('-', '_')
@@ -95,7 +99,7 @@ Write-Host "SDK  $sdk`nNDK  $ndk`nJDK  $jdk"
 
 # cc-rs and the linker wrappers break on spaces ("Program Files"): go through a junction.
 if ($ndk -match ' ') {
-    $junction = Join-Path $xr 'target\ndk'
+    $junction = Join-Path $target 'ndk'
     New-Item -ItemType Directory -Force (Split-Path $junction) | Out-Null
     if (-not (Test-Path $junction)) { New-Item -ItemType Junction -Path $junction -Target $ndk | Out-Null }
     $ndk = $junction
@@ -113,16 +117,16 @@ $env:ANDROID_NDK_ROOT = $ndk
 
 $clock = [System.Diagnostics.Stopwatch]::StartNew()
 $profile = if ($Debug) { 'debug' } elseif ($Fast) { 'quest-dev' } else { 'release' }
-$cargoArgs = @('build', '--manifest-path', $Workspace, '-p', $Package, '--lib', '--target', $triple)
+$cargoArgs = @('build', '--manifest-path', $Workspace, '--target-dir', $target, '-p', $Package, '--lib', '--target', $triple)
 if ($Debug) { } elseif ($Fast) { $cargoArgs += '--profile', 'quest-dev' } else { $cargoArgs += '--release' }
 & cargo @cargoArgs
 if ($LASTEXITCODE) { throw 'cargo build failed' }
 Write-Host ("cargo    {0:N0} s" -f $clock.Elapsed.TotalSeconds); $clock.Restart()
 $soName = "lib$Library.so"
-$so = "$xr\target\$triple\$profile\$soName"
+$so = "$target\$triple\$profile\$soName"
 
 # --- 2. APK contents --------------------------------------------------------------------
-$stage = "$xr\target\apk"
+$stage = "$target\apk"
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 $libDir = "$stage\lib\$Abi"
 New-Item -ItemType Directory -Force $libDir | Out-Null
