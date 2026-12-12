@@ -11,4 +11,6 @@ wgpu = "29"
 ash = "0.38"
 gpu-allocator = { version = "0.28", default-features = false, features = ["vulkan"] }
 naga = { version = "29", features = ["wgsl-in", "spv-out"] }
+# Material shaders are composed as Bevy composes them (`#import eng`); the version Bevy uses.
+naga_oil = { version = "0.22", default-features = false }
 bytemuck = { version = "1", features = ["derive"] }

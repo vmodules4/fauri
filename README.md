@@ -68,6 +68,7 @@ Cargo берёт `[patch]`, профили и `Cargo.lock` только из т�
 | | `eng-physics-core` | брошенные тела без физического движка: твёрдое как сетки треугольников (`Solids` — из коллайдеров сцены или нарисованных мешей; луч `cast`, касание `touch`), форма тела `Form` (шар, цилиндр, коробка), полёт `step` (отскок, сухое трение, покой), опрокидывание и качение на полу `grounded` |
 | | `eng-physics-avian` | твёрдые тела на физическом движке Avian (прототип): `PhysicsPlugin` (один шаг на кадр, гравитация), `PhysicsLoad` — цена шага, `Statics` — коллайдеры сцены и нарисованные меши как статические тела, `hull_of` / `trimesh_of` — огрублённый коллайдер из меша, `Impacts` → сообщение `Impact` на каждый удар тела |
 | | `eng-graphics-native` | нативный Vulkan-рендер для всех платформ: `StandardMaterial` (направленный и до 8 точечных источников, скиновые меши) и материалы со своими шейдерами (регистрируются один раз, `add_native_material`), retained-отрисовка с instancing и отсечением, MSAA в тайлах; цель «окно» для монитора и телефона (`NativeWindowPlugin`) |
+| | `eng-material` | материалы из файла шейдера и данных, один шейдер на оба рендерера: API шейдера `#import eng` для Bevy (`ShaderApiPlugin`); сам материал — этап 2 плана `docs/unified-shaders-plan.md` |
 | 2 | `eng-input-desktop` | мышь и тач как указатели (Windows, Steam flat, Android, iOS); режим «сидя» — взгляд мышью, указатель из центра экрана, фокус правой кнопкой |
 | | `eng-ui-core` | 3D-кнопки, текст-геометрия, контур наведения (шейдер встроен, порт для нативного рендера регистрирует сам), `LayeredPanel` — порядок полупрозрачных картинок панели по слою при любом взгляде (`depth_bias` материала; нативный рендер сортирует с ним, как Bevy) |
 | | `eng-graphics-edges` | геометрические контуры: меш рёбер из любого меша (у ребра — нормали двух граней), материал рёбер (силуэт, острое ребро, граница; линия постоянной ширины в пикселях, стерео-корректно), плоская заливка, обе с вырезом по кругу в XZ; WGSL Bevy + порты для нативного рендера |
@@ -589,6 +590,69 @@ cargo build --release --manifest-path engine/Cargo.toml -p render-bench         
 cargo build --release --manifest-path engine/Cargo.toml -p render-bench --features native  # нативный
 render-bench --count 20000 --layers 0 --segments 12 --moving 0.05 [--orbit] [--profile]
 ```
+
+## Shader API: один шейдер для двух рендереров
+
+Цель и этапы — `docs/unified-shaders-plan.md`. Сейчас (этап 0) есть API и проверка, что один
+файл собирается обоими путями; материалов на нём ещё нет, свои материалы игр пока пишутся
+двумя файлами, как описано выше.
+
+**Синтаксис.** Шейдер материала импортирует модуль движка `eng` и зовёт его по полному имени:
+
+```wgsl
+#import eng
+
+struct Material { color: vec4<f32> }
+@group(#{MATERIAL_BIND_GROUP}) @binding(0) var<uniform> material: Material;
+
+@vertex fn vertex(v: eng::VertexIn) -> eng::VertexOut { return eng::standard_vertex(v); }
+@fragment fn fragment(in: eng::VertexOut) -> @location(0) vec4<f32> {
+    return textureSample(eng::texture0, eng::sampler0, in.uv) * material.color;
+}
+```
+
+Оба рендерера собирают файл одним препроцессором — naga_oil (тот же, что у Bevy): у каждого свой
+модуль с `#define_import_path eng` и одинаковыми именами. Bevy — `eng-material/src/shaders/eng_api.wgsl`
+(регистрирует `eng_material::ShaderApiPlugin`), нативный — `eng-graphics-native/src/shaders/eng_api.wgsl`
+(собирает `compose_material_shader`, проверяет `validate_material_shader`). Поэтому `eng::имя`,
+`#ifdef`, `#{DEF}` работают одинаково, текстовых подстановок нет. Оба входа обязательны
+(`vertex` и `fragment`): в Bevy материал ставит файл и вершинным, и фрагментным шейдером.
+
+| Имя | Что | Bevy | Нативный |
+| --- | --- | --- | --- |
+| `VertexIn { position, normal, uv }` | вершина; мешу нужны нормали и UV | + `instance_index` | + `view_index` (multiview) |
+| `VertexOut { clip, world, normal, uv }` | выход `standard_vertex` | | |
+| `standard_vertex(v)` | модель → мир → экран, нормаль | `mesh_functions` | `draw.model`, кофактор |
+| `model(v)` | матрица объекта | `get_world_from_local` | `draw.model` |
+| `world_to_clip(v, world)` | мир → экран | `position_world_to_clip` | `view_proj[v.view]` |
+| `time()` | секунды | `globals.time` | **0** до этапа 1 (в кадре нет времени) |
+| `camera_position(v)`, `camera_right(v)`, `camera_up(v)` | камера (только в вершинном шейдере) | `view` | `eye`, строки `view_proj` |
+| `view_depth(world)` | глубина точки вдоль взгляда | `position_world_to_view` | `w` клипа левого глаза |
+| `diffuse_light(n, world, frag_coord)` | рассеянный свет сцены (множитель цвета) | PBR Bevy: белая шероховатая поверхность, без теней | ambient + 2 направленных + 8 точечных, Ламберт |
+| `scene_depth(frag_coord)` | глубина сцены за пикселем, только `#ifdef ENG_SCENE_DEPTH` | depth prepass | нет (не определено) |
+| `additive(rgb)` | аддитивный вывод | альфа 0 | альфа 1 |
+| `texture0`, `sampler0` | слот текстуры 0 | `@binding(1)`, `@binding(2)` группы материала | `@group(1)` (пока один слот) |
+
+Определения: `MATERIAL_BIND_GROUP` (2 в нативном), `ENG_NATIVE` или `ENG_BEVY`,
+`ENG_SCENE_DEPTH` (Bevy, если у камеры `DepthPrepass`). Параметры — структура в `@binding(0)`
+группы материала, не больше 256 байт (`MAX_UNIFORM` нативного).
+
+Примеры на API — `eng-material/src/shaders/samples` (какой материал игры каждый повторяет —
+в плане, раздел 3.4):
+
+| Пример | Что из API |
+| --- | --- |
+| `textured_unlit.wgsl` | `standard_vertex`, текстура × цвет |
+| `billboard_glow.wgsl` | свой вершинный: `model`, `time`, `camera_*`, `world_to_clip`; `additive` |
+| `lit_ramp.wgsl` | нормаль объекта в своём выходе вершины, рампа, `diffuse_light` |
+| `height_fog.wgsl` | `time`, `view_depth`, `scene_depth` под `ENG_SCENE_DEPTH`, иначе «пол» из параметра; прозрачный |
+
+**Проверено.** Тест `eng-material` собирает четыре примера нативным путём до SPIR-V (оба
+входа). Путём Bevy их собрал и нарисовал одноразовый пример (удалён): материал по образцу
+прототипа из плана, шейдер на оба входа, `ENG_SCENE_DEPTH` из `DEPTH_PREPASS` — все четыре
+выглядят как задумано, туман с глубиной сцены и без неё. Не проверено: картинка нативного
+рендерера (этап 1), скиннинг (`custom_skin.wgsl` на API ещё не переведён), тени в
+`diffuse_light` Bevy (флагов меша во фрагменте нет).
 
 ## Контуры из геометрии: `eng-graphics-edges`
 

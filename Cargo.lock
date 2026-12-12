@@ -3127,6 +3127,7 @@ dependencies = [
  "bytemuck",
  "gpu-allocator",
  "naga",
+ "naga_oil",
  "wgpu",
 ]
 
@@ -3192,6 +3193,14 @@ dependencies = [
  "eng-input-core",
  "eng-input-xr",
  "openxr",
+]
+
+[[package]]
+name = "eng-material"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "eng-graphics-native",
 ]
 
 [[package]]

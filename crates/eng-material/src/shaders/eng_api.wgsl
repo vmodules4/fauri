@@ -1,0 +1,105 @@
+// The shader API of materials for Bevy's renderer: the `eng` module a material shader imports
+// (`#import eng`, then `eng::standard_vertex(v)`, `eng::time()`...). The same names and
+// signatures exist for the native renderer (eng-graphics-native, shaders/eng_api.wgsl); see
+// "Shader API" in engine/README.md.
+
+#define_import_path eng
+
+#import bevy_pbr::{
+    mesh_functions,
+    mesh_view_bindings::{globals, view},
+    pbr_functions,
+    pbr_types,
+    view_transformations::{position_world_to_clip, position_world_to_view, depth_ndc_to_view_z},
+}
+#ifdef DEPTH_PREPASS
+#import bevy_pbr::prepass_utils::prepass_depth
+#endif
+
+// Texture slot 0. The material's parameters are binding 0 of the same group.
+@group(#{MATERIAL_BIND_GROUP}) @binding(1) var texture0: texture_2d<f32>;
+@group(#{MATERIAL_BIND_GROUP}) @binding(2) var sampler0: sampler;
+
+// Meshes need normals and UVs (Bevy's locations 1 and 2), as for the native renderer.
+struct VertexIn {
+    @builtin(instance_index) instance: u32,
+    @location(0) position: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+}
+
+struct VertexOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) world: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+}
+
+// The model matrix of the drawn object.
+fn model(v: VertexIn) -> mat4x4<f32> {
+    return mesh_functions::get_world_from_local(v.instance);
+}
+
+fn world_to_clip(v: VertexIn, world: vec3<f32>) -> vec4<f32> {
+    return position_world_to_clip(world);
+}
+
+fn standard_vertex(v: VertexIn) -> VertexOut {
+    let world = mesh_functions::mesh_position_local_to_world(model(v), vec4(v.position, 1.0));
+    var out: VertexOut;
+    out.clip = position_world_to_clip(world.xyz);
+    out.world = world.xyz;
+    out.normal = mesh_functions::mesh_normal_local_to_world(v.normal, v.instance);
+    out.uv = v.uv;
+    return out;
+}
+
+// Seconds since start.
+fn time() -> f32 {
+    return globals.time;
+}
+
+fn camera_position(v: VertexIn) -> vec3<f32> {
+    return view.world_position;
+}
+
+fn camera_right(v: VertexIn) -> vec3<f32> {
+    return view.world_from_view[0].xyz;
+}
+
+fn camera_up(v: VertexIn) -> vec3<f32> {
+    return view.world_from_view[1].xyz;
+}
+
+// The diffuse light at `world` on a surface with unit normal `n`, `frag_coord` being the
+// fragment's position (it finds the point lights' cluster): Bevy's PBR lighting of a white,
+// fully rough, non-metallic surface, without shadows. It multiplies the diffuse colour.
+fn diffuse_light(n: vec3<f32>, world: vec3<f32>, frag_coord: vec4<f32>) -> vec3<f32> {
+    var input = pbr_types::pbr_input_new();
+    input.frag_coord = frag_coord;
+    input.world_position = vec4(world, 1.0);
+    input.world_normal = n;
+    input.N = n;
+    input.V = pbr_functions::calculate_view(input.world_position, false);
+    input.material.base_color = vec4(1.0);
+    input.material.metallic = 0.0;
+    input.material.perceptual_roughness = 1.0;
+    return pbr_functions::apply_pbr_lighting(input).rgb;
+}
+
+// The distance along the view direction from the camera to `world`.
+fn view_depth(world: vec3<f32>) -> f32 {
+    return -position_world_to_view(world).z;
+}
+
+#ifdef DEPTH_PREPASS
+// The view depth of the opaque scene behind the fragment (`ENG_SCENE_DEPTH` is defined).
+fn scene_depth(frag_coord: vec4<f32>) -> f32 {
+    return -depth_ndc_to_view_z(prepass_depth(frag_coord, 0u));
+}
+#endif
+
+// Additive output: Bevy blends premultiplied colour (One, OneMinusSrcAlpha), so alpha is 0.
+fn additive(rgb: vec3<f32>) -> vec4<f32> {
+    return vec4(rgb, 0.0);
+}

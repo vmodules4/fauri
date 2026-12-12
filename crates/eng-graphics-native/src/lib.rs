@@ -35,6 +35,7 @@ pub mod extract;
 pub mod gpu;
 pub mod lights;
 pub mod material;
+mod material_shader;
 pub mod materials;
 mod mips;
 pub mod pass;
@@ -56,6 +57,7 @@ use bevy::render::{ExtractSchedule, RenderApp};
 pub use custom::{CustomShaders, CustomState, NativeMaterialApp, NativeMaterialDesc, std140};
 pub use extract::{NativeView, VertexLitMaterials};
 pub use material::{Blend, Cull};
+pub use material_shader::{compose_material_shader, validate_material_shader};
 pub use shaders::validate_custom_shader;
 pub use window::NativeWindowPlugin;
 

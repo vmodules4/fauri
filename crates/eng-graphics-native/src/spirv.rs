@@ -20,15 +20,24 @@ pub fn spirv(source: &str, stage: naga::ShaderStage, entry: &str) -> Vec<u32> {
 }
 
 fn compile(source: &str, stage: naga::ShaderStage, entry: &str) -> Vec<u32> {
-    use naga::valid::{Capabilities, ValidationFlags, Validator};
     let module = naga::front::wgsl::parse_str(source).unwrap_or_else(|error| panic!("{}", error.emit_to_string(source)));
-    let info = Validator::new(ValidationFlags::all(), Capabilities::IMMEDIATES | Capabilities::MULTIVIEW | Capabilities::SHADER_FLOAT16)
-        .validate(&module)
+    module_spirv(&module, stage, entry)
+}
+
+/// The capabilities the renderer's shaders may use.
+pub(crate) const CAPABILITIES: naga::valid::Capabilities =
+    naga::valid::Capabilities::IMMEDIATES.union(naga::valid::Capabilities::MULTIVIEW).union(naga::valid::Capabilities::SHADER_FLOAT16);
+
+/// SPIR-V of one entry point of a parsed (or composed) module.
+pub fn module_spirv(module: &naga::Module, stage: naga::ShaderStage, entry: &str) -> Vec<u32> {
+    use naga::valid::{ValidationFlags, Validator};
+    let info = Validator::new(ValidationFlags::all(), CAPABILITIES)
+        .validate(module)
         .unwrap_or_else(|error| panic!("{error:?}"));
     // Y is flipped with a negative viewport height instead, as wgpu does.
     let options = naga::back::spv::Options { lang_version: (1, 3), flags: naga::back::spv::WriterFlags::empty(), ..Default::default() };
     let pipeline = naga::back::spv::PipelineOptions { shader_stage: stage, entry_point: entry.into() };
-    without_16bit_storage(naga::back::spv::write_vec(&module, &info, &options, Some(&pipeline)).expect("SPIR-V"))
+    without_16bit_storage(naga::back::spv::write_vec(module, &info, &options, Some(&pipeline)).expect("SPIR-V"))
 }
 
 /// naga declares 16-bit buffer access with any f16. These shaders keep f16 in registers only, and

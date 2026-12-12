@@ -14,6 +14,7 @@ members = [
     "crates/eng-graphics-native",
     "crates/eng-input-core",
     "crates/eng-input-desktop",
+    "crates/eng-material",
     "crates/eng-module-host",
     "crates/eng-net-lan",
     "crates/eng-net-link",
@@ -49,6 +50,7 @@ default-members = [
     "crates/eng-graphics-native",
     "crates/eng-input-core",
     "crates/eng-input-desktop",
+    "crates/eng-material",
     "crates/eng-module-host",
     "crates/eng-net-lan",
     "crates/eng-net-link",
@@ -82,6 +84,7 @@ eng-graphics-fx = { path = "crates/eng-graphics-fx" }
 eng-graphics-native = { path = "crates/eng-graphics-native" }
 eng-input-core = { path = "crates/eng-input-core" }
 eng-input-desktop = { path = "crates/eng-input-desktop" }
+eng-material = { path = "crates/eng-material" }
 eng-module-host = { path = "crates/eng-module-host" }
 eng-net-lan = { path = "crates/eng-net-lan" }
 eng-net-link = { path = "crates/eng-net-link" }

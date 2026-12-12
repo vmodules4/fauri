@@ -1,0 +1,135 @@
+// The shader API of materials for the native renderer: the `eng` module a material shader
+// imports (`#import eng`, then `eng::standard_vertex(v)`, `eng::time()`...). The same names
+// and signatures exist for Bevy's renderer (eng-material); see "Shader API" in
+// engine/README.md. Material parameters: `@group(#{MATERIAL_BIND_GROUP}) @binding(0)`, a
+// struct of at most 256 bytes declared by the shader.
+
+#define_import_path eng
+
+struct Frame {
+    view_proj: array<mat4x4<f32>, 2>,
+    inverse_view_proj: array<mat4x4<f32>, 2>,
+    eye: array<vec4<f32>, 2>,
+    light_dir: array<vec4<f32>, 2>,
+    light_color: array<vec4<f32>, 2>,
+    ambient: vec4<f32>,
+    // Render target size per eye (xy).
+    viewport: vec4<f32>,
+    prev_view_proj: array<mat4x4<f32>, 2>,
+    motion_test: vec4<f32>,
+    // Point lights: xyz position, w = 1 / range^2; rgb colour times intensity, w = radius.
+    point_position: array<vec4<f32>, 8>,
+    point_color: array<vec4<f32>, 8>,
+    // x: how many.
+    point_count: vec4<u32>,
+}
+
+struct Draw {
+    model: mat4x4<f32>,
+    unused: array<vec4<f32>, 3>,
+}
+
+@group(0) @binding(0) var<uniform> frame: Frame;
+var<immediate> draw: Draw;
+
+// Texture slot 0 (the renderer binds one texture for now; more slots come with stage 1 of
+// docs/unified-shaders-plan.md).
+@group(1) @binding(0) var texture0: texture_2d<f32>;
+@group(1) @binding(2) var sampler0: sampler;
+
+struct VertexIn {
+    @location(0) position: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+    @builtin(view_index) view: u32,
+}
+
+struct VertexOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) world: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+}
+
+// The model matrix of the drawn object.
+fn model(v: VertexIn) -> mat4x4<f32> {
+    return draw.model;
+}
+
+fn world_to_clip(v: VertexIn, world: vec3<f32>) -> vec4<f32> {
+    return frame.view_proj[v.view] * vec4(world, 1.0);
+}
+
+// The inverse transpose up to scale (right for non-uniform scaling too).
+fn cofactor(m: mat4x4<f32>) -> mat3x3<f32> {
+    let a = mat3x3(m[0].xyz, m[1].xyz, m[2].xyz);
+    return mat3x3(cross(a[1], a[2]), cross(a[2], a[0]), cross(a[0], a[1]));
+}
+
+fn standard_vertex(v: VertexIn) -> VertexOut {
+    let world = draw.model * vec4(v.position, 1.0);
+    var out: VertexOut;
+    out.clip = frame.view_proj[v.view] * world;
+    out.world = world.xyz;
+    out.normal = cofactor(draw.model) * v.normal;
+    out.uv = v.uv;
+    return out;
+}
+
+// Seconds since start. Not in the frame yet (stage 1): 0 until then.
+fn time() -> f32 {
+    return 0.0;
+}
+
+fn camera_position(v: VertexIn) -> vec3<f32> {
+    return frame.eye[v.view].xyz;
+}
+
+// The camera's right and up: the first two rows of the view-projection (exact for a
+// symmetric frustum).
+fn camera_right(v: VertexIn) -> vec3<f32> {
+    let m = frame.view_proj[v.view];
+    return normalize(vec3(m[0].x, m[1].x, m[2].x));
+}
+
+fn camera_up(v: VertexIn) -> vec3<f32> {
+    let m = frame.view_proj[v.view];
+    return normalize(vec3(m[0].y, m[1].y, m[2].y));
+}
+
+// The diffuse light at `world` on a surface with unit normal `n` (it multiplies the diffuse
+// colour): ambient, two directional and up to eight point lights, Lambert, Bevy's units and
+// range window, per pixel.
+// `frag_coord` is not used here (Bevy's renderer finds the point lights' cluster by it).
+fn diffuse_light(n: vec3<f32>, world: vec3<f32>, frag_coord: vec4<f32>) -> vec3<f32> {
+    var light = frame.ambient.rgb;
+    for (var i = 0; i < 2; i++) {
+        let n_dot_l = dot(n, frame.light_dir[i].xyz);
+        if frame.light_color[i].w != 0.0 && n_dot_l > 0.0 {
+            light += frame.light_color[i].rgb * (n_dot_l / 3.14159265);
+        }
+    }
+    for (var i = 0u; i < frame.point_count.x; i++) {
+        let to_light = frame.point_position[i].xyz - world;
+        let squared = max(dot(to_light, to_light), 0.0001);
+        let factor = squared * frame.point_position[i].w;
+        let window = saturate(1.0 - factor * factor);
+        let n_dot_l = dot(n, to_light) * inverseSqrt(squared);
+        if n_dot_l > 0.0 {
+            light += frame.point_color[i].rgb * (window * window / squared * n_dot_l / 3.14159265);
+        }
+    }
+    return light;
+}
+
+// The distance along the view direction from the camera to `world`: the clip w (perspective).
+// The fragment stage does not know the eye; the left eye's is taken (the eyes look the same
+// way, a few centimetres apart).
+fn view_depth(world: vec3<f32>) -> f32 {
+    return (frame.view_proj[0] * vec4(world, 1.0)).w;
+}
+
+// Additive output: the native renderer adds the colour times its alpha (SrcAlpha, One).
+fn additive(rgb: vec3<f32>) -> vec4<f32> {
+    return vec4(rgb, 1.0);
+}

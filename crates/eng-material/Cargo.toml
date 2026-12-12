@@ -1,0 +1,11 @@
+[package]
+name = "eng-material"
+description = "Materials made of a shader file and data, one shader for both renderers: the shader API (`#import eng`) for Bevy's renderer; the native renderer has its own module with the same names."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bevy = { workspace = true }
+
+[dev-dependencies]
+eng-graphics-native = { workspace = true }
