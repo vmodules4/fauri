@@ -22,6 +22,13 @@ pub struct SceneFile {
     pub(crate) prefab_keys: Vec<String>,
 }
 
+impl SceneFile {
+    /// A scene made in code from `.bsn` text (an editor's preview): no prefab instances.
+    pub fn from_text(text: impl Into<String>) -> Self {
+        Self { text: text.into(), prefabs: Vec::new(), prefab_keys: Vec::new() }
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum BsnFileError {
     #[error("cannot read: {0}")]

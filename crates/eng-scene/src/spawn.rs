@@ -35,6 +35,8 @@ pub(crate) fn spawn_scenes(world: &mut World) {
                 world.entity_mut(root).insert(SceneSpawned::default());
                 continue;
             }
+            // A scene made in code (`SceneFile::from_text`) is not the asset server's.
+            None if world.resource::<Assets<SceneFile>>().contains(&handle) => {}
             _ => continue,
         }
         let mut roots = Vec::new();
@@ -52,7 +54,7 @@ pub(crate) fn spawn_scenes(world: &mut World) {
 fn resolved_document(world: &World, handle: &Handle<SceneFile>) -> Option<SceneBsnAst> {
     let files = world.resource::<Assets<SceneFile>>();
     let server = world.resource::<AssetServer>();
-    let path = handle.path()?.path().to_path_buf();
+    let path = handle.path().map(|path| path.path().to_path_buf()).unwrap_or_default();
     let mut ast = parse(&files.get(handle)?.text, &path)?;
     point_instances_at_keys(&mut ast, path.parent().unwrap_or(Path::new("")));
 
