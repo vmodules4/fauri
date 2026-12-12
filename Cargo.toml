@@ -8,7 +8,6 @@ members = [
     "crates/eng-codec",
     "crates/eng-content-packs",
     "crates/eng-content-store",
-    "crates/eng-editor",
     "crates/eng-graphics-core",
     "crates/eng-graphics-edges",
     "crates/eng-graphics-fx",
@@ -26,8 +25,6 @@ members = [
     "crates/eng-scene",
     "crates/eng-shell-desktop",
     "crates/eng-ui-core",
-    "tools/editor",
-    "tools/hub",
     "tools/pack",
     "tools/asset-import",
     "tools/render-bench",
@@ -46,7 +43,6 @@ default-members = [
     "crates/eng-codec",
     "crates/eng-content-packs",
     "crates/eng-content-store",
-    "crates/eng-editor",
     "crates/eng-graphics-core",
     "crates/eng-graphics-edges",
     "crates/eng-graphics-fx",
@@ -64,8 +60,6 @@ default-members = [
     "crates/eng-scene",
     "crates/eng-shell-desktop",
     "crates/eng-ui-core",
-    "tools/editor",
-    "tools/hub",
     "tools/pack",
     "tools/asset-import",
     "tools/render-bench",
@@ -82,7 +76,6 @@ eng-assets-core = { path = "crates/eng-assets-core" }
 eng-codec = { path = "crates/eng-codec" }
 eng-content-packs = { path = "crates/eng-content-packs" }
 eng-content-store = { path = "crates/eng-content-store" }
-eng-editor = { path = "crates/eng-editor" }
 eng-graphics-core = { path = "crates/eng-graphics-core" }
 eng-graphics-edges = { path = "crates/eng-graphics-edges" }
 eng-graphics-fx = { path = "crates/eng-graphics-fx" }
@@ -121,7 +114,7 @@ jackdaw_runtime = { version = "=0.19.0-rc.10", default-features = false, feature
 # in start-up and per-frame work with no use here: the system information probe (~140 ms on
 # Windows), gamepads, clipboard, default font, scenes, picking, gizmos, sprites, text,
 # animation, post-processing, anti-aliasing passes and the tonemapping LUTs. A crate that needs
-# more names it itself (the editor: UI and text); an application adds its
+# more names it itself; an application adds its
 # platform's features (Android, texture formats) in its own workspace.
 bevy = { version = "0.19.1", default-features = false, features = [
     "default_app",

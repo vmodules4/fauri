@@ -11,7 +11,7 @@
 Префикс `eng-` временный (меняется одной заменой). Bevy закреплён на 0.19.1: `bevy_mod_openxr`
 0.6 вышел только под него.
 
-## Раскладка и три workspace
+## Раскладка и workspace
 
 ```
 engine/
@@ -19,13 +19,14 @@ engine/
   crates/       крейты без OpenXR, в том числе нативный рендер eng-graphics-native
   xr/           крейты OpenXR
   vendor/       bevy_mod_openxr 0.6.0 с локальными доработками ([patch.crates-io])
-  tools/        hub, editor (редактор на любой проект), pack, asset-import, render-bench, quest/ (сборка APK и замеры), eos-probe-android,
+  tools/        pack, asset-import, render-bench, quest/ (сборка APK и замеры), eos-probe-android,
                 check-deps.ps1
   docs/         xr-performance.md — журнал оптимизации рендера на Quest
 ```
 
 Движок — отдельный Cargo workspace и ни от чего вне `engine/` не зависит (проверяет
-`tools/check-deps.ps1`). Игры берут его крейты как path-зависимости.
+`tools/check-deps.ps1`). Редактор (`editor/`) и игры берут его крейты как path-зависимости:
+игры → редактор → движок, обратно — никогда.
 
 * **движок** (`engine/Cargo.toml`): `engine/crates/*`, `engine/xr/*`, `engine/tools/*`. Он задаёт
   версию Bevy и набор его фич, версии Jackdaw и `bevy_mod_openxr`. Обычный `cargo build` в `engine/`
@@ -33,6 +34,8 @@ engine/
   `engine/.cargo/config.toml` направляет сборку в общий `target/` репозитория, чтобы Bevy не
   собирался дважды (действует при запуске из `engine/`; с `--manifest-path` из корня каталог сборки —
   `engine/target`);
+* **редактор** (`editor/Cargo.toml`): хаб, редактор и его интерфейс для игр `eng-editor-api`;
+  зависит только от движка (см. `editor/README.md`);
 * **игры, десктоп** (`Cargo.toml` в корне): крейты игр, их десктоп-приложения, редакторы, инструменты;
 * **игры, XR и Android** (`xr/Cargo.toml`): XR-приложение игры и её Android-приложение без XR.
   Отдельно, потому что Android-тулчейн и другой набор фич Bevy (`android-native-activity`,
@@ -61,7 +64,6 @@ Cargo берёт `[patch]`, профили и `Cargo.lock` только из т�
 | 1 | `eng-input-core` | указатели (мышь, тач, луч контроллера, щипок, палец) против 3D-интерактивов; сообщения `Interaction3d`, свайпы и тапы пальцем `Swipe3d` / `Tap3d`, взять и бросить `Grab3d` / `Release3d` |
 | | `eng-app-screens` | переключение экранов любого `States` (`ScreenSwitch<S>`) с удержанием, пока следующий не готов |
 | | `eng-scene` | сцены, префабы (`IsA`) и материалы Jackdaw (`.bsn`) через asset server, без рантайма редактора; материалы игры из файлов (`add_scene_material`); данные импортированных сцен (коллайдеры, свет сцены, камеры, клипы; фича `clips` — проигрывание glTF-клипов) |
-| | `eng-editor` | редактор движка: проект (`project.ron`), Hierarchy, Project, Inspector (рефлексия), выбор мышью с обводкой, свободная камера, горячая перезагрузка; игра добавляет свои типы через `eng_editor::run` |
 | | `eng-physics-core` | брошенные тела без физического движка: твёрдое как сетки треугольников (`Solids` — из коллайдеров сцены или нарисованных мешей; луч `cast`, касание `touch`), форма тела `Form` (шар, цилиндр, коробка), полёт `step` (отскок, сухое трение, покой), опрокидывание и качение на полу `grounded` |
 | | `eng-physics-avian` | твёрдые тела на физическом движке Avian (прототип): `PhysicsPlugin` (один шаг на кадр, гравитация), `PhysicsLoad` — цена шага, `Statics` — коллайдеры сцены и нарисованные меши как статические тела, `hull_of` / `trimesh_of` — огрублённый коллайдер из меша, `Impacts` → сообщение `Impact` на каждый удар тела |
 | | `eng-graphics-native` | нативный Vulkan-рендер для всех платформ: `StandardMaterial` (направленный и до 8 точечных источников, скиновые меши) и материалы со своими шейдерами (регистрируются один раз, `add_native_material`), retained-отрисовка с instancing и отсечением, MSAA в тайлах; цель «окно» для монитора и телефона (`NativeWindowPlugin`) |
@@ -702,26 +704,7 @@ PC VR переменной (`flags_env`) и читаются при старте
 
 ## Инструменты
 
-### `engine/tools/hub` и `engine/tools/editor` — хаб и редактор
-
-```
-cargo run --manifest-path engine/Cargo.toml -p eng-hub
-```
-
-Хаб находит проекты — папки с `project.ron` (`eng_editor::project`) — в своём workspace и
-держит добавленные вручную (`%LOCALAPPDATA%\eng-hub\projects.ron`). Open запускает
-`cargo run -p <editor> -- --project <папка>` в workspace проекта: `editor` из `project.ron`
-(пакет игры, который вызывает `eng_editor::run` со своими компонентами и материалами), иначе
-движковый `eng-editor-app` (бинарник `eng-editor`). Движковый редактор открывает любой проект
-без кода игры: её компоненты показываются в Inspector как в файле
-(`eng_scene::UnknownComponents`), не применяясь.
-
-Окно редактора: сверху тулбар (виды 1–9, переключатели, рендерер F9, статус); слева Hierarchy
-над Project; справа Inspector (Transform и компоненты с полями, пути ассетов); клик во вьюпорте
-выбирает меш и обводит выбранное (`EdgeOutline`). Камера: ПКМ — поворот, WASD/QE, колесо;
-F — кадрировать выбранное. Файлы сцен, префабов, материалов и текстур перезагружаются сами.
-Для снимков без человека: `--open`, `--view <n>`, `--switch <имя>`, `--select <путь/имён>`,
-`--camera` и флаги оболочки `--screenshot`, `--exit-after`, `--background`.
+Редактор и хаб — отдельный workspace поверх движка: [`editor/`](../editor/README.md).
 
 ### `engine/tools/pack` — контент-пакеты
 
