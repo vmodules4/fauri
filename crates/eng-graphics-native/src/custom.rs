@@ -2,18 +2,22 @@
 //! material's crate registers (whether or not the app ends up with a native renderer):
 //!
 //! ```ignore
-//! app.add_native_material::<MyMaterial>(NativeMaterialDesc { shader: MY_WGSL, skinned: false, .. });
+//! app.add_native_material::<MyMaterial>(NativeMaterialDesc { shader: NativeShader::Text(MY_WGSL), skinned: false, .. });
 //! ```
 //!
-//! The port is written against `shaders/custom_prelude.wgsl` (prepended to it): the frame
-//! uniforms, the per-draw push constants, an optional texture (group 1) and the material's
-//! uniform at group 2 binding 0 (plus the joint matrices at binding 1 for skinned meshes).
+//! A shader that imports the shader API (`#import eng`, see "Shader API" in engine/README.md) is
+//! composed with it (`material_shader`). Any other is a port written against
+//! `shaders/custom_prelude.wgsl` (prepended to it): the frame uniforms, the per-draw push
+//! constants, texture slot 0 (group 1) and the material's uniform at group 2 binding 0 (plus the
+//! joint matrices at binding 1 for skinned meshes). Either is built in or a file in the assets,
+//! compiled again when the file changes (`shader_sync`).
 
 use bevy::mesh::skinning::{SkinnedMesh, SkinnedMeshInverseBindposes};
 use bevy::prelude::*;
 use bevy::render::render_resource::ShaderType;
 use bevy::render::render_resource::encase::{UniformBuffer, internal::WriteInto};
 use bevy::render::{Extract, ExtractSchedule, RenderApp};
+use bevy::shader::Shader;
 
 use crate::extract::{SceneFrame, extract_frame};
 use crate::material::{Blend, Cull};
@@ -22,6 +26,24 @@ use crate::material::{Blend, Cull};
 pub const MAX_JOINTS: usize = 32;
 /// Largest material uniform (bytes).
 pub const MAX_UNIFORM: usize = 256;
+/// Texture slots of a material (group 1: slot `i` is the texture at binding `2i` and its sampler
+/// at `2i + 1`).
+pub const TEXTURE_SLOTS: usize = 4;
+
+/// A material's textures by slot (`None`: white).
+pub type Textures = [Option<AssetId<Image>>; TEXTURE_SLOTS];
+
+/// No textures.
+pub const NO_TEXTURES: Textures = [None; TEXTURE_SLOTS];
+
+/// Where a material's native shader comes from.
+#[derive(Clone, Copy, Debug)]
+pub enum NativeShader {
+    /// Built into the program.
+    Text(&'static str),
+    /// A `.wgsl` file in the assets (path), compiled again when it changes (Bevy's `file_watcher`).
+    Asset(&'static str),
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct CustomState {
@@ -49,15 +71,15 @@ pub fn std140<T: ShaderType + WriteInto>(value: &T) -> Vec<u8> {
 }
 
 pub struct NativeMaterialDesc<M> {
-    /// WGSL written against `shaders/custom_prelude.wgsl`, with `vertex` and `fragment`.
-    pub shader: &'static str,
+    /// WGSL with `vertex` and `fragment`: a port or a shader on the shader API.
+    pub shader: NativeShader,
     /// The vertex shader reads joints (vertex buffer 1 and the joint matrices). A material
     /// registered once each way draws its skinned meshes with one and the rest with the other;
     /// registered one way only, it draws only the meshes of that kind.
     pub skinned: bool,
     /// The material's uniform, std140 (at most `MAX_UNIFORM` bytes).
     pub uniform: fn(&M) -> Vec<u8>,
-    pub texture: fn(&M) -> Option<AssetId<Image>>,
+    pub textures: fn(&M) -> Textures,
     pub state: fn(&M) -> CustomState,
 }
 
@@ -66,15 +88,28 @@ pub struct CustomDraw {
     pub mesh: AssetId<Mesh>,
     pub model: Mat4,
     pub uniform: Vec<u8>,
-    pub texture: Option<AssetId<Image>>,
+    pub textures: Textures,
     pub state: CustomState,
     /// First joint matrix in `SceneFrame::joints` and how many, for skinned draws.
     pub joints: Option<(usize, usize)>,
 }
 
-/// Registered shaders (render world): source and whether it is skinned.
+/// A registered shader (render world).
+pub struct CustomShader {
+    /// The WGSL; `None` while its file is loading.
+    pub source: Option<String>,
+    pub skinned: bool,
+    /// Its file, or what it is, for messages.
+    pub name: String,
+    /// Changes whenever `source` does: pipelines built from an older one are rebuilt.
+    pub version: u32,
+    /// The file it comes from, if any.
+    pub asset: Option<AssetId<Shader>>,
+}
+
+/// Registered shaders (render world), indexed by `CustomDraw::shader`.
 #[derive(Resource, Default)]
-pub struct CustomShaders(pub Vec<(&'static str, bool)>);
+pub struct CustomShaders(pub Vec<CustomShader>);
 
 pub trait NativeMaterialApp {
     /// Draws `M` with the native renderer, whenever the app has one: it may be added before or
@@ -114,13 +149,20 @@ impl NativeMaterialApp for App {
 }
 
 fn register<M: Material>(app: &mut App, desc: NativeMaterialDesc<M>) {
+    if app.get_sub_app(RenderApp).is_none() {
+        return;
+    }
+    let (source, asset, name) = match desc.shader {
+        NativeShader::Text(text) => (Some(text.to_owned()), None, format!("the built-in shader of {}", M::type_path())),
+        NativeShader::Asset(path) => (None, Some(crate::shader_sync::load(app, path)), path.to_owned()),
+    };
     let Some(render_app) = app.get_sub_app_mut(RenderApp) else {
         return;
     };
     let mut shaders = render_app.world_mut().get_resource_or_init::<CustomShaders>();
     let shader = shaders.0.len();
-    shaders.0.push((desc.shader, desc.skinned));
-    let (uniform, texture, state, skinned) = (desc.uniform, desc.texture, desc.state, desc.skinned);
+    shaders.0.push(CustomShader { source, skinned: desc.skinned, name, version: 0, asset });
+    let (uniform, textures, state, skinned) = (desc.uniform, desc.textures, desc.state, desc.skinned);
     let extract = move |mut frame: ResMut<SceneFrame>,
                         draws: Extract<Query<(&GlobalTransform, &Mesh3d, &MeshMaterial3d<M>, &InheritedVisibility, Option<&SkinnedMesh>)>>,
                         materials: Extract<Res<Assets<M>>>,
@@ -151,7 +193,7 @@ fn register<M: Material>(app: &mut App, desc: NativeMaterialDesc<M>) {
                 mesh: mesh.id(),
                 model: transform.to_matrix(),
                 uniform: uniform(material),
-                texture: texture(material),
+                textures: textures(material),
                 state: state(material),
                 joints,
             });

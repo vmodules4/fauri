@@ -28,8 +28,13 @@ pub struct FrameUniforms {
     /// x: how many.
     point_count: [u32; 4],
     /// Where the eyes look (xyz, unit; between both): translucent draws sort by depth along it,
-    /// as Bevy's do. Not read by the shaders.
+    /// as Bevy's do.
     forward: [f32; 4],
+    /// x: seconds (`SceneFrame::time`).
+    time: [f32; 4],
+    /// Each eye's right and up in the world (unit).
+    right: [[f32; 4]; 2],
+    up: [[f32; 4]; 2],
 }
 
 /// A view's field of view: the angles (radians) of its edges from straight ahead; left and down
@@ -85,6 +90,8 @@ impl FrameUniforms {
             uniforms.view_proj[i] = view_proj.to_cols_array_2d();
             uniforms.inverse_view_proj[i] = view_proj.inverse().to_cols_array_2d();
             uniforms.eye[i] = eye.world_from_view.w_axis.to_array();
+            uniforms.right[i] = eye.world_from_view.x_axis.truncate().normalize_or(Vec3::X).extend(0.0).to_array();
+            uniforms.up[i] = eye.world_from_view.y_axis.truncate().normalize_or(Vec3::Y).extend(0.0).to_array();
         }
         let forward = -(eyes[0].world_from_view.z_axis + eyes[1].world_from_view.z_axis).truncate();
         uniforms.forward = forward.normalize_or(Vec3::NEG_Z).extend(0.0).to_array();
@@ -105,6 +112,7 @@ impl FrameUniforms {
         uniforms.ambient = frame.ambient.extend(sky_brightness).to_array();
         uniforms.viewport = [size.x as f32, size.y as f32, 0.0, 0.0];
         uniforms.motion_test = [0.0, 0.0, 0.0, 1.0 / step];
+        uniforms.time = [frame.time, 0.0, 0.0, 0.0];
         uniforms
     }
 

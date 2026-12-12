@@ -28,16 +28,20 @@ fn compile(source: &str, stage: naga::ShaderStage, entry: &str) -> Vec<u32> {
 pub(crate) const CAPABILITIES: naga::valid::Capabilities =
     naga::valid::Capabilities::IMMEDIATES.union(naga::valid::Capabilities::MULTIVIEW).union(naga::valid::Capabilities::SHADER_FLOAT16);
 
-/// SPIR-V of one entry point of a parsed (or composed) module.
+/// SPIR-V of one entry point of a parsed (or composed) module; panics if that fails.
 pub fn module_spirv(module: &naga::Module, stage: naga::ShaderStage, entry: &str) -> Vec<u32> {
+    try_module_spirv(module, stage, entry).unwrap_or_else(|error| panic!("{error}"))
+}
+
+/// SPIR-V of one entry point of a parsed (or composed) module, or why not.
+pub fn try_module_spirv(module: &naga::Module, stage: naga::ShaderStage, entry: &str) -> Result<Vec<u32>, String> {
     use naga::valid::{ValidationFlags, Validator};
-    let info = Validator::new(ValidationFlags::all(), CAPABILITIES)
-        .validate(module)
-        .unwrap_or_else(|error| panic!("{error:?}"));
+    let info = Validator::new(ValidationFlags::all(), CAPABILITIES).validate(module).map_err(|error| format!("{error:?}"))?;
     // Y is flipped with a negative viewport height instead, as wgpu does.
     let options = naga::back::spv::Options { lang_version: (1, 3), flags: naga::back::spv::WriterFlags::empty(), ..Default::default() };
     let pipeline = naga::back::spv::PipelineOptions { shader_stage: stage, entry_point: entry.into() };
-    without_16bit_storage(naga::back::spv::write_vec(module, &info, &options, Some(&pipeline)).expect("SPIR-V"))
+    let words = naga::back::spv::write_vec(module, &info, &options, Some(&pipeline)).map_err(|error| format!("{entry}: {error}"))?;
+    Ok(without_16bit_storage(words))
 }
 
 /// naga declares 16-bit buffer access with any f16. These shaders keep f16 in registers only, and
@@ -80,4 +84,17 @@ pub unsafe fn modules_with(device: &ash::Device, source: &str, fragment: &CStr) 
     let create = |code: Vec<u32>| unsafe { device.create_shader_module(&vk::ShaderModuleCreateInfo::default().code(&code), None).expect("shader") };
     let fragment = fragment.to_str().expect("entry name");
     [create(spirv(source, naga::ShaderStage::Vertex, "vertex")), create(spirv(source, naga::ShaderStage::Fragment, fragment))]
+}
+
+/// The vertex shader and the `fragment` entry point of `module`, or why not.
+///
+/// # Safety
+/// The modules are destroyed by the caller, before `device`.
+pub unsafe fn try_modules(device: &ash::Device, module: &naga::Module) -> Result<[vk::ShaderModule; 2], String> {
+    let started = std::time::Instant::now();
+    let vertex = try_module_spirv(module, naga::ShaderStage::Vertex, "vertex")?;
+    let fragment = try_module_spirv(module, naga::ShaderStage::Fragment, "fragment")?;
+    COMPILE_MICROS.fetch_add(started.elapsed().as_micros() as u64, Ordering::Relaxed);
+    let create = |code: Vec<u32>| unsafe { device.create_shader_module(&vk::ShaderModuleCreateInfo::default().code(&code), None).map_err(|error| error.to_string()) };
+    Ok([create(vertex)?, create(fragment)?])
 }

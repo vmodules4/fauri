@@ -17,6 +17,13 @@ struct Frame {
     point_color: array<vec4<f32>, 8>,
     // x: how many.
     point_count: vec4<u32>,
+    // Where the eyes look (between both).
+    forward: vec4<f32>,
+    // x: seconds since start (wrapped as Bevy's `globals.time`).
+    time: vec4<f32>,
+    // Each eye's right and up in the world (unit).
+    right: array<vec4<f32>, 2>,
+    up: array<vec4<f32>, 2>,
 };
 
 struct Draw {
@@ -25,8 +32,9 @@ struct Draw {
 };
 
 @group(0) @binding(0) var<uniform> frame: Frame;
+// Texture slot 0 (`custom::TEXTURE_SLOTS`: slot i at bindings 2i, 2i + 1).
 @group(1) @binding(0) var material_texture: texture_2d<f32>;
-@group(1) @binding(2) var material_sampler: sampler;
+@group(1) @binding(1) var material_sampler: sampler;
 var<immediate> draw: Draw;
 
 struct VertexIn {

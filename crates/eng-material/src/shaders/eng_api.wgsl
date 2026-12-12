@@ -16,9 +16,16 @@
 #import bevy_pbr::prepass_utils::prepass_depth
 #endif
 
-// Texture slot 0. The material's parameters are binding 0 of the same group.
+// Texture slots: slot i is the texture at binding 2i + 1 of the material's group and its
+// sampler at 2i + 2 (binding 0 holds the parameters).
 @group(#{MATERIAL_BIND_GROUP}) @binding(1) var texture0: texture_2d<f32>;
 @group(#{MATERIAL_BIND_GROUP}) @binding(2) var sampler0: sampler;
+@group(#{MATERIAL_BIND_GROUP}) @binding(3) var texture1: texture_2d<f32>;
+@group(#{MATERIAL_BIND_GROUP}) @binding(4) var sampler1: sampler;
+@group(#{MATERIAL_BIND_GROUP}) @binding(5) var texture2: texture_2d<f32>;
+@group(#{MATERIAL_BIND_GROUP}) @binding(6) var sampler2: sampler;
+@group(#{MATERIAL_BIND_GROUP}) @binding(7) var texture3: texture_2d<f32>;
+@group(#{MATERIAL_BIND_GROUP}) @binding(8) var sampler3: sampler;
 
 // Meshes need normals and UVs (Bevy's locations 1 and 2), as for the native renderer.
 struct VertexIn {

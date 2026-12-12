@@ -84,7 +84,7 @@ impl Renderer {
         if self.frame_set == vk::DescriptorSet::null() {
             self.frame_set = frame_set(&self.gpu, pipelines.frame_layout, self.ubo.raw);
         }
-        let customs = Customs::new(&mut self.gpu, pipelines.frame_layout, pipelines.material_layout);
+        let customs = Customs::new(&mut self.gpu, pipelines.frame_layout, pipelines.material_layout, pipelines.textures_layout);
         Target { pass, pipelines, customs }
     }
 
@@ -98,7 +98,7 @@ impl Renderer {
     pub fn upload(&mut self, cb: vk::CommandBuffer, target: &Target, captured: Captured) -> bool {
         if self.materials.is_none() {
             let white = self.white(cb);
-            self.materials = Some(Materials::new(&self.gpu, target.pipelines.material_layout, white));
+            self.materials = Some(Materials::new(&self.gpu, target.pipelines.material_layout, target.pipelines.textures_layout, white));
         }
         let Some(materials) = self.materials.as_mut() else { return false };
         self.assets.apply(&mut self.gpu, cb, captured, materials);

@@ -42,6 +42,8 @@ pub struct SceneFrame {
     pub sky: Option<(AssetId<Image>, f32)>,
     /// A window's camera (`NativeView`): world from view, vertical field of view, near plane.
     pub camera: Option<(Mat4, f32, f32)>,
+    /// Seconds since start, wrapped as Bevy's `globals.time` (shaders' `eng::time()`).
+    pub time: f32,
     pub captured: Captured,
 }
 
@@ -142,7 +144,9 @@ pub fn extract_frame(
     camera: Extract<Query<(&GlobalTransform, &Projection, &Camera), With<NativeView>>>,
     ambient: Extract<Option<Res<GlobalAmbientLight>>>,
     clear: Extract<Option<Res<ClearColor>>>,
+    time: Extract<Res<Time>>,
 ) {
+    frame.time = time.elapsed_secs_wrapped();
     // Appended: what the renderer could not take yet (no session) waits for it.
     let new = std::mem::take(&mut *queue.0.lock().unwrap());
     frame.captured.meshes.extend(new.meshes);

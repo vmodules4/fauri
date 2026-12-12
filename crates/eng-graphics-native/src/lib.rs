@@ -43,6 +43,7 @@ pub mod pipelines;
 pub mod renderer;
 pub mod retained;
 pub mod shaders;
+mod shader_sync;
 pub mod skinned;
 pub mod spirv;
 pub mod stats;
@@ -54,7 +55,7 @@ use std::path::PathBuf;
 use bevy::prelude::*;
 use bevy::render::{ExtractSchedule, RenderApp};
 
-pub use custom::{CustomShaders, CustomState, NativeMaterialApp, NativeMaterialDesc, std140};
+pub use custom::{CustomShader, CustomShaders, CustomState, NO_TEXTURES, NativeMaterialApp, NativeMaterialDesc, NativeShader, TEXTURE_SLOTS, Textures, std140};
 pub use extract::{NativeView, VertexLitMaterials};
 pub use material::{Blend, Cull};
 pub use material_shader::{compose_material_shader, validate_material_shader};
@@ -101,7 +102,7 @@ pub fn install<'a>(app: &'a mut App, settings: &NativeRenderSettings) -> Option<
             .init_resource::<extract::SceneFrame>()
             .init_resource::<retained::Retained>()
             .init_resource::<CustomShaders>()
-            .add_systems(ExtractSchedule, (extract::extract_frame, retained::extract_retained, skinned::extract_skinned.after(extract::extract_frame)));
+            .add_systems(ExtractSchedule, (extract::extract_frame, retained::extract_retained, skinned::extract_skinned.after(extract::extract_frame), shader_sync::sync));
     }
     custom::activate(app);
     app.get_sub_app_mut(RenderApp)

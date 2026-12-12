@@ -53,6 +53,8 @@ impl State {
 pub struct Pipelines {
     pub frame_layout: vk::DescriptorSetLayout,
     pub material_layout: vk::DescriptorSetLayout,
+    /// Custom materials' texture slots (`custom::TEXTURE_SLOTS` of texture + sampler).
+    pub textures_layout: vk::DescriptorSetLayout,
     pub layout: vk::PipelineLayout,
     standard: [vk::ShaderModule; 2],
     masked: [vk::ShaderModule; 2],
@@ -97,9 +99,11 @@ impl Pipelines {
         let frame_layout = set_layout(device, &[D::UNIFORM_BUFFER]);
         let material_layout = set_layout(device, &[D::SAMPLED_IMAGE, D::SAMPLED_IMAGE, D::SAMPLER]);
         let layout = pipeline_layout(device, &[frame_layout, material_layout]);
+        let textures_layout = set_layout(device, &[[D::SAMPLED_IMAGE, D::SAMPLER]; crate::custom::TEXTURE_SLOTS].concat());
         let mut pipelines = Self {
             frame_layout,
             material_layout,
+            textures_layout,
             layout,
             standard: unsafe { modules(device, &standard(f16, lighting)) },
             masked: unsafe { modules_with(device, &standard(f16, lighting), ENTRY_MASKED) },

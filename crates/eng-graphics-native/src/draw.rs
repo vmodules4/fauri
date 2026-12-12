@@ -111,10 +111,10 @@ fn lists(cx: &mut Context, frame: &SceneFrame, uniforms: &FrameUniforms) -> Draw
         let prepared = Prepared { push: PushConstants { model: model.to_cols_array_2d(), ..prepared.push }, sort, entity, ..prepared };
         lists.translucent.push(with_lights(prepared, uniforms, sphere));
     }
-    cx.customs.begin_frame();
+    cx.customs.begin_frame(cx.gpu);
     for item in &frame.custom {
         let Some(mesh) = cx.assets.meshes.get(&item.mesh) else { continue };
-        let skinned = cx.shaders.0[item.shader].1;
+        let skinned = cx.shaders.0[item.shader].skinned;
         if skinned && (mesh.skin.is_none() || item.joints.is_none()) {
             continue;
         }
@@ -122,11 +122,12 @@ fn lists(cx: &mut Context, frame: &SceneFrame, uniforms: &FrameUniforms) -> Draw
             Some((first, count)) if skinned => cx.customs.push_joints(&frame.joints[first..first + count]),
             _ => Some(cx.customs.no_joints()),
         };
+        let Some(pipeline) = cx.customs.pipeline(cx.gpu, cx.pipelines, cx.shaders, item.shader, item.state) else { continue };
         let (Some(uniform), Some(joints)) = (cx.customs.push_uniform(&item.uniform), joints) else { continue };
         let prepared = Prepared {
-            pipeline: cx.customs.pipeline(cx.gpu, cx.pipelines, cx.shaders, item.shader, item.state),
-            layout: cx.customs.layout,
-            set: cx.materials.texture_set(cx.gpu, cx.assets, item.texture),
+            pipeline,
+            layout: cx.customs.material_layout,
+            set: cx.materials.texture_set(cx.gpu, cx.assets, item.textures),
             custom: Some((cx.customs.set, [uniform, joints])),
             mesh: (mesh.vertices.raw, mesh.skin.as_ref().map(|skin| skin.raw), mesh.indices.raw, mesh.count),
             push: PushConstants { model: item.model.to_cols_array_2d(), ..default() },

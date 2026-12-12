@@ -7,12 +7,12 @@ use bevy::platform::collections::HashMap;
 use ash::vk;
 use gpu_allocator::MemoryLocation;
 
-use crate::custom::{CustomShaders, CustomState, MAX_JOINTS, MAX_UNIFORM};
+use crate::custom::{CustomShader, CustomShaders, CustomState, MAX_JOINTS, MAX_UNIFORM};
 use crate::gpu::{Buffer, Gpu};
 use crate::material::{Blend, Cull};
 use crate::pipelines::{Pipelines, State, Vertices, pipeline_layout, set_layout};
-use crate::spirv::modules;
-use crate::shaders::custom_source;
+use crate::material_shader::custom_module;
+use crate::spirv::try_modules;
 use crate::skinned::SkinnedPipelines;
 
 /// Frames in flight the ring is split into, and each frame's share.
@@ -22,24 +22,39 @@ const SLOT_SIZE: u64 = 256 * 1024;
 const ALIGN: u64 = 256;
 const JOINTS_SIZE: u64 = (MAX_JOINTS * 64) as u64;
 
+/// A shader's modules as compiled from one version of its text (`None`: that text did not
+/// compile; the previous modules, if any, stay in use).
+struct Compiled {
+    version: u32,
+    modules: Option<[vk::ShaderModule; 2]>,
+}
+
 pub struct Customs {
-    /// Sets: frame, texture, custom (uniform + joints).
+    /// Sets: frame, `StandardMaterial` textures, custom (uniform + joints): skinned
+    /// `StandardMaterial` draws.
     pub layout: vk::PipelineLayout,
+    /// Sets: frame, texture slots, custom: custom materials.
+    pub material_layout: vk::PipelineLayout,
     pub set: vk::DescriptorSet,
     ring: Buffer,
     slot: u64,
     cursor: u64,
-    modules: HashMap<usize, [vk::ShaderModule; 2]>,
+    modules: HashMap<usize, Compiled>,
     pipelines: HashMap<(usize, Blend, Cull, bool, bool), vk::Pipeline>,
+    /// Replaced pipelines and modules, with the frame they were replaced in: destroyed once no
+    /// frame in flight can use them.
+    retired: Vec<(u64, Retired)>,
+    frame: u64,
     /// Skinned `StandardMaterial` draws share this layout (and the joints).
     pub skinned: SkinnedPipelines,
 }
 
 impl Customs {
-    pub fn new(gpu: &mut Gpu, frame_layout: vk::DescriptorSetLayout, texture_layout: vk::DescriptorSetLayout) -> Self {
+    pub fn new(gpu: &mut Gpu, frame_layout: vk::DescriptorSetLayout, texture_layout: vk::DescriptorSetLayout, slots_layout: vk::DescriptorSetLayout) -> Self {
         let dynamic = vk::DescriptorType::UNIFORM_BUFFER_DYNAMIC;
         let custom_layout = set_layout(&gpu.device, &[dynamic, dynamic]);
         let layout = pipeline_layout(&gpu.device, &[frame_layout, texture_layout, custom_layout]);
+        let material_layout = pipeline_layout(&gpu.device, &[frame_layout, slots_layout, custom_layout]);
         let ring = gpu.buffer(SLOTS * SLOT_SIZE, vk::BufferUsageFlags::UNIFORM_BUFFER, MemoryLocation::CpuToGpu, "custom uniforms");
         let set = unsafe {
             let sizes = [vk::DescriptorPoolSize { ty: dynamic, descriptor_count: 2 }];
@@ -52,13 +67,38 @@ impl Customs {
             gpu.device.update_descriptor_sets(&[write.dst_binding(0).buffer_info(&uniform), write.dst_binding(1).buffer_info(&joints)], &[]);
             set
         };
-        Self { layout, set, ring, slot: 0, cursor: 0, modules: HashMap::new(), pipelines: HashMap::new(), skinned: SkinnedPipelines::default() }
+        Self {
+            layout,
+            material_layout,
+            set,
+            ring,
+            slot: 0,
+            cursor: 0,
+            modules: HashMap::new(),
+            pipelines: HashMap::new(),
+            retired: Vec::new(),
+            frame: 0,
+            skinned: SkinnedPipelines::default(),
+        }
     }
 
-    /// Moves to the next frame's share of the ring (the GPU is done with it by now).
-    pub fn begin_frame(&mut self) {
+    /// Moves to the next frame's share of the ring (the GPU is done with it by now), and
+    /// destroys what was replaced that long ago.
+    pub fn begin_frame(&mut self, gpu: &Gpu) {
         self.slot = (self.slot + 1) % SLOTS;
         self.cursor = self.slot * SLOT_SIZE;
+        self.frame += 1;
+        let frame = self.frame;
+        let (old, keep): (Vec<_>, Vec<_>) = self.retired.drain(..).partition(|(at, _)| frame - at > SLOTS);
+        self.retired = keep;
+        for (_, retired) in old {
+            unsafe {
+                match retired {
+                    Retired::Pipeline(pipeline) => gpu.device.destroy_pipeline(pipeline, None),
+                    Retired::Modules(modules) => modules.iter().for_each(|&module| gpu.device.destroy_shader_module(module, None)),
+                }
+            }
+        }
     }
 
     /// Copies `bytes` into this frame's share; the dynamic offset to bind it at. `range` is how
@@ -86,17 +126,55 @@ impl Customs {
         (self.slot * SLOT_SIZE) as u32
     }
 
-    pub fn pipeline(&mut self, gpu: &Gpu, pipelines: &Pipelines, shaders: &CustomShaders, shader: usize, state: CustomState) -> vk::Pipeline {
+    /// The pipeline of `shader` in `state`; `None` while its text is loading or until it first
+    /// compiles. New text is compiled when it arrives; if it fails, the message goes to the log
+    /// and the previous pipelines keep drawing.
+    pub fn pipeline(&mut self, gpu: &Gpu, pipelines: &Pipelines, shaders: &CustomShaders, shader: usize, state: CustomState) -> Option<vk::Pipeline> {
+        let entry = &shaders.0[shader];
+        let source = entry.source.as_deref()?;
+        if self.modules.get(&shader).is_none_or(|compiled| compiled.version != entry.version) {
+            self.compile(gpu, shader, source, entry);
+        }
+        let modules = self.modules.get(&shader)?.modules?;
         let key = (shader, state.blend, state.cull, state.depth_write, state.color_write);
         if let Some(&pipeline) = self.pipelines.get(&key) {
-            return pipeline;
+            return Some(pipeline);
         }
-        let (source, skinned) = shaders.0[shader];
-        let modules = *self.modules.entry(shader).or_insert_with(|| unsafe { modules(&gpu.device, &custom_source(source, skinned)) });
-        let vertices = if skinned { Vertices::Skinned } else { Vertices::Standard };
+        let vertices = if entry.skinned { Vertices::Skinned } else { Vertices::Standard };
         let state = State { blend: state.blend, cull: state.cull, depth_write: state.depth_write, color_write: state.color_write, depth_bias: 0 };
-        let pipeline = unsafe { pipelines.build(&gpu.device, self.layout, modules, crate::pipelines::ENTRY_FRAGMENT, vertices, state) };
+        let pipeline = unsafe { pipelines.build(&gpu.device, self.material_layout, modules, crate::pipelines::ENTRY_FRAGMENT, vertices, state) };
         self.pipelines.insert(key, pipeline);
-        pipeline
+        Some(pipeline)
     }
+
+    fn compile(&mut self, gpu: &Gpu, shader: usize, source: &str, entry: &CustomShader) {
+        let (name, version) = (&entry.name, entry.version);
+        let compiled = custom_module(source, entry.skinned, name).and_then(|module| unsafe { try_modules(&gpu.device, &module) });
+        let previous = self.modules.get(&shader).and_then(|compiled| compiled.modules);
+        let modules = match compiled {
+            Ok(modules) => {
+                // Pipelines of the old text go; they are built again from the new.
+                let stale: Vec<_> = self.pipelines.keys().filter(|key| key.0 == shader).copied().collect();
+                for key in stale {
+                    let pipeline = self.pipelines.remove(&key).expect("listed");
+                    self.retired.push((self.frame, Retired::Pipeline(pipeline)));
+                }
+                self.retired.extend(previous.map(|old| (self.frame, Retired::Modules(old))));
+                if version > 1 {
+                    bevy::log::info!("{name}: changed, compiled again");
+                }
+                Some(modules)
+            }
+            Err(error) => {
+                bevy::log::error!("{name} does not compile, the previous version stays: {error}");
+                previous
+            }
+        };
+        self.modules.insert(shader, Compiled { version, modules });
+    }
+}
+
+enum Retired {
+    Pipeline(vk::Pipeline),
+    Modules([vk::ShaderModule; 2]),
 }

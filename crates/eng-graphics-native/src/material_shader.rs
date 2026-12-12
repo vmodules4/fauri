@@ -52,3 +52,33 @@ pub fn validate_material_shader(source: &str, path: &str) {
     crate::spirv::module_spirv(&module, naga::ShaderStage::Vertex, "vertex");
     crate::spirv::module_spirv(&module, naga::ShaderStage::Fragment, "fragment");
 }
+
+/// The module of a registered shader: composed with the shader API if it imports it (not for
+/// skinned meshes yet), else a port behind the prelude. `name` names it in errors.
+pub(crate) fn custom_module(source: &str, skinned: bool, name: &str) -> Result<naga::Module, String> {
+    if source.contains("#import eng") {
+        if skinned {
+            return Err(format!("{name}: the shader API has no skinned vertex yet"));
+        }
+        return compose_material_shader(source, name);
+    }
+    let full = crate::shaders::custom_source(source, skinned);
+    naga::front::wgsl::parse_str(&full).map_err(|error| format!("{name}: {}", error.emit_to_string(&full)))
+}
+
+#[cfg(test)]
+mod tests {
+    /// A shader that does not compile is an error to log, not a panic: the renderer keeps the
+    /// previous version (a file being edited).
+    #[test]
+    fn broken_shaders_are_errors() {
+        let broken_api = "#import eng\n@vertex fn vertex(v: eng::VertexIn) -> eng::VertexOut { return eng::no_such(v); }";
+        assert!(super::custom_module(broken_api, false, "api").is_err());
+        let broken_port = "@vertex fn vertex(v: VertexIn) -> VertexOut { return standard_vertex(v) }";
+        assert!(super::custom_module(broken_port, false, "port").is_err());
+        // Parses, but has no fragment entry point.
+        let port = "@vertex fn vertex(v: VertexIn) -> VertexOut { return standard_vertex(v); }";
+        let module = super::custom_module(port, false, "port").expect("parses");
+        assert!(crate::spirv::try_module_spirv(&module, naga::ShaderStage::Fragment, "fragment").is_err());
+    }
+}

@@ -22,6 +22,13 @@ struct Frame {
     point_color: array<vec4<f32>, 8>,
     // x: how many.
     point_count: vec4<u32>,
+    // Where the eyes look (between both).
+    forward: vec4<f32>,
+    // x: seconds since start (wrapped as Bevy's `globals.time`).
+    time: vec4<f32>,
+    // Each eye's right and up in the world (unit).
+    right: array<vec4<f32>, 2>,
+    up: array<vec4<f32>, 2>,
 }
 
 struct Draw {
@@ -32,10 +39,15 @@ struct Draw {
 @group(0) @binding(0) var<uniform> frame: Frame;
 var<immediate> draw: Draw;
 
-// Texture slot 0 (the renderer binds one texture for now; more slots come with stage 1 of
-// docs/unified-shaders-plan.md).
+// Texture slots: slot i is the texture at binding 2i and its sampler at 2i + 1.
 @group(1) @binding(0) var texture0: texture_2d<f32>;
-@group(1) @binding(2) var sampler0: sampler;
+@group(1) @binding(1) var sampler0: sampler;
+@group(1) @binding(2) var texture1: texture_2d<f32>;
+@group(1) @binding(3) var sampler1: sampler;
+@group(1) @binding(4) var texture2: texture_2d<f32>;
+@group(1) @binding(5) var sampler2: sampler;
+@group(1) @binding(6) var texture3: texture_2d<f32>;
+@group(1) @binding(7) var sampler3: sampler;
 
 struct VertexIn {
     @location(0) position: vec3<f32>,
@@ -76,25 +88,21 @@ fn standard_vertex(v: VertexIn) -> VertexOut {
     return out;
 }
 
-// Seconds since start. Not in the frame yet (stage 1): 0 until then.
+// Seconds since start.
 fn time() -> f32 {
-    return 0.0;
+    return frame.time.x;
 }
 
 fn camera_position(v: VertexIn) -> vec3<f32> {
     return frame.eye[v.view].xyz;
 }
 
-// The camera's right and up: the first two rows of the view-projection (exact for a
-// symmetric frustum).
 fn camera_right(v: VertexIn) -> vec3<f32> {
-    let m = frame.view_proj[v.view];
-    return normalize(vec3(m[0].x, m[1].x, m[2].x));
+    return frame.right[v.view].xyz;
 }
 
 fn camera_up(v: VertexIn) -> vec3<f32> {
-    let m = frame.view_proj[v.view];
-    return normalize(vec3(m[0].y, m[1].y, m[2].y));
+    return frame.up[v.view].xyz;
 }
 
 // The diffuse light at `world` on a surface with unit normal `n` (it multiplies the diffuse

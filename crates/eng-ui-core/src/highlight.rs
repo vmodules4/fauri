@@ -17,7 +17,7 @@ use bevy::{
     shader::ShaderRef,
 };
 
-use eng_graphics_native::{Cull, CustomState, NativeMaterialApp, NativeMaterialDesc, std140};
+use eng_graphics_native::{Cull, CustomState, NO_TEXTURES, NativeMaterialApp, NativeMaterialDesc, NativeShader, std140};
 
 use crate::text::{Label3d, LabelOutline};
 
@@ -73,10 +73,10 @@ pub(crate) fn plugin(app: &mut App) {
     bevy::asset::embedded_asset!(app, "shaders/hover_outline.wgsl");
     app.add_plugins(MaterialPlugin::<HoverOutlineMaterial>::default())
         .add_native_material::<HoverOutlineMaterial>(NativeMaterialDesc {
-            shader: HOVER_OUTLINE_NATIVE_WGSL,
+            shader: NativeShader::Text(HOVER_OUTLINE_NATIVE_WGSL),
             skinned: false,
             uniform: |material| std140(&material.uniform),
-            texture: |_| None,
+            textures: |_| NO_TEXTURES,
             state: |_| CustomState::translucent(Cull::Front, 0.0),
         })
         .init_resource::<HighlightAssets>()

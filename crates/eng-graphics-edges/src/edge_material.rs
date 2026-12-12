@@ -10,7 +10,7 @@ use bevy::render::render_asset::RenderAssets;
 use bevy::render::render_resource::{AsBindGroup, AsBindGroupShaderType, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError};
 use bevy::render::texture::GpuImage;
 use bevy::shader::ShaderRef;
-use eng_graphics_native::{Blend, Cull, CustomState, NativeMaterialDesc, std140};
+use eng_graphics_native::{Blend, Cull, CustomState, NO_TEXTURES, NativeMaterialDesc, NativeShader, std140};
 
 use crate::mask::DiscMask;
 
@@ -106,10 +106,10 @@ impl Material for EdgeMaterial {
 /// The native port for unskinned meshes, or for skinned ones.
 pub(crate) fn native(skinned: bool) -> NativeMaterialDesc<EdgeMaterial> {
     NativeMaterialDesc {
-        shader: if skinned { NATIVE_SKINNED } else { NATIVE },
+        shader: NativeShader::Text(if skinned { NATIVE_SKINNED } else { NATIVE }),
         skinned,
         uniform: |material| std140(&material.uniform()),
-        texture: |_| None,
+        textures: |_| NO_TEXTURES,
         state: |_| CustomState { blend: Blend::Opaque, cull: Cull::None, depth_write: true, color_write: true, order: 0.0 },
     }
 }

@@ -7,12 +7,15 @@ use ash::vk;
 use bevy::prelude::*;
 
 use crate::assets::GpuAssets;
+use crate::custom::{TEXTURE_SLOTS, Textures};
 use crate::gpu::Gpu;
 use crate::material::MaterialData;
 
 /// Frames a replaced descriptor set is kept before it is freed.
 const KEEP_FRAMES: u64 = 4;
 const MAX_SETS: u32 = 2048;
+/// Sets of custom materials' texture slots.
+const MAX_TEXTURE_SETS: u32 = 256;
 
 struct Entry {
     data: MaterialData,
@@ -23,26 +26,29 @@ struct Entry {
 pub struct Materials {
     pool: vk::DescriptorPool,
     layout: vk::DescriptorSetLayout,
+    textures_layout: vk::DescriptorSetLayout,
     pub sampler: vk::Sampler,
     /// Shown where a texture is missing or not loaded yet (1x1 white).
     pub white: vk::ImageView,
     entries: HashMap<AssetId<StandardMaterial>, Entry>,
     sky: Option<(AssetId<Image>, vk::DescriptorSet)>,
-    /// Sets holding one texture (custom materials), by texture (`None`: white).
-    textures: HashMap<Option<AssetId<Image>>, vk::DescriptorSet>,
+    /// Custom materials' sets, by their textures (`None`: white; a texture not loaded yet
+    /// counts as `None`).
+    textures: HashMap<Textures, vk::DescriptorSet>,
     retired: Vec<(u64, vk::DescriptorSet)>,
     frame: u64,
 }
 
 impl Materials {
-    pub fn new(gpu: &Gpu, layout: vk::DescriptorSetLayout, white: vk::ImageView) -> Self {
+    pub fn new(gpu: &Gpu, layout: vk::DescriptorSetLayout, textures_layout: vk::DescriptorSetLayout, white: vk::ImageView) -> Self {
+        let slots = MAX_TEXTURE_SETS * TEXTURE_SLOTS as u32;
         let sizes = [
-            vk::DescriptorPoolSize { ty: vk::DescriptorType::SAMPLED_IMAGE, descriptor_count: MAX_SETS * 2 },
-            vk::DescriptorPoolSize { ty: vk::DescriptorType::SAMPLER, descriptor_count: MAX_SETS },
+            vk::DescriptorPoolSize { ty: vk::DescriptorType::SAMPLED_IMAGE, descriptor_count: MAX_SETS * 2 + slots },
+            vk::DescriptorPoolSize { ty: vk::DescriptorType::SAMPLER, descriptor_count: MAX_SETS + slots },
         ];
         let info = vk::DescriptorPoolCreateInfo::default()
             .flags(vk::DescriptorPoolCreateFlags::FREE_DESCRIPTOR_SET)
-            .max_sets(MAX_SETS)
+            .max_sets(MAX_SETS + MAX_TEXTURE_SETS)
             .pool_sizes(&sizes);
         let sampler = vk::SamplerCreateInfo::default()
             .mag_filter(vk::Filter::LINEAR)
@@ -56,6 +62,7 @@ impl Materials {
             Self {
                 pool: gpu.device.create_descriptor_pool(&info, None).expect("descriptor pool"),
                 layout,
+                textures_layout,
                 sampler: gpu.device.create_sampler(&sampler, None).expect("sampler"),
                 white,
                 entries: HashMap::new(),
@@ -89,7 +96,8 @@ impl Materials {
         if self.sky.is_some_and(|(id, _)| id == texture) {
             stale.extend(self.sky.take().map(|(_, set)| set));
         }
-        stale.extend(self.textures.remove(&Some(texture)));
+        let shown: Vec<Textures> = self.textures.keys().filter(|slots| slots.contains(&Some(texture))).copied().collect();
+        stale.extend(shown.iter().filter_map(|slots| self.textures.remove(slots)));
         for set in stale {
             self.retire(Some(set));
         }
@@ -133,14 +141,29 @@ impl Materials {
         Some(set)
     }
 
-    /// A set with just `texture` (white until it is loaded), for custom materials.
-    pub fn texture_set(&mut self, gpu: &Gpu, assets: &GpuAssets, texture: Option<AssetId<Image>>) -> vk::DescriptorSet {
-        let key = texture.filter(|id| assets.textures.contains_key(id));
+    /// A custom material's set: its texture slots (white until a texture is loaded).
+    pub fn texture_set(&mut self, gpu: &Gpu, assets: &GpuAssets, textures: Textures) -> vk::DescriptorSet {
+        let key = textures.map(|texture| texture.filter(|id| assets.textures.contains_key(id)));
         if let Some(&set) = self.textures.get(&key) {
             return set;
         }
-        let view = key.and_then(|id| assets.textures.get(&id)).map_or(self.white, |t| t.image.view);
-        let set = self.allocate(gpu, view, self.white);
+        let views = key.map(|texture| texture.and_then(|id| assets.textures.get(&id)).map_or(self.white, |t| t.image.view));
+        let layouts = [self.textures_layout];
+        let info = vk::DescriptorSetAllocateInfo::default().descriptor_pool(self.pool).set_layouts(&layouts);
+        let set = unsafe { gpu.device.allocate_descriptor_sets(&info).expect("texture set")[0] };
+        let images = views.map(|view| [vk::DescriptorImageInfo::default().image_view(view).image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)]);
+        let sampler = [vk::DescriptorImageInfo::default().sampler(self.sampler)];
+        let write = vk::WriteDescriptorSet::default().dst_set(set);
+        let writes: Vec<_> = (0..TEXTURE_SLOTS)
+            .flat_map(|slot| {
+                let binding = 2 * slot as u32;
+                [
+                    write.dst_binding(binding).descriptor_type(vk::DescriptorType::SAMPLED_IMAGE).image_info(&images[slot]),
+                    write.dst_binding(binding + 1).descriptor_type(vk::DescriptorType::SAMPLER).image_info(&sampler),
+                ]
+            })
+            .collect();
+        unsafe { gpu.device.update_descriptor_sets(&writes, &[]) };
         self.textures.insert(key, set);
         set
     }
