@@ -150,35 +150,20 @@ impl Material for ShaderMaterial {
         self.order
     }
 
-    // The shader replaces Bevy's vertex shader too, which the prepass and shadow pipelines
-    // would also get: these materials stay out of both (no shadows, not in the depth prepass).
-    fn enable_prepass() -> bool {
-        false
-    }
-
-    fn enable_shadows() -> bool {
-        false
-    }
-
+    // Opaque and masked materials are in the depth prepass and cast shadows with Bevy's own
+    // prepass shaders (the mesh as it is: a shader that moves vertices casts the unmoved
+    // shape; a masked one casts it whole); translucent ones get `NotShadowCaster`
+    // (`translucent_casts_no_shadow`).
     fn specialize(_: &MaterialPipeline, descriptor: &mut RenderPipelineDescriptor, _: &MeshVertexBufferLayoutRef, key: MaterialPipelineKey<Self>) -> Result<(), SpecializedMeshPipelineError> {
         let key = key.bind_group_data;
-        descriptor.vertex.shader = key.shader.clone();
-        // The scene's depth is there when the view has a depth prepass.
-        let depth = descriptor.vertex.shader_defs.contains(&"DEPTH_PREPASS".into());
-        let mut defs = vec!["ENG_BEVY".into()];
-        if depth {
-            defs.push("ENG_SCENE_DEPTH".into());
-        }
-        descriptor.vertex.shader_defs.extend(defs.iter().cloned());
-        if let Some(fragment) = descriptor.fragment.as_mut() {
-            fragment.shader = key.shader;
-            fragment.shader_defs.extend(defs);
-        }
         descriptor.primitive.cull_mode = match key.cull {
             MaterialCull::Back => Some(Face::Back),
             MaterialCull::Front => Some(Face::Front),
             MaterialCull::None => None,
         };
+        if !crate::pipeline::api_shader(descriptor, &key.shader) {
+            return Ok(());
+        }
         if !key.depth_write && let Some(depth) = descriptor.depth_stencil.as_mut() {
             depth.depth_write_enabled = Some(false);
         }

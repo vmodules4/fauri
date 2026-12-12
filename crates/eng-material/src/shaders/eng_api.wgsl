@@ -7,6 +7,7 @@
 
 #import bevy_pbr::{
     mesh_functions,
+    mesh_types::MESH_FLAGS_SHADOW_RECEIVER_BIT,
     mesh_view_bindings::{globals, view},
     pbr_functions,
     pbr_types,
@@ -79,8 +80,9 @@ fn camera_up(v: VertexIn) -> vec3<f32> {
 }
 
 // The diffuse light at `world` on a surface with unit normal `n`, `frag_coord` being the
-// fragment's position (it finds the point lights' cluster): Bevy's PBR lighting of a white,
-// fully rough, non-metallic surface, without shadows. It multiplies the diffuse colour.
+// fragment's position (it finds the point lights' cluster): Bevy's lighting of a white, fully
+// rough, non-metallic surface with no specular reflection - the diffuse light the native
+// renderer computes too (Lambert there) - with shadows. It multiplies the diffuse colour.
 fn diffuse_light(n: vec3<f32>, world: vec3<f32>, frag_coord: vec4<f32>) -> vec3<f32> {
     var input = pbr_types::pbr_input_new();
     input.frag_coord = frag_coord;
@@ -91,6 +93,8 @@ fn diffuse_light(n: vec3<f32>, world: vec3<f32>, frag_coord: vec4<f32>) -> vec3<
     input.material.base_color = vec4(1.0);
     input.material.metallic = 0.0;
     input.material.perceptual_roughness = 1.0;
+    input.material.reflectance = vec3(0.0);
+    input.flags = MESH_FLAGS_SHADOW_RECEIVER_BIT;
     return pbr_functions::apply_pbr_lighting(input).rgb;
 }
 

@@ -11,6 +11,7 @@
 
 mod material;
 mod native;
+mod pipeline;
 
 use bevy::asset::ReflectHandle;
 use bevy::prelude::*;
@@ -18,6 +19,7 @@ use bevy::shader::Shader;
 use eng_graphics_native::NativeMaterialApp;
 use eng_scene::SceneMaterialApp;
 
+pub use pipeline::api_defs;
 pub use material::{MAX_PARAMS, MaterialBlend, MaterialCull, ParamsBlock, ShaderMaterial, ShaderMaterialKey};
 
 /// The `eng` shader module for Bevy's renderer.
@@ -36,14 +38,19 @@ pub struct ShaderMaterialPlugin;
 
 impl Plugin for ShaderMaterialPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins((ShaderApiPlugin, MaterialPlugin::<ShaderMaterial>::default()))
+        // Material types of a game may have added the shader API already.
+        if !app.is_plugin_added::<ShaderApiPlugin>() {
+            app.add_plugins(ShaderApiPlugin);
+        }
+        app.add_plugins(MaterialPlugin::<ShaderMaterial>::default())
             // A material file names its shader by path.
             .register_type::<Handle<Shader>>()
             .register_type_data::<Handle<Shader>, ReflectHandle>()
             .register_type::<MaterialBlend>()
             .register_type::<MaterialCull>()
             .add_native_material(native::desc())
-            .add_scene_material::<ShaderMaterial>();
+            .add_scene_material::<ShaderMaterial>()
+            .add_systems(PostUpdate, pipeline::translucent_casts_no_shadow);
     }
 }
 
@@ -61,6 +68,8 @@ mod tests {
         ];
         for (path, source) in samples {
             eng_graphics_native::validate_material_shader(source, path);
+            // As git writes them on Windows.
+            eng_graphics_native::validate_material_shader(&source.replace('\n', "\r\n"), path);
         }
     }
 }
