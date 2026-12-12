@@ -6,6 +6,7 @@ edition.workspace = true
 
 [dependencies]
 bevy = { workspace = true }
+eng-shader-api = { workspace = true }
 eng-graphics-native = { workspace = true }
 eng-scene = { workspace = true }
 # The shader's parameter struct, read from the composed module (the version Bevy uses).

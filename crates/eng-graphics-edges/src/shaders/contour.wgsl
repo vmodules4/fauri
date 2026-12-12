@@ -1,10 +1,6 @@
-// Fill with its contour (contour_material.rs). `contour_color` is the same in the native port
-// (native/contour.wgsl).
+// Fill with its contour (contour_material.rs), for both renderers.
 
-#import bevy_pbr::{mesh_functions, mesh_view_bindings::view}
-#ifdef SKINNED
-#import bevy_pbr::skinning
-#endif
+#import eng
 
 struct ContourMaterial {
     color: vec4<f32>,
@@ -15,25 +11,14 @@ struct ContourMaterial {
 
 @group(#{MATERIAL_BIND_GROUP}) @binding(0) var<uniform> material: ContourMaterial;
 
-struct Vertex {
-    @builtin(instance_index) instance_index: u32,
-    @location(0) position: vec3<f32>,
-    @location(1) normal: vec3<f32>,
-#ifdef SKINNED
-    @location(3) joint_indices: vec4<u32>,
-    @location(4) joint_weights: vec4<f32>,
-#endif
-}
-
 struct ContourOut {
     @builtin(position) position: vec4<f32>,
     @location(0) world: vec3<f32>,
     @location(1) normal: vec3<f32>,
-}
-
-fn contour_cofactor(m: mat4x4<f32>) -> mat3x3<f32> {
-    let a = mat3x3<f32>(m[0].xyz, m[1].xyz, m[2].xyz);
-    return mat3x3<f32>(cross(a[1], a[2]), cross(a[2], a[0]), cross(a[0], a[1]));
+    // The eye this view is drawn for. Each eye of a headset draws its own contour, where the
+    // surface ends for it (as a screen-space edge pass would: a contour judged from between
+    // the eyes lies inside one eye's outline and behind the other's).
+    @location(2) @interpolate(flat) eye: vec3<f32>,
 }
 
 // The colour at a world point with normal `normal`: the line where the surface is within the
@@ -49,21 +34,27 @@ fn contour_color(world: vec3<f32>, normal: vec3<f32>, eye: vec3<f32>, viewport_h
 }
 
 @vertex
-fn vertex(v: Vertex) -> ContourOut {
+fn vertex(
+    v: eng::VertexIn,
 #ifdef SKINNED
-    let model = skinning::skin_model(v.joint_indices, v.joint_weights, v.instance_index);
-#else
-    let model = mesh_functions::get_world_from_local(v.instance_index);
+    skin: eng::SkinIn,
 #endif
-    let world = model * vec4<f32>(v.position, 1.0);
+) -> ContourOut {
+#ifdef SKINNED
+    let model = eng::skin_model(v, skin.joint_indices, skin.joint_weights);
+#else
+    let model = eng::model(v);
+#endif
+    let placed = eng::model_vertex(v, model);
     var out: ContourOut;
-    out.position = view.clip_from_world * world;
-    out.world = world.xyz;
-    out.normal = contour_cofactor(model) * v.normal;
+    out.position = placed.clip;
+    out.world = placed.world;
+    out.normal = placed.normal;
+    out.eye = eng::camera_position(v);
     return out;
 }
 
 @fragment
 fn fragment(in: ContourOut) -> @location(0) vec4<f32> {
-    return contour_color(in.world, in.normal, view.world_position, view.viewport.w);
+    return contour_color(in.world, in.normal, in.eye, eng::viewport_size().y);
 }

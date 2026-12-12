@@ -1,11 +1,7 @@
-// Flat fill (fill_material.rs): one colour, depth written, clipped to the disc mask, with an
-// optional line along the mask's cut. The functions below the bindings are the same in the
-// native port (native/fill.wgsl).
+// Flat fill (fill_material.rs), for both renderers: one colour, depth written, clipped to the
+// disc mask, with an optional line along the mask's cut.
 
-#import bevy_pbr::{mesh_functions, mesh_view_bindings::view, view_transformations::position_world_to_clip}
-#ifdef SKINNED
-#import bevy_pbr::skinning
-#endif
+#import eng
 
 struct FillMaterial {
     color: vec4<f32>,
@@ -21,15 +17,6 @@ struct FillMaterial {
 }
 
 @group(#{MATERIAL_BIND_GROUP}) @binding(0) var<uniform> material: FillMaterial;
-
-struct Vertex {
-    @builtin(instance_index) instance_index: u32,
-    @location(0) position: vec3<f32>,
-#ifdef SKINNED
-    @location(3) joint_indices: vec4<u32>,
-    @location(4) joint_weights: vec4<f32>,
-#endif
-}
 
 struct Varyings {
     @builtin(position) position: vec4<f32>,
@@ -114,22 +101,27 @@ fn fill_color(world: vec3<f32>, viewport_height: f32) -> vec4<f32> {
 }
 
 @vertex
-fn vertex(v: Vertex) -> Varyings {
+fn vertex(
+    v: eng::VertexIn,
 #ifdef SKINNED
-    let model = skinning::skin_model(v.joint_indices, v.joint_weights, v.instance_index);
+    skin: eng::SkinIn,
+#endif
+) -> Varyings {
+#ifdef SKINNED
+    let model = eng::skin_model(v, skin.joint_indices, skin.joint_weights);
 #else
-    let model = mesh_functions::get_world_from_local(v.instance_index);
+    let model = eng::model(v);
 #endif
     let world = (model * vec4<f32>(v.position, 1.0)).xyz;
     var out: Varyings;
-    out.position = position_world_to_clip(world);
+    out.position = eng::world_to_clip(v, world);
     out.world = world;
     return out;
 }
 
 @fragment
 fn fragment(in: Varyings) -> @location(0) vec4<f32> {
-    let color = fill_color(in.world, view.viewport.w);
+    let color = fill_color(in.world, eng::viewport_size().y);
     if color.a < 0.5 {
         discard;
     }

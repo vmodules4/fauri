@@ -5,7 +5,10 @@
 //! has `DepthPrepass` (`SceneFrame::scene_depth`, set by the scene's light where the project
 //! wants the scene's depth).
 //!
-//! What is left out: masked and translucent surfaces, skinned meshes, the sky.
+//! What is in it: opaque `StandardMaterial` draws that are not skinned, and the materials with
+//! their own shaders that ask for it (`CustomState::scene_depth`; their vertex shader alone, so
+//! a masked one is there whole, as in Bevy's prepass with Bevy's own shaders). Left out: masked
+//! and skinned `StandardMaterial` draws, everything translucent, the sky.
 
 use ash::vk;
 use bevy::math::UVec2;

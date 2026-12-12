@@ -10,13 +10,13 @@ use bevy::render::render_asset::RenderAssets;
 use bevy::render::render_resource::{AsBindGroup, AsBindGroupShaderType, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError};
 use bevy::render::texture::GpuImage;
 use bevy::shader::ShaderRef;
-use eng_graphics_native::{Blend, Cull, CustomState, NO_TEXTURES, NativeMaterialDesc, NativeShader, std140};
+use eng_graphics_native::{Cull, CustomState, NO_TEXTURES, NativeMaterialDesc, NativeShader, std140};
 
 use crate::mask::DiscMask;
 
 pub(crate) const SHADER: &str = "embedded://eng_graphics_edges/shaders/edges.wgsl";
-pub(crate) const NATIVE: &str = concat!(include_str!("shaders/native/edges.wgsl"), include_str!("shaders/native/edges_vertex.wgsl"));
-pub(crate) const NATIVE_SKINNED: &str = concat!(include_str!("shaders/native/edges.wgsl"), include_str!("shaders/native/edges_vertex_skinned.wgsl"));
+/// The same file for the native renderer.
+pub(crate) const SOURCE: &str = include_str!("shaders/edges.wgsl");
 
 #[derive(Asset, TypePath, AsBindGroup, Clone, Debug)]
 #[uniform(0, EdgeUniform)]
@@ -96,20 +96,18 @@ impl Material for EdgeMaterial {
 
     fn specialize(_: &MaterialPipeline, descriptor: &mut RenderPipelineDescriptor, layout: &MeshVertexBufferLayoutRef, _: MaterialPipelineKey<Self>) -> Result<(), SpecializedMeshPipelineError> {
         descriptor.primitive.cull_mode = None;
-        let mut attributes = vec![Mesh::ATTRIBUTE_POSITION.at_shader_location(0), Mesh::ATTRIBUTE_NORMAL.at_shader_location(1), Mesh::ATTRIBUTE_UV_0.at_shader_location(2)];
-        attributes.extend(crate::skinning_attributes(layout));
-        descriptor.vertex.buffers = vec![layout.0.get_layout(&attributes)?];
+        eng_shader_api::api_pipeline(descriptor, layout)?;
         Ok(())
     }
 }
 
-/// The native port for unskinned meshes, or for skinned ones.
+/// The native renderer's registration for unskinned meshes, or for skinned ones.
 pub(crate) fn native(skinned: bool) -> NativeMaterialDesc<EdgeMaterial> {
     NativeMaterialDesc {
-        shader: NativeShader::Text(if skinned { NATIVE_SKINNED } else { NATIVE }),
+        shader: NativeShader::Text(SOURCE),
         skinned,
         uniform: |material| std140(&material.uniform()),
         textures: |_| NO_TEXTURES,
-        state: |_| CustomState { blend: Blend::Opaque, cull: Cull::None, depth_write: true, color_write: true, order: 0.0 },
+        state: |_| CustomState::opaque(Cull::None),
     }
 }

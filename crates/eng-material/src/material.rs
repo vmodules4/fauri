@@ -151,16 +151,20 @@ impl Material for ShaderMaterial {
     // Opaque and masked materials are in the depth prepass and cast shadows with Bevy's own
     // prepass shaders (the mesh as it is: a shader that moves vertices casts the unmoved
     // shape; a masked one casts it whole); translucent ones get `NotShadowCaster`
-    // (`translucent_casts_no_shadow`).
-    fn specialize(_: &MaterialPipeline, descriptor: &mut RenderPipelineDescriptor, _: &MeshVertexBufferLayoutRef, key: MaterialPipelineKey<Self>) -> Result<(), SpecializedMeshPipelineError> {
+    // (`translucent_casts_no_shadow`). The shader is the material's (the key), not the type's.
+    fn specialize(_: &MaterialPipeline, descriptor: &mut RenderPipelineDescriptor, layout: &MeshVertexBufferLayoutRef, key: MaterialPipelineKey<Self>) -> Result<(), SpecializedMeshPipelineError> {
         let key = key.bind_group_data;
         descriptor.primitive.cull_mode = match key.cull {
             MaterialCull::Back => Some(Face::Back),
             MaterialCull::Front => Some(Face::Front),
             MaterialCull::None => None,
         };
-        if !crate::pipeline::api_shader(descriptor, &key.shader) {
+        if !eng_shader_api::api_pipeline(descriptor, layout)? {
             return Ok(());
+        }
+        descriptor.vertex.shader = key.shader.clone();
+        if let Some(fragment) = descriptor.fragment.as_mut() {
+            fragment.shader = key.shader.clone();
         }
         if !key.depth_write && let Some(depth) = descriptor.depth_stencil.as_mut() {
             depth.depth_write_enabled = Some(false);

@@ -189,13 +189,10 @@ fn a_skinned_edge_mesh_keeps_each_ends_joints() {
     assert!(plain.attribute(Mesh::ATTRIBUTE_JOINT_INDEX).is_none());
 }
 
-/// The native ports compile as the native renderer compiles them at start-up.
+/// The shaders compile as the native renderer compiles them at start-up, skinned and not.
 #[test]
-fn native_ports_compile() {
-    eng_graphics_native::validate_custom_shader(edge_material::NATIVE, false);
-    eng_graphics_native::validate_custom_shader(fill_material::NATIVE, false);
-    eng_graphics_native::validate_custom_shader(edge_material::NATIVE_SKINNED, true);
-    eng_graphics_native::validate_custom_shader(fill_material::NATIVE_SKINNED, true);
-    eng_graphics_native::validate_custom_shader(contour_material::NATIVE, false);
-    eng_graphics_native::validate_custom_shader(contour_material::NATIVE_SKINNED, true);
+fn shaders_compile_for_the_native_renderer() {
+    eng_graphics_native::validate_material_shader(edge_material::SOURCE, "edges.wgsl");
+    eng_graphics_native::validate_material_shader(fill_material::SOURCE, "fill.wgsl");
+    eng_graphics_native::validate_material_shader(contour_material::SOURCE, "contour.wgsl");
 }

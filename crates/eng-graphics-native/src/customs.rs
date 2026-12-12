@@ -11,7 +11,7 @@ use crate::custom::{CustomShader, CustomShaders, CustomState, MAX_JOINTS, MAX_UN
 use crate::gpu::{Buffer, Gpu};
 use crate::material::{Blend, Cull};
 use crate::pipelines::{Pipelines, State, Vertices, pipeline_layout, set_layout};
-use crate::material_shader::custom_module;
+use crate::material_shader::{ShaderVariant, compose_material_shader};
 use crate::spirv::try_modules;
 use crate::skinned::SkinnedPipelines;
 
@@ -156,14 +156,15 @@ impl Customs {
         }
     }
 
-    /// The depth-only pipeline of `shader` (opaque, not skinned) culled `cull`, for `depth`'s
-    /// pass; `None` until the shader compiles.
-    pub fn depth_pipeline(&mut self, gpu: &Gpu, pipelines: &Pipelines, depth: vk::RenderPass, shader: usize, cull: Cull) -> Option<vk::Pipeline> {
+    /// The depth-only pipeline of `shader` (for skinned meshes if `skinned`) culled `cull`, for
+    /// `depth`'s pass; `None` until the shader compiles.
+    pub fn depth_pipeline(&mut self, gpu: &Gpu, pipelines: &Pipelines, depth: vk::RenderPass, shader: usize, skinned: bool, cull: Cull) -> Option<vk::Pipeline> {
         if let Some(&pipeline) = self.depth_pipelines.get(&(shader, cull)) {
             return Some(pipeline);
         }
         let vertex = self.modules.get(&shader)?.modules?[0];
-        let pipeline = unsafe { pipelines.build_depth(&gpu.device, depth, self.material_layout, vertex, Vertices::Standard, cull) };
+        let vertices = if skinned { Vertices::Skinned } else { Vertices::Standard };
+        let pipeline = unsafe { pipelines.build_depth(&gpu.device, depth, self.material_layout, vertex, vertices, cull) };
         self.depth_pipelines.insert((shader, cull), pipeline);
         Some(pipeline)
     }
@@ -204,7 +205,8 @@ impl Customs {
 
     fn compile(&mut self, gpu: &Gpu, shader: usize, source: &str, entry: &CustomShader) {
         let (name, version) = (&entry.name, entry.version);
-        let compiled = custom_module(source, entry.skinned, name, self.scene_depth).and_then(|module| unsafe { try_modules(&gpu.device, &module) });
+        let variant = ShaderVariant { skinned: entry.skinned, scene_depth: self.scene_depth };
+        let compiled = compose_material_shader(source, name, variant).and_then(|module| unsafe { try_modules(&gpu.device, &module) });
         let previous = self.modules.get(&shader).and_then(|compiled| compiled.modules);
         let modules = match compiled {
             Ok(modules) => {

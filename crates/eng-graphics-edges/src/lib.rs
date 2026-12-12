@@ -19,12 +19,12 @@
 //!   and break up.
 //! * [`EdgeOutline`] on a mesh entity adds the child that draws its edges; edge meshes are
 //!   cached per source mesh ([`EdgeMeshes`]).
-//! * Skinned meshes work too: the edge mesh carries the joints of its ends, both materials
-//!   skin (a skinned variant of each native port), and the lines child shares the entity's
-//!   `SkinnedMesh`.
+//! * Skinned meshes work too: the edge mesh carries the joints of its ends, the materials
+//!   skin, and the lines child shares the entity's `SkinnedMesh`.
 //!
-//! Each material is WGSL for Bevy's renderer (embedded) and a port for the native renderer
-//! (registered by [`EdgesPlugin`]; a test compiles the ports).
+//! Each material's shader is one WGSL file on the engine's shader API (`#import eng`): embedded
+//! for Bevy's renderer, registered as text with the native one ([`EdgesPlugin`]; a test
+//! compiles them as the native renderer will).
 //!
 //! ## Against a screen-space edge pass
 //!
@@ -69,6 +69,7 @@ pub struct EdgesPlugin;
 
 impl Plugin for EdgesPlugin {
     fn build(&self, app: &mut App) {
+        eng_shader_api::add_shader_api(app);
         bevy::asset::embedded_asset!(app, "shaders/edges.wgsl");
         bevy::asset::embedded_asset!(app, "shaders/fill.wgsl");
         bevy::asset::embedded_asset!(app, "shaders/contour.wgsl");
@@ -80,16 +81,6 @@ impl Plugin for EdgesPlugin {
             .add_native_material(contour_material::native(false))
             .add_native_material(contour_material::native(true));
         outline::plugin(app);
-    }
-}
-
-/// The joints and weights at locations 3 and 4, for a skinned mesh (Bevy's mesh pipeline then
-/// defines `SKINNED` and binds the joint matrices).
-pub(crate) fn skinning_attributes(layout: &bevy::mesh::MeshVertexBufferLayoutRef) -> Vec<bevy::mesh::VertexAttributeDescriptor> {
-    if layout.0.contains(Mesh::ATTRIBUTE_JOINT_INDEX) && layout.0.contains(Mesh::ATTRIBUTE_JOINT_WEIGHT) {
-        vec![Mesh::ATTRIBUTE_JOINT_INDEX.at_shader_location(3), Mesh::ATTRIBUTE_JOINT_WEIGHT.at_shader_location(4)]
-    } else {
-        Vec::new()
     }
 }
 

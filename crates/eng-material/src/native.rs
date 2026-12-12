@@ -1,14 +1,15 @@
-//! [`ShaderMaterial`] in the native renderer: one registration, each material brings its shader.
+//! [`ShaderMaterial`] in the native renderer: registered for skinned meshes and for the rest,
+//! each material brings its shader.
 
 use bevy::prelude::*;
 use eng_graphics_native::{Blend, Cull, CustomState, NativeMaterialDesc, NativeShader};
 
 use crate::material::{MaterialBlend, MaterialCull, ShaderMaterial};
 
-pub(crate) fn desc() -> NativeMaterialDesc<ShaderMaterial> {
+pub(crate) fn desc(skinned: bool) -> NativeMaterialDesc<ShaderMaterial> {
     NativeMaterialDesc {
         shader: NativeShader::PerMaterial(|material| material.shader.id()),
-        skinned: false,
+        skinned,
         uniform: |material| param_bytes(&material.block),
         textures: |material| material.textures().map(|texture| texture.map(Handle::id)),
         state,
@@ -32,5 +33,6 @@ fn state(material: &ShaderMaterial) -> CustomState {
         MaterialCull::Front => Cull::Front,
         MaterialCull::None => Cull::None,
     };
-    CustomState { blend, cull, depth_write: material.depth_write && !blend.translucent(), color_write: true, order: material.order }
+    // In the scene's depth as in Bevy's prepass: opaque and masked ones.
+    CustomState { blend, cull, depth_write: material.depth_write && !blend.translucent(), color_write: true, scene_depth: !blend.translucent(), order: material.order }
 }

@@ -132,7 +132,7 @@ fn lists(cx: &mut Context, frame: &SceneFrame, uniforms: &FrameUniforms) -> Draw
         };
         let Some(pipeline) = cx.customs.pipeline(cx.gpu, cx.pipelines, cx.shaders, item.shader, item.state) else { continue };
         let depth = match cx.depth.as_deref() {
-            Some(pass) if item.state.blend == Blend::Opaque && item.state.depth_write && !skinned => cx.customs.depth_pipeline(cx.gpu, cx.pipelines, pass.render_pass, item.shader, item.state.cull),
+            Some(pass) if item.state.scene_depth && !item.state.blend.translucent() => cx.customs.depth_pipeline(cx.gpu, cx.pipelines, pass.render_pass, item.shader, skinned, item.state.cull),
             _ => None,
         };
         let (Some(uniform), Some(joints)) = (cx.customs.push_uniform(&item.uniform), joints) else { continue };

@@ -1,32 +1,61 @@
-//! Material shaders written against the engine's shader API (`#import eng`, see "Shader API" in
-//! engine/README.md): one file for both renderers. Bevy composes them with naga_oil and its own
-//! `eng` module; this composes them the same way with the native renderer's `eng` module
-//! (`shaders/eng_api.wgsl`), so the same syntax (`eng::name`, `#ifdef`, `#{DEF}`) works here.
+//! Material shaders are written against the engine's shader API (`#import eng`, see "Shader
+//! API" in engine/README.md): one file for both renderers. Bevy composes them with naga_oil and
+//! its own `eng` module; this composes them the same way with the native renderer's `eng`
+//! module (`eng_shader_api::NATIVE_MODULE`), so the same syntax (`eng::name`, `#ifdef`,
+//! `#{DEF}`) works here.
 
 use std::collections::HashMap;
 
 use naga_oil::compose::{ComposableModuleDescriptor, Composer, NagaModuleDescriptor, ShaderDefValue, ShaderLanguage, ShaderType};
 
-const ENG_API: &str = include_str!("shaders/eng_api.wgsl");
-
 /// The bind group of the material's parameters in the native renderer (what
 /// `#{MATERIAL_BIND_GROUP}` is in a composed module).
 pub const MATERIAL_BIND_GROUP: u32 = 2;
 
-/// The composed module of a material shader (`path` names it in errors), or the composer's
-/// message; without the scene's depth.
-pub fn compose_material_shader(source: &str, path: &str) -> Result<naga::Module, String> {
-    compose_material_shader_with(source, path, false)
+/// What a shader is compiled for: each combination is a module of its own.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct ShaderVariant {
+    /// For skinned meshes (`SKINNED`: `eng::SkinIn`, `eng::skin_model`).
+    pub skinned: bool,
+    /// The renderer draws the scene's depth (`ENG_SCENE_DEPTH`: `eng::scene_depth`).
+    pub scene_depth: bool,
 }
 
-/// The same; `scene_depth`: the renderer reads the scene's depth (`ENG_SCENE_DEPTH`).
-pub fn compose_material_shader_with(source: &str, path: &str, scene_depth: bool) -> Result<naga::Module, String> {
+impl ShaderVariant {
+    /// Every combination: a shader has to compile in each.
+    pub const ALL: [ShaderVariant; 4] = [
+        ShaderVariant { skinned: false, scene_depth: false },
+        ShaderVariant { skinned: false, scene_depth: true },
+        ShaderVariant { skinned: true, scene_depth: false },
+        ShaderVariant { skinned: true, scene_depth: true },
+    ];
+
+    /// What a material shader can test: the bind group, the renderer (`ENG_NATIVE`; Bevy's
+    /// renderer defines `ENG_BEVY`), and this variant.
+    fn defs(self) -> HashMap<String, ShaderDefValue> {
+        let mut defs = HashMap::from([
+            ("MATERIAL_BIND_GROUP".to_owned(), ShaderDefValue::UInt(MATERIAL_BIND_GROUP)),
+            ("ENG_NATIVE".to_owned(), ShaderDefValue::Bool(true)),
+        ]);
+        if self.skinned {
+            defs.insert("SKINNED".to_owned(), ShaderDefValue::Bool(true));
+        }
+        if self.scene_depth {
+            defs.insert("ENG_SCENE_DEPTH".to_owned(), ShaderDefValue::Bool(true));
+        }
+        defs
+    }
+}
+
+/// The composed module of a material shader (`path` names it in errors), or the composer's
+/// message.
+pub fn compose_material_shader(source: &str, path: &str, variant: ShaderVariant) -> Result<naga::Module, String> {
     let mut composer = Composer::default().with_capabilities(crate::spirv::CAPABILITIES);
     let api = composer.add_composable_module(ComposableModuleDescriptor {
-        source: ENG_API,
-        file_path: "eng_api.wgsl",
+        source: eng_shader_api::NATIVE_MODULE,
+        file_path: "eng_native.wgsl",
         language: ShaderLanguage::Wgsl,
-        shader_defs: defs(scene_depth),
+        shader_defs: variant.defs(),
         ..Default::default()
     });
     if let Err(error) = api {
@@ -36,61 +65,61 @@ pub fn compose_material_shader_with(source: &str, path: &str, scene_depth: bool)
         source,
         file_path: path,
         shader_type: ShaderType::Wgsl,
-        shader_defs: defs(scene_depth),
+        shader_defs: variant.defs(),
         additional_imports: &[],
     });
     module.map_err(|error| error.emit_to_string(&composer))
 }
 
-/// What a material shader can test: the bind group, the renderer (`ENG_NATIVE`; Bevy's
-/// renderer defines `ENG_BEVY`), the scene's depth (`ENG_SCENE_DEPTH`).
-fn defs(scene_depth: bool) -> HashMap<String, ShaderDefValue> {
-    let mut defs = HashMap::from([
-        ("MATERIAL_BIND_GROUP".to_owned(), ShaderDefValue::UInt(MATERIAL_BIND_GROUP)),
-        ("ENG_NATIVE".to_owned(), ShaderDefValue::Bool(true)),
-    ]);
-    if scene_depth {
-        defs.insert("ENG_SCENE_DEPTH".to_owned(), ShaderDefValue::Bool(true));
-    }
-    defs
-}
-
-/// Composes a material shader and compiles both entry points (`vertex`, `fragment`) to SPIR-V
-/// as the renderer will; panics with the message if that fails. For tests on the PC.
+/// Composes a material shader in every variant and compiles both entry points (`vertex`,
+/// `fragment`) to SPIR-V as the renderer will; panics with the message if that fails. For the
+/// tests of the crates and games that own shaders: they are compiled at start-up on the
+/// headset, this catches their errors on the PC.
 pub fn validate_material_shader(source: &str, path: &str) {
-    for scene_depth in [false, true] {
-        let module = compose_material_shader_with(source, path, scene_depth).unwrap_or_else(|error| panic!("{error}"));
+    for variant in ShaderVariant::ALL {
+        let module = compose_material_shader(source, path, variant).unwrap_or_else(|error| panic!("{variant:?}: {error}"));
         crate::spirv::module_spirv(&module, naga::ShaderStage::Vertex, "vertex");
         crate::spirv::module_spirv(&module, naga::ShaderStage::Fragment, "fragment");
     }
 }
 
-/// The module of a registered shader: composed with the shader API if it imports it (not for
-/// skinned meshes yet), else a port behind the prelude. `name` names it in errors.
-pub(crate) fn custom_module(source: &str, skinned: bool, name: &str, scene_depth: bool) -> Result<naga::Module, String> {
-    if source.contains("#import eng") {
-        if skinned {
-            return Err(format!("{name}: the shader API has no skinned vertex yet"));
-        }
-        return compose_material_shader_with(source, name, scene_depth);
-    }
-    let full = crate::shaders::custom_source(source, skinned);
-    naga::front::wgsl::parse_str(&full).map_err(|error| format!("{name}: {}", error.emit_to_string(&full)))
-}
-
 #[cfg(test)]
 mod tests {
+    use super::{ShaderVariant, compose_material_shader};
+
     /// A shader that does not compile is an error to log, not a panic: the renderer keeps the
     /// previous version (a file being edited).
     #[test]
     fn broken_shaders_are_errors() {
-        let broken_api = "#import eng\n@vertex fn vertex(v: eng::VertexIn) -> eng::VertexOut { return eng::no_such(v); }";
-        assert!(super::custom_module(broken_api, false, "api", false).is_err());
-        let broken_port = "@vertex fn vertex(v: VertexIn) -> VertexOut { return standard_vertex(v) }";
-        assert!(super::custom_module(broken_port, false, "port", false).is_err());
-        // Parses, but has no fragment entry point.
-        let port = "@vertex fn vertex(v: VertexIn) -> VertexOut { return standard_vertex(v); }";
-        let module = super::custom_module(port, false, "port", false).expect("parses");
+        let broken = "#import eng\n@vertex fn vertex(v: eng::VertexIn) -> eng::VertexOut { return eng::no_such(v); }";
+        assert!(compose_material_shader(broken, "broken", ShaderVariant::default()).is_err());
+        // Composes, but has no fragment entry point.
+        let half = "#import eng\n@vertex fn vertex(v: eng::VertexIn) -> eng::VertexOut { return eng::standard_vertex(v); }";
+        let module = compose_material_shader(half, "half", ShaderVariant::default()).expect("composes");
         assert!(crate::spirv::try_module_spirv(&module, naga::ShaderStage::Fragment, "fragment").is_err());
+    }
+
+    /// The skinned vertex of the API, and the joints only where the mesh has them.
+    #[test]
+    fn skinning_is_a_variant() {
+        let shader = "#import eng
+@vertex
+fn vertex(
+    v: eng::VertexIn,
+#ifdef SKINNED
+    skin: eng::SkinIn,
+#endif
+) -> eng::VertexOut {
+#ifdef SKINNED
+    return eng::model_vertex(v, eng::skin_model(v, skin.joint_indices, skin.joint_weights));
+#else
+    return eng::standard_vertex(v);
+#endif
+}
+@fragment fn fragment(in: eng::VertexOut) -> @location(0) vec4<f32> { return vec4(eng::viewport_size(), 0.0, 1.0); }";
+        super::validate_material_shader(shader, "skinned");
+        let joints = |variant| compose_material_shader(shader, "skinned", variant).expect("composes").global_variables.iter().any(|(_, global)| global.name.as_deref().is_some_and(|name| name.contains("joint_matrices")));
+        assert!(joints(ShaderVariant { skinned: true, scene_depth: false }));
+        assert!(!joints(ShaderVariant::default()));
     }
 }

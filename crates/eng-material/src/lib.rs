@@ -1,9 +1,8 @@
 //! Materials made of a shader file and data, one shader for both renderers.
 //!
 //! A material shader imports the engine's shader API (`#import eng`, then `eng::standard_vertex`,
-//! `eng::time()`...): the same names in Bevy's renderer ([`ShaderApiPlugin`], `shaders/eng_api.wgsl`)
-//! and in the native one (`eng-graphics-native`, composed with naga_oil the same way). See
-//! "Shader API" in engine/README.md; `shaders/samples` shows each part of it.
+//! `eng::time()`...): the same names in both renderers (`eng-shader-api`). See "Shader API" in
+//! engine/README.md; `shaders/samples` shows each part of it.
 //!
 //! [`ShaderMaterial`] draws any such shader: which one, the pipeline state, parameters and
 //! textures are the material's data (a material file), not its type. [`ShaderMaterialPlugin`]
@@ -21,17 +20,7 @@ use bevy::shader::Shader;
 use eng_graphics_native::NativeMaterialApp;
 use eng_scene::SceneMaterialApp;
 
-pub use pipeline::api_defs;
 pub use material::{MAX_PARAMS, MaterialBlend, MaterialCull, ParamsBlock, ShaderMaterial, ShaderMaterialKey};
-
-/// The `eng` shader module for Bevy's renderer.
-pub struct ShaderApiPlugin;
-
-impl Plugin for ShaderApiPlugin {
-    fn build(&self, app: &mut App) {
-        bevy::shader::load_shader_library!(app, "shaders/eng_api.wgsl");
-    }
-}
 
 /// [`ShaderMaterial`] in Bevy's renderer, the native renderer (when the app has one) and the
 /// scene loader (`// jackdaw asset eng_material::ShaderMaterial`). Add after the engine's
@@ -40,10 +29,7 @@ pub struct ShaderMaterialPlugin;
 
 impl Plugin for ShaderMaterialPlugin {
     fn build(&self, app: &mut App) {
-        // Material types of a game may have added the shader API already.
-        if !app.is_plugin_added::<ShaderApiPlugin>() {
-            app.add_plugins(ShaderApiPlugin);
-        }
+        eng_shader_api::add_shader_api(app);
         app.add_plugins(MaterialPlugin::<ShaderMaterial>::default())
             // A material file names its shader by path.
             .register_type::<Handle<Shader>>()
@@ -51,7 +37,8 @@ impl Plugin for ShaderMaterialPlugin {
             .register_type::<bevy::platform::collections::HashMap<String, Vec<f32>>>()
             .register_type::<MaterialBlend>()
             .register_type::<MaterialCull>()
-            .add_native_material(native::desc())
+            .add_native_material(native::desc(false))
+            .add_native_material(native::desc(true))
             .add_scene_material::<ShaderMaterial>()
             .init_resource::<pack::Layouts>()
             .add_systems(PostUpdate, (pack::pack_params, pipeline::translucent_casts_no_shadow));

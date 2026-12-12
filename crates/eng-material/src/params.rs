@@ -32,7 +32,7 @@ pub struct Member {
 /// The members of the uniform at binding 0 of the material's group, in order. `source` is the
 /// shader as written (`#import eng`); `path` names it in errors.
 pub fn members(source: &str, path: &str) -> Result<Vec<Member>, String> {
-    let module = eng_graphics_native::compose_material_shader(source, path)?;
+    let module = eng_graphics_native::compose_material_shader(source, path, eng_graphics_native::ShaderVariant::default())?;
     members_of(&module).ok_or_else(|| format!("{path}: no uniform struct at binding 0 of the material's group"))
 }
 

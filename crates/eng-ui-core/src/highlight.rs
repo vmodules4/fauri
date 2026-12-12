@@ -24,10 +24,9 @@ use crate::text::{Label3d, LabelOutline};
 /// Bevy's renderer: the shader embedded in this crate (registered by `plugin`).
 const SHADER: &str = "embedded://eng_ui_core/shaders/hover_outline.wgsl";
 
-/// The same outline for the native renderer (`eng_graphics_native`, when the app has it): a port
-/// written against its custom-material prelude, reading [`OutlineUniform`] (std140) at group 2,
-/// binding 0. Drawn blended, front faces culled, without depth writes.
-const HOVER_OUTLINE_NATIVE_WGSL: &str = include_str!("shaders/native/hover_outline.wgsl");
+/// The same file for the native renderer (`eng_graphics_native`, when the app has it), reading
+/// [`OutlineUniform`] (std140). Drawn blended, front faces culled, without depth writes.
+const SOURCE: &str = include_str!("shaders/hover_outline.wgsl");
 
 /// Linework "Free Outline Settings" of the original: colour (2, 2, 2, 0.298) - clamped to
 /// white on a non-HDR target - and a width of 5 pixels.
@@ -70,10 +69,11 @@ struct HighlightAssets {
 }
 
 pub(crate) fn plugin(app: &mut App) {
+    eng_shader_api::add_shader_api(app);
     bevy::asset::embedded_asset!(app, "shaders/hover_outline.wgsl");
     app.add_plugins(MaterialPlugin::<HoverOutlineMaterial>::default())
         .add_native_material::<HoverOutlineMaterial>(NativeMaterialDesc {
-            shader: NativeShader::Text(HOVER_OUTLINE_NATIVE_WGSL),
+            shader: NativeShader::Text(SOURCE),
             skinned: false,
             uniform: |material| std140(&material.uniform),
             textures: |_| NO_TEXTURES,
@@ -198,10 +198,11 @@ impl Material for HoverOutlineMaterial {
     fn specialize(
         _pipeline: &MaterialPipeline,
         descriptor: &mut RenderPipelineDescriptor,
-        _layout: &MeshVertexBufferLayoutRef,
+        layout: &MeshVertexBufferLayoutRef,
         _key: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
         descriptor.primitive.cull_mode = Some(Face::Front);
+        eng_shader_api::api_pipeline(descriptor, layout)?;
         Ok(())
     }
 }
@@ -221,10 +222,10 @@ mod tests {
         assert_eq!(path, super::SHADER);
     }
 
-    /// The native port is compiled at start-up (on a headset, a phone); this catches its errors
-    /// on the PC.
+    /// The native renderer compiles the shader at start-up (on a headset, a phone); this
+    /// catches its errors on the PC.
     #[test]
-    fn native_port_compiles() {
-        eng_graphics_native::validate_custom_shader(super::HOVER_OUTLINE_NATIVE_WGSL, false);
+    fn shader_compiles_for_the_native_renderer() {
+        eng_graphics_native::validate_material_shader(super::SOURCE, "hover_outline.wgsl");
     }
 }

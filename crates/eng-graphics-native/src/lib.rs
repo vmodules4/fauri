@@ -16,7 +16,7 @@
 //! the app, its assets and its windows stay Bevy's. What it draws: every entity with a `Mesh3d`
 //! and a `StandardMaterial` (lit like Bevy's PBR with directional and point lights, ambient light
 //! and emission; skinned meshes too, [`skinned`]), the camera's `Skybox` and clear colour, and
-//! materials with their own shaders that their crate registers with a WGSL port
+//! materials with their own shaders, written against the shader API, that their crate registers
 //! ([`NativeMaterialApp::add_native_material`]).
 //!
 //! The targets: [`NativeWindowPlugin`] draws a window (desktop, phones; the shell decides when,
@@ -59,8 +59,7 @@ use bevy::render::{ExtractSchedule, RenderApp};
 pub use custom::{CustomShader, CustomShaders, CustomState, NO_TEXTURES, NativeMaterialApp, NativeMaterialDesc, NativeShader, TEXTURE_SLOTS, Textures, std140};
 pub use extract::{NativeView, VertexLitMaterials};
 pub use material::{Blend, Cull};
-pub use material_shader::{MATERIAL_BIND_GROUP, compose_material_shader, validate_material_shader};
-pub use shaders::validate_custom_shader;
+pub use material_shader::{MATERIAL_BIND_GROUP, ShaderVariant, compose_material_shader, validate_material_shader};
 pub use window::NativeWindowPlugin;
 
 #[derive(Resource, Clone, Debug)]

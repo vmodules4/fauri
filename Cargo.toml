@@ -24,6 +24,7 @@ members = [
     "crates/eng-physics-avian",
     "crates/eng-physics-core",
     "crates/eng-scene",
+    "crates/eng-shader-api",
     "crates/eng-shell-desktop",
     "crates/eng-ui-core",
     "tools/pack",
@@ -60,6 +61,7 @@ default-members = [
     "crates/eng-physics-avian",
     "crates/eng-physics-core",
     "crates/eng-scene",
+    "crates/eng-shader-api",
     "crates/eng-shell-desktop",
     "crates/eng-ui-core",
     "tools/pack",
@@ -94,6 +96,7 @@ eng-online-eos = { path = "crates/eng-online-eos" }
 eng-physics-avian = { path = "crates/eng-physics-avian" }
 eng-physics-core = { path = "crates/eng-physics-core" }
 eng-scene = { path = "crates/eng-scene" }
+eng-shader-api = { path = "crates/eng-shader-api" }
 eng-shell-desktop = { path = "crates/eng-shell-desktop" }
 eng-ui-core = { path = "crates/eng-ui-core" }
 eng-graphics-xr = { path = "xr/eng-graphics-xr" }

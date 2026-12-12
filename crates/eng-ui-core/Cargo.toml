@@ -6,6 +6,7 @@ edition.workspace = true
 
 [dependencies]
 bevy = { workspace = true }
+eng-shader-api = { workspace = true }
 eng-input-core = { workspace = true }
 eng-graphics-native = { workspace = true }
 ttf-parser = "0.25"

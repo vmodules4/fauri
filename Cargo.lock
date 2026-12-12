@@ -3106,6 +3106,7 @@ version = "0.1.0"
 dependencies = [
  "bevy",
  "eng-graphics-native",
+ "eng-shader-api",
 ]
 
 [[package]]
@@ -3126,6 +3127,7 @@ dependencies = [
  "ash",
  "bevy",
  "bytemuck",
+ "eng-shader-api",
  "gpu-allocator",
  "naga",
  "naga_oil",
@@ -3156,6 +3158,7 @@ dependencies = [
  "eng-graphics-native",
  "eng-input-core",
  "eng-input-xr",
+ "eng-shader-api",
 ]
 
 [[package]]
@@ -3203,6 +3206,7 @@ dependencies = [
  "bevy",
  "eng-graphics-native",
  "eng-scene",
+ "eng-shader-api",
  "naga",
 ]
 
@@ -3291,6 +3295,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "eng-shader-api"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+]
+
+[[package]]
 name = "eng-shell-desktop"
 version = "0.1.0"
 dependencies = [
@@ -3330,6 +3341,7 @@ dependencies = [
  "bevy",
  "eng-graphics-native",
  "eng-input-core",
+ "eng-shader-api",
  "lyon_tessellation",
  "ttf-parser",
 ]

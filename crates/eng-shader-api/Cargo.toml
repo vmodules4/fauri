@@ -1,0 +1,8 @@
+[package]
+name = "eng-shader-api"
+description = "The shader API of materials (`#import eng`): one module of the same names for each renderer, Bevy's (registered by `ShaderApiPlugin`) and the native one (composed by eng-graphics-native), and what a material type on it does in Bevy's pipelines."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bevy = { workspace = true }

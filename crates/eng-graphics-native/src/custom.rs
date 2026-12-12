@@ -1,16 +1,15 @@
-//! Materials with their own shaders, drawn by the native renderer with a WGSL port that the
+//! Materials with their own shaders, drawn by the native renderer with the shader the
 //! material's crate registers (whether or not the app ends up with a native renderer):
 //!
 //! ```ignore
 //! app.add_native_material::<MyMaterial>(NativeMaterialDesc { shader: NativeShader::Text(MY_WGSL), skinned: false, .. });
 //! ```
 //!
-//! A shader that imports the shader API (`#import eng`, see "Shader API" in engine/README.md) is
-//! composed with it (`material_shader`). Any other is a port written against
-//! `shaders/custom_prelude.wgsl` (prepended to it): the frame uniforms, the per-draw push
-//! constants, texture slot 0 (group 1) and the material's uniform at group 2 binding 0 (plus the
-//! joint matrices at binding 1 for skinned meshes). Either is built in or a file in the assets,
-//! compiled again when the file changes (`shader_sync`).
+//! The shader is the one Bevy's renderer draws the material with, written against the shader
+//! API (`#import eng`, see "Shader API" in engine/README.md) and composed with the native
+//! renderer's module of it (`material_shader`): texture slots in group 1, the material's
+//! uniform at group 2 binding 0, the joint matrices at binding 1 for skinned meshes. It is built
+//! in or a file in the assets, compiled again when the file changes (`shader_sync`).
 
 use bevy::mesh::skinning::{SkinnedMesh, SkinnedMeshInverseBindposes};
 use bevy::prelude::*;
@@ -42,7 +41,7 @@ pub enum NativeShader<M> {
     Text(&'static str),
     /// A `.wgsl` file in the assets (path), compiled again when it changes (Bevy's `file_watcher`).
     Asset(&'static str),
-    /// Each material names its own file (a material type for any shader). Not for skinned meshes.
+    /// Each material names its own file (a material type for any shader).
     PerMaterial(fn(&M) -> AssetId<Shader>),
 }
 
@@ -52,6 +51,9 @@ pub struct CustomState {
     pub cull: Cull,
     pub depth_write: bool,
     pub color_write: bool,
+    /// Drawn into the scene's depth too (`depth_pass`), with its vertex shader alone: what
+    /// `Material::enable_prepass` is in Bevy's renderer. Not for translucent draws.
+    pub scene_depth: bool,
     /// Among translucent draws at the same distance, a larger order draws later.
     pub order: f32,
 }
@@ -60,11 +62,16 @@ impl CustomState {
     /// Translucent: blended, no depth writes, ordered among draws at the same place (Bevy's
     /// `Material::depth_bias`).
     pub const fn translucent(cull: Cull, order: f32) -> Self {
-        Self { blend: Blend::Blend, cull, depth_write: false, color_write: true, order }
+        Self { blend: Blend::Blend, cull, depth_write: false, color_write: true, scene_depth: false, order }
+    }
+
+    /// Opaque: depth written, not in the scene's depth.
+    pub const fn opaque(cull: Cull) -> Self {
+        Self { blend: Blend::Opaque, cull, depth_write: true, color_write: true, scene_depth: false, order: 0.0 }
     }
 }
 
-/// A material uniform in the std140 layout the ports read (for `NativeMaterialDesc::uniform`).
+/// A material uniform in the std140 layout its shader reads (for `NativeMaterialDesc::uniform`).
 pub fn std140<T: ShaderType + WriteInto>(value: &T) -> Vec<u8> {
     let mut buffer = UniformBuffer::new(Vec::new());
     buffer.write(value).expect("uniform");
@@ -72,11 +79,12 @@ pub fn std140<T: ShaderType + WriteInto>(value: &T) -> Vec<u8> {
 }
 
 pub struct NativeMaterialDesc<M> {
-    /// WGSL with `vertex` and `fragment`: a port or a shader on the shader API.
+    /// WGSL with `vertex` and `fragment`, on the shader API.
     pub shader: NativeShader<M>,
-    /// The vertex shader reads joints (vertex buffer 1 and the joint matrices). A material
-    /// registered once each way draws its skinned meshes with one and the rest with the other;
-    /// registered one way only, it draws only the meshes of that kind.
+    /// For skinned meshes: the shader is compiled with `SKINNED` and reads joints (vertex
+    /// buffer 1 and the joint matrices). A material registered once each way draws its skinned
+    /// meshes with one and the rest with the other; registered one way only, it draws only the
+    /// meshes of that kind.
     pub skinned: bool,
     /// The material's uniform, std140 (at most `MAX_UNIFORM` bytes).
     pub uniform: fn(&M) -> Vec<u8>,
@@ -113,13 +121,13 @@ pub struct CustomShader {
 pub struct CustomShaders(pub Vec<CustomShader>);
 
 impl CustomShaders {
-    /// The index of the shader file `asset` (not skinned), added on first use: its text comes
-    /// with `shader_sync`.
-    pub fn of_asset(&mut self, asset: AssetId<Shader>) -> usize {
-        if let Some(index) = self.0.iter().position(|shader| shader.asset == Some(asset) && !shader.skinned) {
+    /// The index of the shader file `asset` for skinned meshes or the rest, added on first
+    /// use: its text comes with `shader_sync`.
+    pub fn of_asset(&mut self, asset: AssetId<Shader>, skinned: bool) -> usize {
+        if let Some(index) = self.0.iter().position(|shader| shader.asset == Some(asset) && shader.skinned == skinned) {
             return index;
         }
-        self.0.push(CustomShader { source: None, skinned: false, name: String::new(), version: 0, asset: Some(asset) });
+        self.0.push(CustomShader { source: None, skinned, name: String::new(), version: 0, asset: Some(asset) });
         self.0.len() - 1
     }
 }
@@ -211,7 +219,7 @@ fn register<M: Material>(app: &mut App, desc: NativeMaterialDesc<M>) {
             };
             let shader = match (fixed, per_material) {
                 (Some(index), _) => index,
-                (None, Some(of)) => shaders.of_asset(of(material)),
+                (None, Some(of)) => shaders.of_asset(of(material), skinned),
                 (None, None) => continue,
             };
             frame.custom.push(CustomDraw {

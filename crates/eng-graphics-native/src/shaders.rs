@@ -1,14 +1,11 @@
-//! WGSL of the native renderer. Materials with their own shaders bring their ports along
-//! (`add_native_material`); the renderer prepends `CUSTOM_PRELUDE` (and `CUSTOM_SKIN` for
-//! skinned ones) to them.
+//! WGSL of the native renderer's own draws (`StandardMaterial`, the sky). Materials with their
+//! own shaders bring them along (`add_native_material`, `material_shader`).
 
 const STANDARD: &str = include_str!("shaders/standard.wgsl");
 const STANDARD_LIGHT: &str = include_str!("shaders/standard_light.wgsl");
 const STANDARD_INSTANCED: &str = include_str!("shaders/standard_instanced.wgsl");
 const STANDARD_SKINNED: &str = include_str!("shaders/standard_skinned.wgsl");
 pub(crate) const SKY: &str = include_str!("shaders/sky.wgsl");
-pub(crate) const CUSTOM_PRELUDE: &str = include_str!("shaders/custom_prelude.wgsl");
-pub(crate) const CUSTOM_SKIN: &str = include_str!("shaders/custom_skin.wgsl");
 
 /// `StandardMaterial`'s shader, its lighting math in f16 (`f16`: the device supports
 /// `SHADER_F16`) or f32, simplified to `lighting` (0..=3, see the shader).
@@ -24,21 +21,6 @@ pub(crate) fn standard_skinned(f16: bool, lighting: u32) -> String {
 fn standard_with(f16: bool, lighting: u32, vertex: &str) -> String {
     let half = if f16 { "enable f16;\nalias half = f16;" } else { "alias half = f32;" };
     format!("{half}\nconst LIGHTING: u32 = {lighting}u;\n{STANDARD}\n{STANDARD_LIGHT}\n{vertex}")
-}
-
-/// A custom shader as compiled: prelude, skinning, the port.
-pub(crate) fn custom_source(shader: &str, skinned: bool) -> String {
-    let skin = if skinned { CUSTOM_SKIN } else { "" };
-    format!("{CUSTOM_PRELUDE}\n{skin}\n{shader}")
-}
-
-/// Compiles a custom material's port as the renderer will (both entry points, to SPIR-V) and
-/// panics with the compiler's message if that fails. For the tests of the crates that own such
-/// materials: the shaders are compiled at start-up on the headset, this catches errors on the PC.
-pub fn validate_custom_shader(shader: &str, skinned: bool) {
-    let source = custom_source(shader, skinned);
-    crate::spirv::spirv(&source, naga::ShaderStage::Vertex, "vertex");
-    crate::spirv::spirv(&source, naga::ShaderStage::Fragment, "fragment");
 }
 
 #[cfg(test)]
@@ -92,15 +74,6 @@ mod tests {
             .filter(|&at| words[at] & 0xffff == 17)
             .map(|at| words[at + 1])
             .collect()
-    }
-
-    /// The custom materials' prelude, skinned or not, with its lighting helper.
-    #[test]
-    fn custom_prelude_compiles() {
-        let port = "@vertex fn vertex(v: VertexIn) -> VertexOut { return standard_vertex(v); }\n@fragment fn fragment(in: VertexOut) -> @location(0) vec4<f32> { return vec4(scene_diffuse_light(normalize(in.normal), in.world), 1.0); }";
-        super::validate_custom_shader(port, false);
-        let skinned = "@vertex fn vertex(v: VertexIn, skin: SkinIn) -> VertexOut { return skinned_vertex(v, skin, 0.0); }\n@fragment fn fragment(in: VertexOut) -> @location(0) vec4<f32> { return vec4(scene_diffuse_light(normalize(in.normal), in.world), 1.0); }";
-        super::validate_custom_shader(skinned, true);
     }
 
     /// f16 stays in registers: no 16-bit buffer capability may be left in the SPIR-V.

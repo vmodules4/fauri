@@ -164,4 +164,29 @@ mod tests {
         let bevy = Mat4::perspective_infinite_reverse_rh(1.0, 16.0 / 9.0, 0.1);
         assert!(ours.abs_diff_eq(bevy, 1e-5), "{ours} vs {bevy}");
     }
+
+    /// `Frame` of the shader API's module is `FrameUniforms`, member by member (the struct is
+    /// written out twice, here and in WGSL).
+    #[test]
+    fn the_shader_api_reads_this_layout() {
+        let shader = "#import eng
+@vertex fn vertex(v: eng::VertexIn) -> eng::VertexOut { return eng::standard_vertex(v); }
+@fragment fn fragment(in: eng::VertexOut) -> @location(0) vec4<f32> { return vec4(eng::time()); }";
+        let module = crate::compose_material_shader(shader, "frame", crate::ShaderVariant::default()).expect("composes");
+        let (members, span) = module
+            .types
+            .iter()
+            .find_map(|(_, ty)| match &ty.inner {
+                naga::TypeInner::Struct { members, span } if ty.name.as_deref().is_some_and(|name| name.starts_with("Frame")) => Some((members, *span)),
+                _ => None,
+            })
+            .expect("the Frame struct");
+        assert_eq!(span as usize, size_of::<FrameUniforms>());
+        macro_rules! offsets {
+            ($($field:ident),*) => { vec![$((stringify!($field), std::mem::offset_of!(FrameUniforms, $field) as u32)),*] };
+        }
+        let ours = offsets!(view_proj, inverse_view_proj, eye, light_dir, light_color, ambient, viewport, prev_view_proj, motion_test, point_position, point_color, point_count, forward, time, right, up);
+        let theirs: Vec<_> = members.iter().map(|member| (member.name.as_deref().unwrap_or(""), member.offset)).collect();
+        assert_eq!(theirs, ours);
+    }
 }

@@ -1,8 +1,8 @@
 // The shader API of materials for the native renderer: the `eng` module a material shader
 // imports (`#import eng`, then `eng::standard_vertex(v)`, `eng::time()`...). The same names
-// and signatures exist for Bevy's renderer (eng-material); see "Shader API" in
-// engine/README.md. Material parameters: `@group(#{MATERIAL_BIND_GROUP}) @binding(0)`, a
-// struct of at most 256 bytes declared by the shader.
+// and signatures exist for Bevy's renderer (eng_bevy.wgsl; a test compares the two); see
+// "Shader API" in engine/README.md. Material parameters: `@group(#{MATERIAL_BIND_GROUP})
+// @binding(0)`, a struct of at most 256 bytes declared by the shader.
 
 #define_import_path eng
 
@@ -72,21 +72,46 @@ fn world_to_clip(v: VertexIn, world: vec3<f32>) -> vec4<f32> {
     return frame.view_proj[v.view] * vec4(world, 1.0);
 }
 
-// The inverse transpose up to scale (right for non-uniform scaling too).
-fn cofactor(m: mat4x4<f32>) -> mat3x3<f32> {
+// What turns normals with `m`: its inverse transpose up to scale (right for non-uniform
+// scaling too). The result is not unit length.
+fn normal_matrix(m: mat4x4<f32>) -> mat3x3<f32> {
     let a = mat3x3(m[0].xyz, m[1].xyz, m[2].xyz);
     return mat3x3(cross(a[1], a[2]), cross(a[2], a[0]), cross(a[0], a[1]));
 }
 
-fn standard_vertex(v: VertexIn) -> VertexOut {
-    let world = draw.model * vec4(v.position, 1.0);
+// The vertex placed by `m` (the object's model matrix, or a skin's).
+fn model_vertex(v: VertexIn, m: mat4x4<f32>) -> VertexOut {
+    let world = m * vec4(v.position, 1.0);
     var out: VertexOut;
     out.clip = frame.view_proj[v.view] * world;
     out.world = world.xyz;
-    out.normal = cofactor(draw.model) * v.normal;
+    out.normal = normal_matrix(m) * v.normal;
     out.uv = v.uv;
     return out;
 }
+
+fn standard_vertex(v: VertexIn) -> VertexOut {
+    return model_vertex(v, draw.model);
+}
+
+#ifdef SKINNED
+// A skinned mesh's joints (world matrices: the entity's own transform is not used, as in Bevy).
+@group(2) @binding(1) var<uniform> joint_matrices: array<mat4x4<f32>, 32>;
+
+// The second vertex input of a skinned mesh (`SKINNED` is defined).
+struct SkinIn {
+    @location(3) joint_indices: vec4<u32>,
+    @location(4) joint_weights: vec4<f32>,
+}
+
+// The model matrix of a vertex skinned to `joints` with `weights`.
+fn skin_model(v: VertexIn, joints: vec4<u32>, weights: vec4<f32>) -> mat4x4<f32> {
+    return joint_matrices[joints.x] * weights.x
+        + joint_matrices[joints.y] * weights.y
+        + joint_matrices[joints.z] * weights.z
+        + joint_matrices[joints.w] * weights.w;
+}
+#endif
 
 // Seconds since start.
 fn time() -> f32 {
@@ -103,6 +128,11 @@ fn camera_right(v: VertexIn) -> vec3<f32> {
 
 fn camera_up(v: VertexIn) -> vec3<f32> {
     return frame.up[v.view].xyz;
+}
+
+// The size of the view's render target (pixels; one eye's in a headset).
+fn viewport_size() -> vec2<f32> {
+    return frame.viewport.xy;
 }
 
 // The diffuse light at `world` on a surface with unit normal `n` (it multiplies the diffuse

@@ -1,11 +1,9 @@
-// Edge lines (edge_material.rs): each edge of the edge mesh is a quad of four vertices that this
-// vertex shader keeps or collapses and extrudes in screen space. The functions below the
-// bindings are the same in the native port (native/edges.wgsl).
+// Edge lines (edge_material.rs), for both renderers: each edge of the edge mesh is a quad of
+// four vertices that this vertex shader keeps or collapses and extrudes in screen space. An
+// edge vertex is laid out as a mesh vertex (`pack.rs`): its position, the other end in the
+// normal, the packed faces in the UV, both ends' skins in the joints.
 
-#import bevy_pbr::{mesh_functions, mesh_view_bindings::view}
-#ifdef SKINNED
-#import bevy_pbr::skinning
-#endif
+#import eng
 
 struct EdgeMaterial {
     color: vec4<f32>,
@@ -24,18 +22,6 @@ struct EdgeMaterial {
 }
 
 @group(#{MATERIAL_BIND_GROUP}) @binding(0) var<uniform> material: EdgeMaterial;
-
-struct Vertex {
-    @builtin(instance_index) instance_index: u32,
-    @location(0) position: vec3<f32>,
-    @location(1) other: vec3<f32>,
-    @location(2) packed: vec2<f32>,
-#ifdef SKINNED
-    // Both ends' skins, packed (`pack.rs`).
-    @location(3) joint_indices: vec4<u32>,
-    @location(4) joint_weights: vec4<f32>,
-#endif
-}
 
 struct Varyings {
     @builtin(position) position: vec4<f32>,
@@ -76,11 +62,6 @@ fn other_weights(weights: vec4<f32>) -> vec4<f32> {
     return vec4<f32>(vec4<u32>(weights) >> vec4<u32>(12u)) / 4095.0;
 }
 
-fn edge_cofactor(m: mat4x4<f32>) -> mat3x3<f32> {
-    let a = mat3x3<f32>(m[0].xyz, m[1].xyz, m[2].xyz);
-    return mat3x3<f32>(cross(a[1], a[2]), cross(a[2], a[0]), cross(a[0], a[1]));
-}
-
 fn disc_value(xz: vec2<f32>, disc: vec4<f32>, shape: vec4<f32>) -> f32 {
     let shaped = pow(distance(xz, disc.xy) / max(disc.z, 1e-5), disc.w);
     let inside = select(0.0, 1.0, shaped <= 1.0 && disc.z >= 1e-5);
@@ -118,8 +99,13 @@ fn mask_fade(world: vec3<f32>, disc: vec4<f32>, shape: vec4<f32>, second: vec4<f
 // Clip position of one vertex of an edge quad, and its unpulled world position.
 // `model` places this end, `other_model` the other end (both the entity's transform for an
 // unskinned mesh, each end's skin for a skinned one): both ends of a quad compute the same edge.
-fn edge_vertex(model: mat4x4<f32>, other_model: mat4x4<f32>, position: vec3<f32>, other: vec3<f32>, packed: vec2<f32>,
-               clip_from_world: mat4x4<f32>, eye: vec3<f32>, viewport: vec2<f32>, line: vec4<f32>) -> Varyings {
+fn edge_vertex(v: eng::VertexIn, model: mat4x4<f32>, other_model: mat4x4<f32>) -> Varyings {
+    let position = v.position;
+    let other = v.normal;
+    let packed = v.uv;
+    let eye = eng::camera_position(v);
+    let viewport = eng::viewport_size();
+    let line = material.line;
     // Exact: these are integers below 2^24 (adding 0.5 would round odd ones above 2^23).
     let first = u32(packed.x);
     let second = u32(packed.y);
@@ -132,9 +118,9 @@ fn edge_vertex(model: mat4x4<f32>, other_model: mat4x4<f32>, position: vec3<f32>
     let a = select(other_end, this_end, at_a);
     let b = select(this_end, other_end, at_a);
     // The faces turn with the mean of the ends' skins (the same sum at both ends).
-    let cofactor = edge_cofactor(model + other_model);
-    let n1 = normalize(cofactor * unpack_normal(first & NORMAL_BITS));
-    let n2 = normalize(cofactor * unpack_normal(second & NORMAL_BITS));
+    let turn = eng::normal_matrix(model + other_model);
+    let n1 = normalize(turn * unpack_normal(first & NORMAL_BITS));
+    let n2 = normalize(turn * unpack_normal(second & NORMAL_BITS));
     let mid = 0.5 * (a + b);
     let to_eye = eye - mid;
     let front1 = dot(n1, to_eye) > 0.0;
@@ -146,8 +132,8 @@ fn edge_vertex(model: mat4x4<f32>, other_model: mat4x4<f32>, position: vec3<f32>
     out.world = this_end;
     out.position = vec4<f32>(2.0, 2.0, 0.5, 1.0);
     let pull = 1.0 - line.w;
-    var ca = clip_from_world * vec4<f32>(eye + (a - eye) * pull, 1.0);
-    var cb = clip_from_world * vec4<f32>(eye + (b - eye) * pull, 1.0);
+    var ca = eng::world_to_clip(v, eye + (a - eye) * pull);
+    var cb = eng::world_to_clip(v, eye + (b - eye) * pull);
     let near = 1e-4;
     if ca.w < near && cb.w < near {
         return out;
@@ -174,8 +160,8 @@ fn edge_vertex(model: mat4x4<f32>, other_model: mat4x4<f32>, position: vec3<f32>
     if silhouette || boundary {
         // On the side away from the face toward the eye.
         let inward = select(-cross(n2, b - a), cross(n1, b - a), front1);
-        let probe = clip_from_world * vec4<f32>(mid + normalize(inward) * 0.001 * length(to_eye), 1.0);
-        let centre = clip_from_world * vec4<f32>(mid, 1.0);
+        let probe = eng::world_to_clip(v, mid + normalize(inward) * 0.001 * length(to_eye));
+        let centre = eng::world_to_clip(v, mid);
         let into_face = (probe.xy / probe.w - centre.xy / centre.w) * half_size;
         let outward = select(1.0, -1.0, dot(perp, into_face) > 0.0);
         offset = perp * outward * select(0.0, width, side);
@@ -187,15 +173,20 @@ fn edge_vertex(model: mat4x4<f32>, other_model: mat4x4<f32>, position: vec3<f32>
 }
 
 @vertex
-fn vertex(v: Vertex) -> Varyings {
+fn vertex(
+    v: eng::VertexIn,
 #ifdef SKINNED
-    let model = skinning::skin_model(own_joints(v.joint_indices), own_weights(v.joint_weights), v.instance_index);
-    let other_model = skinning::skin_model(other_joints(v.joint_indices), other_weights(v.joint_weights), v.instance_index);
+    skin: eng::SkinIn,
+#endif
+) -> Varyings {
+#ifdef SKINNED
+    let model = eng::skin_model(v, own_joints(skin.joint_indices), own_weights(skin.joint_weights));
+    let other_model = eng::skin_model(v, other_joints(skin.joint_indices), other_weights(skin.joint_weights));
 #else
-    let model = mesh_functions::get_world_from_local(v.instance_index);
+    let model = eng::model(v);
     let other_model = model;
 #endif
-    return edge_vertex(model, other_model, v.position, v.other, v.packed, view.clip_from_world, view.world_position, view.viewport.zw, material.line);
+    return edge_vertex(v, model, other_model);
 }
 
 @fragment
