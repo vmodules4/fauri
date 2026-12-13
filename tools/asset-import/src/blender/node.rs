@@ -1,7 +1,8 @@
 //! One glTF node -> an entity: name, transform, mesh (primitive 0 on the entity, primitive `i`
 //! on a child `"<name> [i]"`, as the Unity import splits submeshes), materials, punctual light,
 //! the Skein components (`BEVY_skein` extension) and components kept as BSN text in extras
-//! (`bsn:<type path>`).
+//! (`bsn:<type path>`). A node whose extras name a prefab (`bsn_prefab`, an instance of a
+//! collection) is an `IsA` instance of that file; the expanded copy below it is left out.
 
 use std::f32::consts::PI;
 
@@ -17,8 +18,19 @@ const VISIBILITY: &str = "bevy_camera::visibility::Visibility";
 
 pub fn spawn(job: &mut Job, node: gltf::Node, parent: Option<Entity>) -> Result<Entity, String> {
     let name = node.name().unwrap_or("Node").to_owned();
-    let (t, r, s) = node.transform().decomposed();
-    let transform = Transform { translation: Vec3::from(t), rotation: Quat::from_array(r), scale: Vec3::from(s) };
+    let extras = extras(&node);
+    let prefab = extras.get("bsn_prefab").and_then(Value::as_str).map(str::to_owned);
+    let mut transform = local(&node);
+    if prefab.is_some() {
+        // The instance is the prefab's root: Blender places the root inside the instance, Jackdaw
+        // takes the instance's transform as the root's.
+        let roots: Vec<gltf::Node> = node.children().collect();
+        match roots.as_slice() {
+            [] => {}
+            [root] => transform = transform * local(root),
+            _ => return Err(format!("{name:?}: the prefab it instances has {} roots, a prefab has one", roots.len())),
+        }
+    }
     let world = job.writer.world();
     let mut entity = world.spawn((Name::new(name.clone()), transform, Visibility::Inherited));
     if let Some(parent) = parent {
@@ -41,13 +53,18 @@ pub fn spawn(job: &mut Job, node: gltf::Node, parent: Option<Entity>) -> Result<
         let text = job.types.component(&type_path, &value).map_err(|error| format!("{name:?}: {error}"))?;
         job.writer.add_patch(entity, parse_component(&text)?);
     }
-    for text in kept(&node) {
+    if let Some(source) = &prefab {
+        let text = format!("jackdaw::prefab::components::IsA {{ source: {source:?}, deleted: [] }}");
+        job.writer.add_patch(entity, parse_component(&text)?);
+    }
+    for text in kept(&extras) {
         job.writer.add_patch(entity, parse_component(&text).map_err(|error| format!("{name:?}: {error}"))?);
     }
     if node.camera().is_some() {
         job.report.notes.push(format!("{name:?}: glTF camera left out (put eng_scene's SceneCamera on it in Skein)"));
     }
-    for child in node.children() {
+    // An instance's children are the expanded copy of its prefab.
+    for child in node.children().filter(|_| prefab.is_none()) {
         spawn(job, child, Some(entity))?;
     }
     Ok(entity)
@@ -107,9 +124,19 @@ fn skein(node: &gltf::Node) -> Vec<(String, Value)> {
     list.into_iter().flatten().filter_map(Value::as_object).flat_map(|one| one.iter().map(|(k, v)| (k.clone(), v.clone()))).collect()
 }
 
+fn local(node: &gltf::Node) -> Transform {
+    let (t, r, s) = node.transform().decomposed();
+    Transform { translation: Vec3::from(t), rotation: Quat::from_array(r), scale: Vec3::from(s) }
+}
+
+fn extras(node: &gltf::Node) -> serde_json::Map<String, Value> {
+    match node.extras().as_ref().and_then(|raw| serde_json::from_str(raw.get()).ok()) {
+        Some(Value::Object(map)) => map,
+        _ => serde_json::Map::new(),
+    }
+}
+
 /// Components kept as BSN text in the node's extras (`bsn:<type path>`).
-fn kept(node: &gltf::Node) -> Vec<String> {
-    let extras: Option<Value> = node.extras().as_ref().and_then(|raw| serde_json::from_str(raw.get()).ok());
-    let Some(Value::Object(map)) = extras else { return Vec::new() };
+fn kept(map: &serde_json::Map<String, Value>) -> Vec<String> {
     map.iter().filter(|(key, _)| key.starts_with("bsn:")).filter_map(|(_, value)| value.as_str().map(str::to_owned)).collect()
 }
