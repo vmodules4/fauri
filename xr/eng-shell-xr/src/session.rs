@@ -46,10 +46,15 @@ fn extensions(flags: &Flags) -> OxrExtensions {
 
 /// Bevy's default plugins inside an OpenXR session.
 pub(crate) fn add_plugins(app: &mut App, flags: &Flags, app_name: &'static str, asset_dir: String) {
+    // `devassets`: a pushed folder before the application's assets, watched.
+    let dev_assets = crate::dev_assets::folder(flags);
+    if let Some(dir) = dev_assets.clone() {
+        crate::dev_assets::register(app, dir, asset_dir.clone());
+    }
     app.add_plugins(
         add_xr_plugins(
             DefaultPlugins
-                .set(AssetPlugin { file_path: asset_dir, ..default() })
+                .set(AssetPlugin { file_path: asset_dir, watch_for_changes_override: dev_assets.map(|_| true), ..default() })
                 .build()
                 // Lower input latency: poses are sampled right before rendering.
                 .disable::<PipelinedRenderingPlugin>(),

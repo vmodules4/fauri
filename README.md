@@ -866,7 +866,12 @@ PC VR переменной (`flags_env`) и читаются при старте
 * `cputime` — раз в 5 с время CPU за кадр: игровой мир, render-расписание по наборам систем,
   нативный рендер;
 * замеры: `benchpose` (вид держится в глазах места, которое просит игра — `ViewerSeat`, —
-  а без места в `XrShell::eyes`), `freeze=<с>`, `stages=a+b`, `quit=<с>` (их ставит `bench-quest.ps1`).
+  а без места в `XrShell::eyes`), `freeze=<с>`, `stages=a+b`, `quit=<с>` (их ставит `bench-quest.ps1`);
+* `devassets[=<папка>]` — файлы из папки читаются раньше своих (на Quest — `assets` во внешних
+  файлах приложения, `/sdcard/Android/data/<пакет>/files/assets`), папка опрашивается дважды в
+  секунду, и изменённые сцены, меши, материалы показываются заново без сборки APK
+  (`eng-shell-xr/src/dev_assets.rs`). Файлы туда кладёт `engine/tools/quest/push-assets.ps1`
+  (изменённые по git или все, по USB или Wi-Fi; флаг ставит сам).
 
 ## Инструменты
 

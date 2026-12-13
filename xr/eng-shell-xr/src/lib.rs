@@ -22,6 +22,7 @@
 mod bench;
 mod crash;
 mod debug;
+mod dev_assets;
 mod exit;
 mod flags;
 mod paths;

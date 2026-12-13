@@ -16,6 +16,8 @@ eng-input-xr-meta = { workspace = true }
 eng-graphics-xr = { workspace = true }
 eng-graphics-xr-hands = { workspace = true }
 openxr = "0.21"
+# The `devassets` folder's watcher talks to the asset server over Bevy's channel.
+async-channel = "2"
 
 [target.'cfg(target_os = "android")'.dependencies]
 libc = "0.2"
