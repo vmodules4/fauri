@@ -1,6 +1,8 @@
 //! glTF materials -> `StandardMaterial` files (`materials/<name>.bsn`) and their textures
-//! (`textures/<image name>.<png|jpg>`); a material whose extras name a file (`bsn_material`,
-//! the game's own material types) is referenced by that path, untouched.
+//! (`textures/<image name>.<png|jpg>`); a material with a shader component from Skein
+//! (`shader::<stem>`) -> an `eng_material::ShaderMaterial` file (`shader_material.rs`); a material
+//! whose extras name a file (`bsn_material`, the game's own material types) is referenced by
+//! that path, untouched.
 //!
 //! Carried over: base colour and texture, metallic and roughness factors, emission (with
 //! `KHR_materials_emissive_strength`) and its texture, alpha mode, double sided, unlit.
@@ -14,6 +16,7 @@ use bevy::prelude::*;
 use serde_json::Value;
 
 use crate::unity::import::MaterialRef;
+use super::types::Types;
 use crate::unity::writer::Writer;
 
 #[derive(Default)]
@@ -24,17 +27,24 @@ pub struct Materials {
 }
 
 impl Materials {
-    pub fn get(&mut self, material: gltf::Material, blob: &[u8], writer: &mut Writer, assets: &Path) -> Result<MaterialRef, String> {
+    pub fn get(&mut self, material: gltf::Material, blob: &[u8], writer: &mut Writer, assets: &Path, types: &Types) -> Result<MaterialRef, String> {
         if let Some(found) = self.converted.get(&material.index()) {
             return Ok(found.clone());
         }
-        let converted = self.convert(&material, blob, writer, assets)?;
+        let converted = self.convert(&material, blob, writer, assets, types)?;
         self.converted.insert(material.index(), converted.clone());
         Ok(converted)
     }
 
-    fn convert(&mut self, material: &gltf::Material, blob: &[u8], writer: &mut Writer, assets: &Path) -> Result<MaterialRef, String> {
+    fn convert(&mut self, material: &gltf::Material, blob: &[u8], writer: &mut Writer, assets: &Path, types: &Types) -> Result<MaterialRef, String> {
         let name = material.name().unwrap_or("default").replace(['/', '\\'], "_");
+        if let Some((type_path, value)) = shader_component(material) {
+            let schema = types.entry(&type_path).ok_or(format!("material {name:?}: type {type_path} not in types.json (fetch the registry again)"))?;
+            let file = format!("materials/{name}.bsn");
+            let text = super::shader_material::write(&name, schema, &value).map_err(|error| format!("material {name:?}: {error}"))?;
+            writer.write(&file, &text)?;
+            return Ok(MaterialRef::Custom(super::shader_material::MATERIAL.into(), file));
+        }
         let extras: Option<Value> = material.extras().as_ref().and_then(|raw| serde_json::from_str(raw.get()).ok());
         if let Some(path) = extras.as_ref().and_then(|e| e.get("bsn_material")).and_then(Value::as_str) {
             let header = std::fs::read_to_string(assets.join(path)).map_err(|error| format!("material {name:?}: {path}: {error}"))?;
@@ -84,9 +94,19 @@ impl Materials {
 
 }
 
-/// A linear glTF colour factor as sRGB, rounded so that 1.0 stays 1.0 (not 0.99999994).
-fn srgba(r: f32, g: f32, b: f32, a: f32) -> Srgba {
-    let round = |v: f32| (v * 1e6).round() / 1e6;
+/// The material's shader component from Skein (`shader::<stem>`), if it has one.
+fn shader_component(material: &gltf::Material) -> Option<(String, Value)> {
+    let list = material.extensions()?.get("BEVY_skein")?.get("components")?.as_array()?;
+    list.iter().filter_map(Value::as_object).flat_map(|one| one.iter()).find(|(key, _)| key.starts_with("shader::")).map(|(k, v)| (k.clone(), v.clone()))
+}
+
+/// A linear glTF colour factor as sRGB; a value within float noise of a short decimal is that
+/// decimal (1.0 stays 1.0, not 0.99999994), others keep their precision.
+pub(super) fn srgba(r: f32, g: f32, b: f32, a: f32) -> Srgba {
+    let round = |v: f32| {
+        let short = (v * 1e4).round() / 1e4;
+        if (v - short).abs() < 1e-6 { short } else { v }
+    };
     let c = Srgba::from(LinearRgba::new(r, g, b, a));
     Srgba::new(round(c.red), round(c.green), round(c.blue), round(c.alpha))
 }

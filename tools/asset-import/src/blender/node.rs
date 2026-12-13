@@ -60,7 +60,7 @@ fn draw(job: &mut Job, entity: Entity, name: &str, mesh: &gltf::Mesh) -> Result<
             Some(i) => job.document.materials().nth(i).ok_or("material index out of range")?,
             None => return Err(format!("{name:?}: a mesh without a material")),
         };
-        let converted = job.materials.get(material, &job.blob, &mut job.writer, &job.assets)?;
+        let converted = job.materials.get(material, &job.blob, &mut job.writer, &job.assets, &job.types)?;
         let mesh: Handle<Mesh> = job.writer.load(&part.path);
         let world = job.writer.world();
         let target = if index == 0 {
@@ -80,10 +80,11 @@ fn draw(job: &mut Job, entity: Entity, name: &str, mesh: &gltf::Mesh) -> Result<
     Ok(())
 }
 
-/// glTF punctual lights: candela -> lumens for point and spot lights, lux for directional.
+/// glTF punctual lights: candela -> lumens for point and spot lights, lux for directional (as
+/// Blender's export writes them, Bevy's lumens are Blender's watts x 683); colour as sRGB.
 fn light_on(job: &mut Job, entity: Entity, light: &gltf::khr_lights_punctual::Light) {
     let [r, g, b] = light.color();
-    let color = Color::linear_rgb(r, g, b);
+    let color = Color::Srgba(super::material::srgba(r, g, b, 1.0));
     let lumens = light.intensity() * 4.0 * PI;
     let range = light.range().unwrap_or(20.0);
     let mut target = job.writer.world().entity_mut(entity);

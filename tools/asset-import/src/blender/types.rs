@@ -26,6 +26,11 @@ impl Types {
         self.text(type_path, value).map_err(|error| format!("{type_path}: {error}"))
     }
 
+    /// The entry of a type (`shader::<stem>` types carry their shader file).
+    pub fn entry(&self, type_path: &str) -> Option<&Map<String, Value>> {
+        self.0.get(type_path).and_then(Value::as_object)
+    }
+
     fn schema(&self, type_path: &str) -> Result<&Map<String, Value>, String> {
         self.0.get(type_path).and_then(Value::as_object).ok_or_else(|| format!("type {type_path} not in types.json (fetch the registry again)"))
     }

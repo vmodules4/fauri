@@ -3,12 +3,14 @@
 //! handed like Bevy: nodes keep their transforms as they are.
 //!
 //! * `types`: Skein's component values -> BSN text by the exported type registry;
-//! * `mesh`: primitives -> geometry-only `.glb` files; `material`: materials and textures;
+//! * `mesh`: primitives -> geometry-only `.glb` files; `material`: materials and textures,
+//!   `shader_material`: a material's shader component -> a `ShaderMaterial` file;
 //! * `node`: one node -> entities.
 
 pub mod material;
 pub mod mesh;
 pub mod node;
+pub mod shader_material;
 pub mod types;
 
 use std::path::{Path, PathBuf};
