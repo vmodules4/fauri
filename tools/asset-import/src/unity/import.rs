@@ -64,7 +64,8 @@ pub struct Importer<'a> {
     pub report: Report,
 }
 
-pub fn run(config: &UnityImport, project: &Project, assets: &Path, generator: &str) -> Result<(Report, String), String> {
+/// `owned`: targets the `blender` section writes, left alone here.
+pub fn run(config: &UnityImport, project: &Project, assets: &Path, generator: &str, owned: &[String]) -> Result<(Report, String), String> {
     let mut importer = Importer {
         project,
         assets: assets.to_path_buf(),
@@ -106,6 +107,10 @@ pub fn run(config: &UnityImport, project: &Project, assets: &Path, generator: &s
         importer.clips.insert(guid, Clip { target: job.target.clone(), length, looping: settings("m_LoopTime") != 0.0 });
     }
     for job in &config.scenes {
+        if owned.contains(&job.target) {
+            importer.report.skipped.push(format!("{}: made in Blender (list section `blender`)", job.target));
+            continue;
+        }
         importer.scene(job).map_err(|error| format!("{}: {error}", job.source))?;
     }
     let manifest = std::mem::take(&mut importer.meshes.manifest);
@@ -196,7 +201,7 @@ impl Importer<'_> {
     }
 }
 
-fn collect_descendants(world: &World, root: Entity) -> Vec<Entity> {
+pub(crate) fn collect_descendants(world: &World, root: Entity) -> Vec<Entity> {
     let mut out = Vec::new();
     let mut stack: Vec<Entity> = world.get::<Children>(root).map(|c| c.iter().rev().collect()).unwrap_or_default();
     while let Some(entity) = stack.pop() {

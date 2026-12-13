@@ -1,0 +1,80 @@
+//! `.glb` files exported from Blender -> Jackdaw scenes (`.bsn`), with their meshes, materials
+//! and textures (list section `blender`, see `config_blender.rs`). glTF is Y up and right
+//! handed like Bevy: nodes keep their transforms as they are.
+//!
+//! * `types`: Skein's component values -> BSN text by the exported type registry;
+//! * `mesh`: primitives -> geometry-only `.glb` files; `material`: materials and textures;
+//! * `node`: one node -> entities.
+
+pub mod material;
+pub mod mesh;
+pub mod node;
+pub mod types;
+
+use std::path::{Path, PathBuf};
+
+use crate::config_blender::{BlenderImport, BlenderJob};
+use crate::unity::import::Report;
+use crate::unity::writer::Writer;
+
+/// What one conversion needs while it walks the nodes.
+pub struct Job<'a> {
+    pub document: &'a gltf::Document,
+    pub blob: Vec<u8>,
+    pub assets: PathBuf,
+    pub types: types::Types,
+    pub writer: Writer,
+    pub meshes: mesh::Meshes,
+    pub materials: material::Materials,
+    pub report: Report,
+}
+
+/// Runs the `blender` section; sources are relative to `base` (the import list's folder).
+pub fn run(config: &BlenderImport, base: &Path, assets: &Path, generator: &str) -> Result<Report, String> {
+    let mut report = Report::default();
+    for job in &config.scenes {
+        let one = convert(job, base, assets, generator).map_err(|error| format!("{}: {error}", job.source))?;
+        report.scenes += 1;
+        report.entities += one.entities;
+        report.materials += one.materials;
+        report.notes.extend(one.notes);
+        println!("converted {} -> {}", job.source, job.target);
+    }
+    Ok(report)
+}
+
+fn convert(job: &BlenderJob, base: &Path, assets: &Path, generator: &str) -> Result<Report, String> {
+    let source = base.join(&job.source);
+    let bytes = std::fs::read(&source).map_err(|error| error.to_string())?;
+    let gltf = gltf::Gltf::from_slice(&bytes).map_err(|error| error.to_string())?;
+    let scene = gltf.default_scene().or_else(|| gltf.scenes().next()).ok_or("no scene")?;
+    let types = types::Types::load(&source.parent().unwrap_or(base).join("types.json"))?;
+    let mut work = Job {
+        document: &gltf.document,
+        blob: gltf.blob.clone().unwrap_or_default(),
+        assets: assets.to_path_buf(),
+        types,
+        writer: Writer::new(assets),
+        meshes: mesh::Meshes::new(generator),
+        materials: material::Materials::default(),
+        report: Report::default(),
+    };
+    let nodes: Vec<gltf::Node> = scene.nodes().collect();
+    if job.prefab && nodes.len() != 1 {
+        return Err(format!("a prefab has one root, this has {}", nodes.len()));
+    }
+    let mut roots = Vec::new();
+    for node in nodes {
+        roots.push(node::spawn(&mut work, node, None)?);
+    }
+    if job.prefab {
+        let world = work.writer.world();
+        world.entity_mut(roots[0]).insert(jackdaw_prefab::Prefab);
+        for (index, entity) in crate::unity::import::collect_descendants(world, roots[0]).into_iter().enumerate() {
+            world.entity_mut(entity).insert(jackdaw_prefab::PrefabEntityId(index as u32 + 1));
+        }
+    }
+    work.writer.scene(&job.target, &roots)?;
+    work.report.notes.append(&mut work.materials.notes);
+    Ok(work.report)
+}

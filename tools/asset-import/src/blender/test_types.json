@@ -1,0 +1,16 @@
+{
+  "game::Marker": {"kind": "Struct", "type": "object", "typePath": "game::Marker", "reflectTypes": ["Component"]},
+  "game::Seat": {"kind": "TupleStruct", "type": "array", "prefixItems": [{"type": {"$ref": "#/$defs/game::Role"}}], "reflectTypes": ["Component"]},
+  "game::Role": {"kind": "Enum", "type": "string", "oneOf": ["Blind", "Deaf", "Mute"]},
+  "game::Box": {"kind": "Struct", "type": "object", "reflectTypes": ["Component"], "required": ["size", "trigger"],
+    "properties": {"size": {"type": {"$ref": "#/$defs/glam::Vec3"}}, "trigger": {"type": {"$ref": "#/$defs/bool"}}}},
+  "game::Clips": {"kind": "Struct", "type": "object", "reflectTypes": ["Component"], "required": ["clips"],
+    "properties": {"clips": {"type": {"$ref": "#/$defs/alloc::vec::Vec<alloc::string::String>"}}, "next": {"type": {"$ref": "#/$defs/core::option::Option<f32>"}}}},
+  "alloc::vec::Vec<alloc::string::String>": {"kind": "List", "type": "array", "items": {"type": {"$ref": "#/$defs/alloc::string::String"}}},
+  "core::option::Option<f32>": {"kind": "Enum", "type": "object", "oneOf": [{"kind": "Unit", "shortPath": "None"}, {"kind": "Tuple", "shortPath": "Some", "prefixItems": [{"type": {"$ref": "#/$defs/f32"}}]}]},
+  "glam::Vec3": {"kind": "Struct", "type": "object", "required": ["x", "y", "z"],
+    "properties": {"x": {"type": {"$ref": "#/$defs/f32"}}, "y": {"type": {"$ref": "#/$defs/f32"}}, "z": {"type": {"$ref": "#/$defs/f32"}}}},
+  "alloc::string::String": {"kind": "Value", "type": "string"},
+  "f32": {"kind": "Value", "type": "float"},
+  "bool": {"kind": "Value", "type": "boolean"}
+}
