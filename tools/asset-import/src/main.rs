@@ -13,7 +13,8 @@
 //!
 //! `asset-import --blender <import.ron> <assets dir>` runs only the list's `blender` section:
 //! `.glb` files exported from Blender (`blender/`, sources relative to the list's folder) ->
-//! Jackdaw scenes. The Unity run leaves the targets of that section alone.
+//! Jackdaw scenes (`--only <source>`: that file alone, as Blender's save asks). The Unity run
+//! leaves the targets of that section alone.
 //!
 //! Coordinate conversion: Unity is left-handed (+Z into the screen), Bevy / glTF are
 //! right-handed (+Z out of the screen). Unity imports FBX geometry by negating X; mapping a
@@ -35,13 +36,21 @@ mod unity;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if let [flag, list, assets] = args.as_slice()
+    if let [flag, list, assets, rest @ ..] = args.as_slice()
         && flag == "--blender"
     {
-        return from_blender(list, Path::new(assets));
+        let only = match rest {
+            [] => None,
+            [key, source] if key == "--only" => Some(source.as_str()),
+            _ => {
+                eprintln!("usage: asset-import --blender <import.ron> <assets dir> [--only <source>]");
+                exit(2);
+            }
+        };
+        return from_blender(list, Path::new(assets), only);
     }
     let [list, unity, assets] = args.as_slice() else {
-        eprintln!("usage: asset-import <import.ron> <unity project root> <assets dir>\n       asset-import --blender <import.ron> <assets dir>");
+        eprintln!("usage: asset-import <import.ron> <unity project root> <assets dir>\n       asset-import --blender <import.ron> <assets dir> [--only <source>]");
         exit(2);
     };
     let import = read_list(list);
@@ -116,14 +125,14 @@ fn blender_targets(import: &config::Import) -> Vec<String> {
     import.blender.iter().flat_map(|section| section.scenes.iter().map(|job| job.target.clone())).collect()
 }
 
-fn from_blender(list: &str, assets: &Path) {
+fn from_blender(list: &str, assets: &Path, only: Option<&str>) {
     let import = read_list(list);
     let Some(section) = &import.blender else {
         eprintln!("{list} has no `blender` section");
         exit(1);
     };
     let base = Path::new(list).parent().unwrap_or(Path::new("."));
-    match blender::run(section, base, assets, &import.generator) {
+    match blender::run(section, base, assets, &import.generator, only) {
         Ok(report) => {
             for line in &report.notes {
                 println!("note     {line}");

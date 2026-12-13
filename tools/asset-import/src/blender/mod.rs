@@ -29,10 +29,16 @@ pub struct Job<'a> {
     pub report: Report,
 }
 
-/// Runs the `blender` section; sources are relative to `base` (the import list's folder).
-pub fn run(config: &BlenderImport, base: &Path, assets: &Path, generator: &str) -> Result<Report, String> {
+/// Runs the `blender` section, or only the job of source `only`; sources are relative to `base`
+/// (the import list's folder).
+pub fn run(config: &BlenderImport, base: &Path, assets: &Path, generator: &str, only: Option<&str>) -> Result<Report, String> {
     let mut report = Report::default();
-    for job in &config.scenes {
+    let same = |job: &&BlenderJob| only.is_none_or(|source| Path::new(source) == Path::new(&job.source));
+    let jobs: Vec<&BlenderJob> = config.scenes.iter().filter(same).collect();
+    if let (Some(source), true) = (only, jobs.is_empty()) {
+        return Err(format!("{source} is not in the list's `blender` section"));
+    }
+    for job in jobs {
         let one = convert(job, base, assets, generator).map_err(|error| format!("{}: {error}", job.source))?;
         report.scenes += 1;
         report.entities += one.entities;
