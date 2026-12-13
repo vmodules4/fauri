@@ -2,7 +2,8 @@
 //! and textures (list section `blender`, see `config_blender.rs`). glTF is Y up and right
 //! handed like Bevy: nodes keep their transforms as they are.
 //!
-//! * `types`: Skein's component values -> BSN text by the exported type registry;
+//! * `types`: Skein's component values -> BSN text by the game's type registry
+//!   (`registry.json` beside the list); a component of a type it does not hold is an error;
 //! * `mesh`: primitives -> geometry-only `.glb` files; `material`: materials and textures,
 //!   `shader_material`: a material's shader component -> a `ShaderMaterial` file;
 //! * `node`: one node -> entities.
@@ -56,7 +57,7 @@ fn convert(job: &BlenderJob, base: &Path, assets: &Path, generator: &str) -> Res
     let bytes = std::fs::read(&source).map_err(|error| error.to_string())?;
     let gltf = gltf::Gltf::from_slice(&bytes).map_err(|error| error.to_string())?;
     let scene = gltf.default_scene().or_else(|| gltf.scenes().next()).ok_or("no scene")?;
-    let types = types::Types::load(&source.parent().unwrap_or(base).join("types.json"))?;
+    let types = types::Types::load(&base.join(types::REGISTRY))?;
     let mut work = Job {
         document: &gltf.document,
         blob: gltf.blob.clone().unwrap_or_default(),

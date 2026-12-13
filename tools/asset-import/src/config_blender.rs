@@ -1,7 +1,7 @@
 //! The `blender` section of an import list: `.glb` files exported from Blender (by
 //! `editor/blender/export_glb.py`) converted to Jackdaw scenes (`.bsn`) with their meshes,
-//! materials and textures. Sources are relative to the import list's folder; each source's
-//! folder holds `types.json`, the component types Skein used (written by the same export).
+//! materials and textures. Sources are relative to the import list's folder, which also holds
+//! `registry.json`, the game's component types (the game's editor writes it).
 //!
 //! ```ron
 //! blender: Some((

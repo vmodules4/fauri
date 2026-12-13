@@ -3327,6 +3327,7 @@ dependencies = [
 name = "eng-shell-xr"
 version = "0.1.0"
 dependencies = [
+ "async-channel",
  "bevy",
  "bevy_mod_openxr",
  "bevy_mod_xr",

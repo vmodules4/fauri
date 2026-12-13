@@ -1,16 +1,19 @@
-//! Skein's component values (glTF JSON) -> BSN text, guided by the type registry the export
-//! wrote beside the `.glb` (`types.json`, the editor's `registry.schema`). Skein writes a
+//! Skein's component values (glTF JSON) -> BSN text, guided by the game's type registry
+//! (`registry.json` beside the import list; the game's editor writes it). Skein writes a
 //! one-field tuple struct as its field (`Seat(Mute)` -> `"Mute"`) and glam vectors as arrays.
 
 use std::path::Path;
 
 use serde_json::{Map, Value};
 
+/// The registry's file, beside the import list.
+pub const REGISTRY: &str = "registry.json";
+
 pub struct Types(Map<String, Value>);
 
 impl Types {
     pub fn load(path: &Path) -> Result<Self, String> {
-        let text = std::fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
+        let text = std::fs::read_to_string(path).map_err(|error| format!("{}: {error} (the game's editor writes it when it starts)", path.display()))?;
         Self::parse(&text).map_err(|error| format!("{}: {error}", path.display()))
     }
 
@@ -32,7 +35,18 @@ impl Types {
     }
 
     fn schema(&self, type_path: &str) -> Result<&Map<String, Value>, String> {
-        self.0.get(type_path).and_then(Value::as_object).ok_or_else(|| format!("type {type_path} not in types.json (fetch the registry again)"))
+        self.0.get(type_path).and_then(Value::as_object).ok_or_else(|| format!("type {type_path} is not in {REGISTRY} (renamed or removed in the code?)"))
+    }
+
+    /// A component kept as BSN text (`<type path>`, `<type path> { .. }`, `<type path>(..)`,
+    /// or a unit variant `<enum path>::<Variant>`) must still be one of the game's types.
+    pub fn known(&self, text: &str) -> Result<(), String> {
+        let path = text.split(['{', '(']).next().unwrap_or(text).trim();
+        let of_enum = path.rsplit_once("::").map(|(before, _)| before);
+        if self.0.contains_key(path) || of_enum.is_some_and(|before| self.0.contains_key(before)) {
+            return Ok(());
+        }
+        Err(format!("type {path} is not in {REGISTRY} (renamed or removed in the code?)"))
     }
 
     fn text(&self, path: &str, value: &Value) -> Result<String, String> {
@@ -182,7 +196,9 @@ mod tests {
             types.component("game::Box", &json!({"size": [1.0, 2.0, 3.5], "trigger": true})).unwrap(),
             "game::Box { size: glam::Vec3 { x: 1.0, y: 2.0, z: 3.5 }, trigger: true }"
         );
-        assert!(types.component("game::Missing", &json!({})).unwrap_err().contains("not in types.json"));
+        assert!(types.component("game::Missing", &json!({})).unwrap_err().contains("is not in registry.json"));
+        assert!(types.known("game::Box { size: glam::Vec3 { x: 1.0 } }").is_ok() && types.known("game::Role::Mute").is_ok() && types.known("game::Seat(game::Role::Mute)").is_ok());
+        assert!(types.known("game::Gone { a: 1 }").is_err() && types.known("game::Gone").is_err());
     }
 
     #[test]

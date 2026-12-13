@@ -13,7 +13,8 @@
 //!
 //! `asset-import --blender <import.ron> <assets dir>` runs only the list's `blender` section:
 //! `.glb` files exported from Blender (`blender/`, sources relative to the list's folder) ->
-//! Jackdaw scenes (`--only <source>`: that file alone, as Blender's save asks). The Unity run
+//! Jackdaw scenes (`--only <source>`: that file alone, as Blender's save asks; `--list`: only
+//! print the section's jobs, a line each: source, a tab, target). The Unity run
 //! leaves the targets of that section alone.
 //!
 //! Coordinate conversion: Unity is left-handed (+Z into the screen), Bevy / glTF are
@@ -42,15 +43,16 @@ fn main() {
         let only = match rest {
             [] => None,
             [key, source] if key == "--only" => Some(source.as_str()),
+            [key] if key == "--list" => return list_blender(list),
             _ => {
-                eprintln!("usage: asset-import --blender <import.ron> <assets dir> [--only <source>]");
+                eprintln!("usage: asset-import --blender <import.ron> <assets dir> [--only <source> | --list]");
                 exit(2);
             }
         };
         return from_blender(list, Path::new(assets), only);
     }
     let [list, unity, assets] = args.as_slice() else {
-        eprintln!("usage: asset-import <import.ron> <unity project root> <assets dir>\n       asset-import --blender <import.ron> <assets dir> [--only <source>]");
+        eprintln!("usage: asset-import <import.ron> <unity project root> <assets dir>\n       asset-import --blender <import.ron> <assets dir> [--only <source> | --list]");
         exit(2);
     };
     let import = read_list(list);
@@ -123,6 +125,13 @@ fn read_list(list: &str) -> config::Import {
 
 fn blender_targets(import: &config::Import) -> Vec<String> {
     import.blender.iter().flat_map(|section| section.scenes.iter().map(|job| job.target.clone())).collect()
+}
+
+/// The `blender` section's jobs, a line each: source, a tab, target.
+fn list_blender(list: &str) {
+    for job in read_list(list).blender.iter().flat_map(|section| &section.scenes) {
+        println!("{}\t{}", job.source, job.target);
+    }
 }
 
 fn from_blender(list: &str, assets: &Path, only: Option<&str>) {

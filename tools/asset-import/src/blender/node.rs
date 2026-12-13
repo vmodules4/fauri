@@ -60,6 +60,7 @@ pub fn spawn(job: &mut Job, node: gltf::Node, parent: Option<Entity>) -> Result<
         job.writer.add_patch(entity, parse_component(&text)?);
     }
     for text in kept(&extras) {
+        job.types.known(&text).map_err(|error| format!("{name:?}: {error}"))?;
         job.writer.add_patch(entity, parse_component(&text).map_err(|error| format!("{name:?}: {error}"))?);
     }
     if node.camera().is_some() {
