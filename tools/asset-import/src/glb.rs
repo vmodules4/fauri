@@ -47,12 +47,10 @@ impl MeshBuilder {
         self.vertices.len()
     }
 
-    #[cfg(test)]
     pub fn vertices(&self) -> &[Vertex] {
         &self.vertices
     }
 
-    #[cfg(test)]
     pub fn indices(&self) -> &[u32] {
         &self.indices
     }

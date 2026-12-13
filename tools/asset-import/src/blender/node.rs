@@ -17,8 +17,9 @@ use crate::unity::writer::parse_component;
 const VISIBILITY: &str = "bevy_camera::visibility::Visibility";
 
 pub fn spawn(job: &mut Job, node: gltf::Node, parent: Option<Entity>) -> Result<Entity, String> {
-    let name = node.name().unwrap_or("Node").to_owned();
     let extras = extras(&node);
+    // Blender's names are unique in a file; the entity's own (`Candle_Glow`, not `.001`) is kept.
+    let name = extras.get("bsn_name").and_then(Value::as_str).or(node.name()).unwrap_or("Node").to_owned();
     let prefab = extras.get("bsn_prefab").and_then(Value::as_str).map(str::to_owned);
     let mut transform = local(&node);
     if prefab.is_some() {
@@ -42,7 +43,8 @@ pub fn spawn(job: &mut Job, node: gltf::Node, parent: Option<Entity>) -> Result<
         draw(job, entity, &name, &mesh)?;
     }
     if let Some(light) = node.light() {
-        light_on(job, entity, &light);
+        let shadows = extras.get("bsn_shadows").and_then(Value::as_bool).unwrap_or(false);
+        light_on(job, entity, &light, shadows);
     }
     for (type_path, value) in skein(&node) {
         if type_path == VISIBILITY {
@@ -98,8 +100,9 @@ fn draw(job: &mut Job, entity: Entity, name: &str, mesh: &gltf::Mesh) -> Result<
 }
 
 /// glTF punctual lights: candela -> lumens for point and spot lights, lux for directional (as
-/// Blender's export writes them, Bevy's lumens are Blender's watts x 683); colour as sRGB.
-fn light_on(job: &mut Job, entity: Entity, light: &gltf::khr_lights_punctual::Light) {
+/// Blender's export writes them, Bevy's lumens are Blender's watts x 683); colour as sRGB;
+/// shadows from the light's Shadow box in Blender (`bsn_shadows`; glTF has none).
+fn light_on(job: &mut Job, entity: Entity, light: &gltf::khr_lights_punctual::Light, shadows: bool) {
     let [r, g, b] = light.color();
     let color = Color::Srgba(super::material::srgba(r, g, b, 1.0));
     let lumens = light.intensity() * 4.0 * PI;
@@ -107,13 +110,13 @@ fn light_on(job: &mut Job, entity: Entity, light: &gltf::khr_lights_punctual::Li
     let mut target = job.writer.world().entity_mut(entity);
     match light.kind() {
         Kind::Point => {
-            target.insert(PointLight { color, intensity: lumens, range, ..default() });
+            target.insert(PointLight { color, intensity: lumens, range, shadow_maps_enabled: shadows, ..default() });
         }
         Kind::Spot { inner_cone_angle, outer_cone_angle } => {
-            target.insert(SpotLight { color, intensity: lumens, range, inner_angle: inner_cone_angle, outer_angle: outer_cone_angle, ..default() });
+            target.insert(SpotLight { color, intensity: lumens, range, inner_angle: inner_cone_angle, outer_angle: outer_cone_angle, shadow_maps_enabled: shadows, ..default() });
         }
         Kind::Directional => {
-            target.insert(DirectionalLight { color, illuminance: light.intensity(), ..default() });
+            target.insert(DirectionalLight { color, illuminance: light.intensity(), shadow_maps_enabled: shadows, ..default() });
         }
     }
 }
