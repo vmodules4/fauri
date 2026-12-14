@@ -1,0 +1,1073 @@
+{
+ "cull": false,
+ "nodes": {
+  "Add Shader": {
+   "in": {
+    "Shader": {
+     "from": [
+      "Transparent BSDF",
+      "BSDF"
+     ]
+    },
+    "Shader_001": {
+     "from": [
+      "Emission",
+      "Emission"
+     ]
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {},
+   "type": "ADD_SHADER"
+  },
+  "Color": {
+   "in": {},
+   "label": "Color",
+   "muted": false,
+   "set": {
+    "value": [
+     1.0,
+     0.2632734179496765,
+     0.027211785316467285,
+     1.0
+    ]
+   },
+   "type": "RGB"
+  },
+  "Color.001": {
+   "in": {},
+   "label": "Core Color",
+   "muted": false,
+   "set": {
+    "value": [
+     1.0,
+     0.6920711994171143,
+     0.26327335834503174,
+     1.0
+    ]
+   },
+   "type": "RGB"
+  },
+  "Emission": {
+   "in": {
+    "Color": {
+     "from": [
+      "Vector Math.007",
+      "Vector"
+     ],
+     "value": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "Strength": {
+     "value": 1.0
+    },
+    "Weight": {
+     "value": 0.0
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {},
+   "type": "EMISSION"
+  },
+  "Group": {
+   "in": {},
+   "label": "",
+   "muted": false,
+   "set": {
+    "group": "Engine Time"
+   },
+   "type": "GROUP"
+  },
+  "Group.001": {
+   "in": {
+    "Offset": {
+     "from": [
+      "Value.005",
+      "Value"
+     ],
+     "value": 0.0
+    },
+    "Shader": {
+     "from": [
+      "Add Shader",
+      "Shader"
+     ]
+    },
+    "Size": {
+     "from": [
+      "Math.020",
+      "Value"
+     ],
+     "value": 1.0
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "group": "Engine Billboard"
+   },
+   "type": "GROUP"
+  },
+  "Math": {
+   "in": {
+    "Value": {
+     "value": 1.0
+    },
+    "Value_001": {
+     "from": [
+      "Vector Math.002",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_002": {
+     "value": 0.5
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "SUBTRACT",
+    "use_clamp": true
+   },
+   "type": "MATH"
+  },
+  "Math.001": {
+   "in": {
+    "Value": {
+     "from": [
+      "Math",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_001": {
+     "from": [
+      "Value",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_002": {
+     "value": 0.5
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "POWER",
+    "use_clamp": false
+   },
+   "type": "MATH"
+  },
+  "Math.002": {
+   "in": {
+    "Value": {
+     "from": [
+      "Value.001",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_001": {
+     "value": 0.0010000000474974513
+    },
+    "Value_002": {
+     "value": 0.5
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "MAXIMUM",
+    "use_clamp": false
+   },
+   "type": "MATH"
+  },
+  "Math.003": {
+   "in": {
+    "Value": {
+     "from": [
+      "Vector Math.002",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_001": {
+     "from": [
+      "Math.002",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_002": {
+     "value": 0.5
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "DIVIDE",
+    "use_clamp": false
+   },
+   "type": "MATH"
+  },
+  "Math.004": {
+   "in": {
+    "Value": {
+     "value": 1.0
+    },
+    "Value_001": {
+     "from": [
+      "Math.003",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_002": {
+     "value": 0.5
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "SUBTRACT",
+    "use_clamp": true
+   },
+   "type": "MATH"
+  },
+  "Math.005": {
+   "in": {
+    "Value": {
+     "from": [
+      "Group",
+      "Seconds"
+     ],
+     "value": 0.5
+    },
+    "Value_001": {
+     "from": [
+      "Value.002",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_002": {
+     "from": [
+      "Vector Math.003",
+      "Value"
+     ],
+     "value": 0.5
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "MULTIPLY_ADD",
+    "use_clamp": false
+   },
+   "type": "MATH"
+  },
+  "Math.006": {
+   "in": {
+    "Value": {
+     "from": [
+      "Math.005",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_001": {
+     "value": 0.5
+    },
+    "Value_002": {
+     "value": 0.5
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "SINE",
+    "use_clamp": false
+   },
+   "type": "MATH"
+  },
+  "Math.007": {
+   "in": {
+    "Value": {
+     "from": [
+      "Math.006",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_001": {
+     "value": 0.5
+    },
+    "Value_002": {
+     "value": 0.5
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "MULTIPLY",
+    "use_clamp": false
+   },
+   "type": "MATH"
+  },
+  "Math.008": {
+   "in": {
+    "Value": {
+     "from": [
+      "Math.005",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_001": {
+     "value": 2.1700000762939453
+    },
+    "Value_002": {
+     "value": 1.2999999523162842
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "MULTIPLY_ADD",
+    "use_clamp": false
+   },
+   "type": "MATH"
+  },
+  "Math.009": {
+   "in": {
+    "Value": {
+     "from": [
+      "Math.008",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_001": {
+     "value": 0.5
+    },
+    "Value_002": {
+     "value": 0.5
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "SINE",
+    "use_clamp": false
+   },
+   "type": "MATH"
+  },
+  "Math.010": {
+   "in": {
+    "Value": {
+     "from": [
+      "Math.009",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_001": {
+     "value": 0.30000001192092896
+    },
+    "Value_002": {
+     "value": 0.5
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "MULTIPLY",
+    "use_clamp": false
+   },
+   "type": "MATH"
+  },
+  "Math.011": {
+   "in": {
+    "Value": {
+     "from": [
+      "Math.005",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_001": {
+     "value": 5.300000190734863
+    },
+    "Value_002": {
+     "value": 0.699999988079071
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "MULTIPLY_ADD",
+    "use_clamp": false
+   },
+   "type": "MATH"
+  },
+  "Math.012": {
+   "in": {
+    "Value": {
+     "from": [
+      "Math.011",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_001": {
+     "value": 0.5
+    },
+    "Value_002": {
+     "value": 0.5
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "SINE",
+    "use_clamp": false
+   },
+   "type": "MATH"
+  },
+  "Math.013": {
+   "in": {
+    "Value": {
+     "from": [
+      "Math.012",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_001": {
+     "value": 0.20000000298023224
+    },
+    "Value_002": {
+     "value": 0.5
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "MULTIPLY",
+    "use_clamp": false
+   },
+   "type": "MATH"
+  },
+  "Math.014": {
+   "in": {
+    "Value": {
+     "from": [
+      "Math.010",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_001": {
+     "from": [
+      "Math.013",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_002": {
+     "value": 0.5
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "ADD",
+    "use_clamp": false
+   },
+   "type": "MATH"
+  },
+  "Math.015": {
+   "in": {
+    "Value": {
+     "from": [
+      "Math.007",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_001": {
+     "from": [
+      "Math.014",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_002": {
+     "value": 0.5
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "ADD",
+    "use_clamp": false
+   },
+   "type": "MATH"
+  },
+  "Math.016": {
+   "in": {
+    "Value": {
+     "from": [
+      "Math.015",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_001": {
+     "from": [
+      "Value.003",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_002": {
+     "value": 1.0
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "MULTIPLY_ADD",
+    "use_clamp": false
+   },
+   "type": "MATH"
+  },
+  "Math.017": {
+   "in": {
+    "Value": {
+     "from": [
+      "Value.004",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_001": {
+     "from": [
+      "Math.016",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_002": {
+     "value": 0.5
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "MULTIPLY",
+    "use_clamp": false
+   },
+   "type": "MATH"
+  },
+  "Math.018": {
+   "in": {
+    "Value": {
+     "from": [
+      "Math.004",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_001": {
+     "from": [
+      "Math.004",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_002": {
+     "value": 0.5
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "MULTIPLY",
+    "use_clamp": false
+   },
+   "type": "MATH"
+  },
+  "Math.019": {
+   "in": {
+    "Value": {
+     "from": [
+      "Math.015",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_001": {
+     "from": [
+      "Value.003",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_002": {
+     "value": 0.5
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "MULTIPLY",
+    "use_clamp": false
+   },
+   "type": "MATH"
+  },
+  "Math.020": {
+   "in": {
+    "Value": {
+     "from": [
+      "Math.019",
+      "Value"
+     ],
+     "value": 0.5
+    },
+    "Value_001": {
+     "value": 0.15000000596046448
+    },
+    "Value_002": {
+     "value": 1.0
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "MULTIPLY_ADD",
+    "use_clamp": false
+   },
+   "type": "MATH"
+  },
+  "Object Info": {
+   "in": {},
+   "label": "",
+   "muted": false,
+   "set": {},
+   "type": "OBJECT_INFO"
+  },
+  "Texture Coordinate": {
+   "in": {},
+   "label": "",
+   "muted": false,
+   "set": {},
+   "type": "TEX_COORD"
+  },
+  "Transparent BSDF": {
+   "in": {
+    "Color": {
+     "value": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "Weight": {
+     "value": 0.0
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {},
+   "type": "BSDF_TRANSPARENT"
+  },
+  "Value": {
+   "in": {},
+   "label": "Falloff",
+   "muted": false,
+   "set": {
+    "value": 2.200000047683716
+   },
+   "type": "VALUE"
+  },
+  "Value.001": {
+   "in": {},
+   "label": "Core Size",
+   "muted": false,
+   "set": {
+    "value": 0.18000000715255737
+   },
+   "type": "VALUE"
+  },
+  "Value.002": {
+   "in": {},
+   "label": "Flicker Speed",
+   "muted": false,
+   "set": {
+    "value": 6.0
+   },
+   "type": "VALUE"
+  },
+  "Value.003": {
+   "in": {},
+   "label": "Flicker",
+   "muted": false,
+   "set": {
+    "value": 0.25
+   },
+   "type": "VALUE"
+  },
+  "Value.004": {
+   "in": {},
+   "label": "Intensity",
+   "muted": false,
+   "set": {
+    "value": 0.6000000238418579
+   },
+   "type": "VALUE"
+  },
+  "Value.005": {
+   "in": {},
+   "label": "Camera Offset",
+   "muted": false,
+   "set": {
+    "value": 0.03999999910593033
+   },
+   "type": "VALUE"
+  },
+  "Vector Math": {
+   "in": {
+    "Scale": {
+     "value": 2.0
+    },
+    "Vector": {
+     "from": [
+      "Texture Coordinate",
+      "UV"
+     ],
+     "value": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "Vector_001": {
+     "value": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "Vector_002": {
+     "value": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "SCALE"
+   },
+   "type": "VECT_MATH"
+  },
+  "Vector Math.001": {
+   "in": {
+    "Scale": {
+     "value": 1.0
+    },
+    "Vector": {
+     "from": [
+      "Vector Math",
+      "Vector"
+     ],
+     "value": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "Vector_001": {
+     "value": [
+      1.0,
+      1.0,
+      0.0
+     ]
+    },
+    "Vector_002": {
+     "value": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "SUBTRACT"
+   },
+   "type": "VECT_MATH"
+  },
+  "Vector Math.002": {
+   "in": {
+    "Scale": {
+     "value": 1.0
+    },
+    "Vector": {
+     "from": [
+      "Vector Math.001",
+      "Vector"
+     ],
+     "value": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "Vector_001": {
+     "value": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "Vector_002": {
+     "value": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "LENGTH"
+   },
+   "type": "VECT_MATH"
+  },
+  "Vector Math.003": {
+   "in": {
+    "Scale": {
+     "value": 1.0
+    },
+    "Vector": {
+     "from": [
+      "Object Info",
+      "Location"
+     ],
+     "value": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "Vector_001": {
+     "value": [
+      12.989800453186035,
+      4.14139986038208,
+      7.232999801635742
+     ]
+    },
+    "Vector_002": {
+     "value": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "DOT_PRODUCT"
+   },
+   "type": "VECT_MATH"
+  },
+  "Vector Math.004": {
+   "in": {
+    "Scale": {
+     "from": [
+      "Math.001",
+      "Value"
+     ],
+     "value": 1.0
+    },
+    "Vector": {
+     "from": [
+      "Color",
+      "Color"
+     ],
+     "value": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "Vector_001": {
+     "value": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "Vector_002": {
+     "value": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "SCALE"
+   },
+   "type": "VECT_MATH"
+  },
+  "Vector Math.005": {
+   "in": {
+    "Scale": {
+     "from": [
+      "Math.018",
+      "Value"
+     ],
+     "value": 1.0
+    },
+    "Vector": {
+     "from": [
+      "Color.001",
+      "Color"
+     ],
+     "value": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "Vector_001": {
+     "value": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "Vector_002": {
+     "value": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "SCALE"
+   },
+   "type": "VECT_MATH"
+  },
+  "Vector Math.006": {
+   "in": {
+    "Scale": {
+     "value": 1.0
+    },
+    "Vector": {
+     "from": [
+      "Vector Math.004",
+      "Vector"
+     ],
+     "value": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "Vector_001": {
+     "from": [
+      "Vector Math.005",
+      "Vector"
+     ],
+     "value": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "Vector_002": {
+     "value": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "ADD"
+   },
+   "type": "VECT_MATH"
+  },
+  "Vector Math.007": {
+   "in": {
+    "Scale": {
+     "from": [
+      "Math.017",
+      "Value"
+     ],
+     "value": 1.0
+    },
+    "Vector": {
+     "from": [
+      "Vector Math.006",
+      "Vector"
+     ],
+     "value": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "Vector_001": {
+     "value": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "Vector_002": {
+     "value": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "label": "",
+   "muted": false,
+   "set": {
+    "operation": "SCALE"
+   },
+   "type": "VECT_MATH"
+  }
+ },
+ "surface": [
+  "Group.001",
+  "Shader"
+ ]
+}

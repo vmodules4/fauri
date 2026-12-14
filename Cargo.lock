@@ -3054,6 +3054,7 @@ name = "eng-asset-import"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "eng-graphics-native",
  "eng-scene",
  "gltf",
  "image",

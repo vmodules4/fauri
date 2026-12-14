@@ -22,3 +22,7 @@ eng-scene = { workspace = true }
 # Reading the .glb files Blender exports (the features bevy_gltf already builds it with).
 gltf = { version = "1.4", features = ["KHR_lights_punctual", "KHR_materials_transmission", "KHR_materials_ior", "KHR_materials_volume", "KHR_materials_unlit", "KHR_materials_emissive_strength", "KHR_texture_transform", "extras", "extensions", "names", "utils"] }
 serde_json = "1"
+
+[dev-dependencies]
+# The generated shaders are compiled as the native renderer compiles them.
+eng-graphics-native = { workspace = true }

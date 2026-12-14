@@ -5,12 +5,14 @@
 //! * `types`: Skein's component values -> BSN text by the game's type registry
 //!   (`registry.json` beside the list); a component of a type it does not hold is an error;
 //! * `mesh`: primitives -> geometry-only `.glb` files; `material`: materials and textures,
-//!   `shader_material`: a material's shader component -> a `ShaderMaterial` file;
+//!   `shader_material`: a material's shader component -> a `ShaderMaterial` file; `nodes`: a
+//!   material made of Blender's shader nodes -> a generated shader and its material file;
 //! * `node`: one node -> entities.
 
 pub mod material;
 pub mod mesh;
 pub mod node;
+pub mod nodes;
 pub mod shader_material;
 pub mod types;
 
@@ -66,7 +68,7 @@ fn convert(job: &BlenderJob, base: &Path, assets: &Path, generator: &str) -> Res
         types,
         writer: Writer::new(assets),
         meshes: mesh::Meshes::new(generator),
-        materials: material::Materials::default(),
+        materials: material::Materials::new(base),
         report: Report::default(),
     };
     let nodes: Vec<gltf::Node> = scene.nodes().collect();

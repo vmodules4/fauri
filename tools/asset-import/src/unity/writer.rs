@@ -88,6 +88,18 @@ impl Writer {
         let mut ast = SceneBsnAst::default();
         let config = BsnWriterConfig::default().always_save("bevy_camera::visibility::Visibility");
         append_world_to_ast(&mut ast, world, &entities, Path::new(""), Some(&self.material_files), &config);
+        // Jackdaw lists a node's components as Bevy's type registry holds them, which differs
+        // from one build of this tool to the next: put them by type path, so a source gives
+        // the same file whoever built the converter.
+        for entity in &entities {
+            let Some(node) = ast.ast_for(*entity) else { continue };
+            let Some(list) = ast.get_patches(node) else { continue };
+            let mut placed: Vec<((u8, String), Entity)> = list.0.iter().map(|&patch| (place(ast.get_patch(patch)), patch)).collect();
+            placed.sort_by(|one, other| one.0.cmp(&other.0));
+            if let Some(list) = ast.get_patches_mut(node) {
+                list.0 = placed.into_iter().map(|(_, patch)| patch).collect();
+            }
+        }
         for entity in &entities {
             let Some(patches) = self.extra.remove(entity) else { continue };
             let node = ast.ast_for(*entity).ok_or("entity missing from the document")?;
@@ -109,6 +121,18 @@ impl Writer {
         let path = self.assets.join(file);
         std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
         std::fs::write(&path, text).map_err(|error| format!("{}: {error}", path.display()))
+    }
+}
+
+/// Where a patch goes in its node: the name, the components by type path, the children.
+fn place(patch: Option<&BsnPatch>) -> (u8, String) {
+    match patch {
+        Some(BsnPatch::Name(_)) => (0, String::new()),
+        Some(BsnPatch::Base(_)) => (1, String::new()),
+        Some(BsnPatch::Type(path) | BsnPatch::Template(path, _)) => (2, path.clone()),
+        Some(BsnPatch::Struct(data)) => (2, data.type_path.clone()),
+        Some(BsnPatch::TupleStruct(data)) => (2, data.type_path.clone()),
+        Some(BsnPatch::Children(_)) | None => (3, String::new()),
     }
 }
 

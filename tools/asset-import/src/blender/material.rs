@@ -1,6 +1,7 @@
 //! glTF materials -> `StandardMaterial` files (`materials/<name>.bsn`) and their textures
 //! (`textures/<image name>.<png|jpg>`); a material with a shader component from Skein
 //! (`shader::<stem>`) -> an `eng_material::ShaderMaterial` file (`shader_material.rs`); a material
+//! made of shader nodes the add-on wrote out (`eng_nodes`) -> a generated shader (`nodes`); a material
 //! whose extras name a file (`bsn_material`, the game's own material types) is referenced by
 //! that path, untouched.
 //!
@@ -21,12 +22,19 @@ use crate::unity::writer::Writer;
 
 #[derive(Default)]
 pub struct Materials {
+    /// The game's folder: a material made of nodes names its images from there.
+    pub base: std::path::PathBuf,
     converted: HashMap<Option<usize>, MaterialRef>,
     images: HashMap<usize, String>,
     pub notes: Vec<String>,
 }
 
 impl Materials {
+    /// `base`: the game's folder.
+    pub fn new(base: &Path) -> Self {
+        Self { base: base.to_path_buf(), ..Default::default() }
+    }
+
     pub fn get(&mut self, material: gltf::Material, blob: &[u8], writer: &mut Writer, assets: &Path, types: &Types) -> Result<MaterialRef, String> {
         if let Some(found) = self.converted.get(&material.index()) {
             return Ok(found.clone());
@@ -46,6 +54,9 @@ impl Materials {
             return Ok(MaterialRef::Custom(super::shader_material::MATERIAL.into(), file));
         }
         let extras: Option<Value> = material.extras().as_ref().and_then(|raw| serde_json::from_str(raw.get()).ok());
+        if let Some(nodes) = extras.as_ref().and_then(|e| e.get(super::nodes::EXTRA)).and_then(Value::as_str) {
+            return super::nodes::convert(&name, nodes, writer, assets, &self.base).map_err(|error| format!("material {name:?}: {error}"));
+        }
         if let Some(path) = extras.as_ref().and_then(|e| e.get("bsn_material")).and_then(Value::as_str) {
             let header = std::fs::read_to_string(assets.join(path)).map_err(|error| format!("material {name:?}: {path}: {error}"))?;
             let type_path = header.lines().next().and_then(|l| l.strip_prefix("// jackdaw asset ")).ok_or(format!("{path}: no `// jackdaw asset` line"))?;

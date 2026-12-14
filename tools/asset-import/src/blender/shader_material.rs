@@ -2,7 +2,7 @@
 //! for the project's material shaders) -> an `eng_material::ShaderMaterial` file in the form the
 //! game's material files have: the shader file (from the type's `"shader"`), the pipeline state
 //! where not the default, the parameters by name (alphabetical, each list on one line) and the
-//! texture slots.
+//! texture slots. A material made of Blender's nodes (`nodes`) is written in the same form.
 
 use serde_json::{Map, Value};
 
@@ -10,41 +10,57 @@ pub const MATERIAL: &str = "eng_material::ShaderMaterial";
 const SLOTS: [&str; 4] = ["texture0", "texture1", "texture2", "texture3"];
 const STATE: [&str; 4] = ["blend", "cull", "depth_write", "order"];
 
+/// The pipeline state of a material file.
+pub struct State<'a> {
+    pub blend: &'a str,
+    pub cull: &'a str,
+    pub depth_write: bool,
+    pub order: f64,
+}
+
 /// The file's text for material `name`; `schema` is the shader type's entry in `types.json`.
 pub fn write(name: &str, schema: &Map<String, Value>, value: &Value) -> Result<String, String> {
     let shader = schema.get("shader").and_then(Value::as_str).ok_or("a shader type without its file (fetch the registry again)")?;
     let value = value.as_object().ok_or("expected the shader's fields")?;
+    let word = |key: &str, default: &'static str| value.get(key).and_then(Value::as_str).unwrap_or(default).to_owned();
+    let (blend, cull) = (word("blend", "Opaque"), word("cull", "Back"));
+    let state = State { blend: &blend, cull: &cull, depth_write: value.get("depth_write").and_then(Value::as_bool) != Some(false), order: value.get("order").and_then(Value::as_f64).unwrap_or(0.0) };
+    let mut params: Vec<(String, Vec<f64>)> = value
+        .iter()
+        .filter(|(key, _)| !STATE.contains(&key.as_str()) && !SLOTS.contains(&key.as_str()))
+        .map(|(key, item)| Ok((key.clone(), numbers(key, item)?)))
+        .collect::<Result<_, String>>()?;
+    params.sort_by(|a, b| a.0.cmp(&b.0));
+    let textures: Vec<(usize, &str)> = SLOTS.iter().enumerate().filter_map(|(slot, key)| Some((slot, value.get(*key)?.as_str().filter(|path| !path.is_empty())?))).collect();
+    Ok(text(name, shader, &state, &params, &textures))
+}
+
+/// A material file: the shader, the state where not the default, the parameters by name (in
+/// the order given, each list on one line, as the f32 the shader reads) and the texture slots.
+pub fn text(name: &str, shader: &str, state: &State, params: &[(String, Vec<f64>)], textures: &[(usize, &str)]) -> String {
     let mut out = format!("// jackdaw asset {MATERIAL}\n#{}\n{MATERIAL} {{\n    shader: {shader:?},\n", node_name(name));
-    for (key, default) in [("blend", "Opaque"), ("cull", "Back")] {
-        if let Some(variant) = value.get(key).and_then(Value::as_str).filter(|v| *v != default) {
+    for (key, variant, default) in [("blend", state.blend, "Opaque"), ("cull", state.cull, "Back")] {
+        if variant != default {
             out += &format!("    {key}: {variant},\n");
         }
     }
-    if value.get("depth_write").and_then(Value::as_bool) == Some(false) {
+    if !state.depth_write {
         out += "    depth_write: false,\n";
     }
-    if let Some(order) = value.get("order").and_then(Value::as_f64).filter(|o| *o != 0.0) {
-        out += &format!("    order: {:?},\n", order as f32 as f64);
+    if state.order != 0.0 {
+        out += &format!("    order: {:?},\n", state.order as f32 as f64);
     }
-    let mut params: Vec<(&String, Vec<f64>)> = value
-        .iter()
-        .filter(|(key, _)| !STATE.contains(&key.as_str()) && !SLOTS.contains(&key.as_str()))
-        .map(|(key, item)| Ok((key, numbers(key, item)?)))
-        .collect::<Result<_, String>>()?;
-    params.sort_by(|a, b| a.0.cmp(b.0));
     out += "    params: map[\n";
     for (key, list) in params {
-        let list: Vec<String> = list.iter().map(|v| format!("{v:?}")).collect();
+        let list: Vec<String> = list.iter().map(|v| format!("{:?}", *v as f32 as f64)).collect();
         out += &format!("        ({key:?}, [{}]),\n", list.join(", "));
     }
     out += "    ],\n";
-    for slot in SLOTS {
-        if let Some(path) = value.get(slot).and_then(Value::as_str).filter(|p| !p.is_empty()) {
-            out += &format!("    {slot}: {path:?},\n");
-        }
+    for (slot, path) in textures {
+        out += &format!("    texture{slot}: {path:?},\n");
     }
     out += "}\n";
-    Ok(out)
+    out
 }
 
 /// A node name as Jackdaw writes it: bare when an identifier, quoted otherwise.

@@ -105,8 +105,8 @@ fn draw(job: &mut Job, entity: Entity, name: &str, mesh: &gltf::Mesh) -> Result<
     Ok(())
 }
 
-/// glTF punctual lights: candela -> lumens for point and spot lights, lux for directional (as
-/// Blender's export writes them, Bevy's lumens are Blender's watts x 683); colour as sRGB;
+/// glTF punctual lights: candela -> lumens for point and spot lights, lux for directional (the
+/// engine's export writes watts / 4pi as candela, so the lumens are Blender's watts); colour as sRGB;
 /// shadows from the light's Shadow box in Blender (`bsn_shadows`; glTF has none).
 fn light_on(job: &mut Job, entity: Entity, light: &gltf::khr_lights_punctual::Light, shadows: bool) {
     let [r, g, b] = light.color();
