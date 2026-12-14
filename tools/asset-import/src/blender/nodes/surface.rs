@@ -13,8 +13,8 @@
 use super::emit::{Gen, Res, Stage, Ty};
 use super::graph::Graph;
 
-/// The first line of every generated shader: what lists the project's shaders skips those.
-pub const MARK: &str = "// eng: generated from Blender nodes";
+// The first line of every generated shader: what lists the project's shaders skips those.
+use eng_contract::GENERATED_SHADER as MARK;
 
 /// A surface that adds nothing of its own.
 const BLACK: &str = "vec3<f32>(0.0)";
@@ -113,7 +113,7 @@ pub fn build(graph: &Graph, make: &mut Gen) -> Res<Built> {
     let last = &graph.surface.0;
     let end = make.node(last)?;
     // A billboard block right before the output: its inputs are the vertices' business.
-    let (from, billboard) = if end.kind == "GROUP" && end.text("group") == "Engine Billboard" {
+    let (from, billboard) = if end.kind == "GROUP" && end.text("group") == eng_contract::BLOCK_BILLBOARD {
         let from = end.inputs.get("Shader").and_then(|input| input.from.clone()).ok_or_else(|| make.bad(last, "has no surface plugged in"))?.0;
         let turned = make.in_vertex(|make| Ok((make.want(last, "Offset", Ty::F)?, make.want(last, "Size", Ty::F)?)))?;
         (from, Some(turned))

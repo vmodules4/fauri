@@ -4,19 +4,22 @@
 //! patches (the import list spells them), as are handles of the game's material types.
 
 use std::any::TypeId;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use bevy::asset::{AssetPlugin, UntypedAssetId};
 use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 use jackdaw_bsn::{BsnPatch, BsnTupleStructData, BsnValue, BsnWriterConfig, CatalogAssetRef, SceneBsnAst, append_world_to_ast, emit_scene};
 
+use crate::outputs::Outputs;
+
 pub struct Writer {
     app: App,
-    assets: PathBuf,
     material_files: HashMap<UntypedAssetId, String>,
     /// Patches added to an entity's node after reflection.
     extra: HashMap<Entity, Vec<BsnPatch>>,
+    /// Every file written: which ones, and none over another source's.
+    pub outputs: Outputs,
 }
 
 impl Writer {
@@ -39,7 +42,7 @@ impl Writer {
             .register_type::<bevy::light::NotShadowCaster>()
             .register_type::<bevy::light::NotShadowReceiver>();
         eng_scene::data::register(&mut app);
-        Self { app, assets: assets.to_path_buf(), material_files: HashMap::new(), extra: HashMap::new() }
+        Self { app, material_files: HashMap::new(), extra: HashMap::new(), outputs: Outputs::new(assets) }
     }
 
     pub fn world(&mut self) -> &mut World {
@@ -117,10 +120,9 @@ impl Writer {
         Ok(())
     }
 
-    pub fn write(&self, file: &str, text: &str) -> Result<(), String> {
-        let path = self.assets.join(file);
-        std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
-        std::fs::write(&path, text).map_err(|error| format!("{}: {error}", path.display()))
+    /// Writes a text file below the assets folder (`crate::outputs`).
+    pub fn write(&mut self, file: &str, text: &str) -> Result<(), String> {
+        self.outputs.bytes(file, text.as_bytes())
     }
 }
 

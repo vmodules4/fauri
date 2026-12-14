@@ -2,6 +2,8 @@
 //! expression its output is. See `emit` for how values are written and `ops` for the
 //! operations of Math, Vector Math and Mix.
 
+use eng_contract::{BLOCK_BILLBOARD, BLOCK_SCENE_HEIGHT, BLOCK_TIME};
+
 use super::emit::{Gen, Res, Stage, Ty, Val};
 use super::graph::{Node, number, numbers, vector};
 use super::ops;
@@ -196,8 +198,8 @@ impl<'a> Gen<'a> {
     /// One of the engine's blocks: a node group of a known name.
     fn block(&mut self, name: &str, node: &Node) -> Res<Val> {
         Ok(match node.text("group") {
-            "Engine Time" => Val { code: "eng::time()".to_owned(), ty: Ty::F, color: false },
-            "Engine Scene Height" => {
+            BLOCK_TIME => Val { code: "eng::time()".to_owned(), ty: Ty::F, color: false },
+            BLOCK_SCENE_HEIGHT => {
                 self.here(name, "the scene behind the surface")?;
                 let floor = self.want(name, "Floor", Ty::F)?;
                 (self.needs.camera_y, self.needs.view) = (true, true);
@@ -215,7 +217,7 @@ impl<'a> Gen<'a> {
                 }
                 Val { code: height, ty: Ty::F, color: false }
             }
-            "Engine Billboard" => return Err(self.bad(name, "turns a surface to the camera: it goes last, right before the Material Output")),
+            BLOCK_BILLBOARD => return Err(self.bad(name, "turns a surface to the camera: it goes last, right before the Material Output")),
             other => return Err(self.bad(name, format_args!("is the node group {other:?}: groups are not supported, ungroup it (Ctrl+Alt+G)"))),
         })
     }

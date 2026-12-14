@@ -3054,6 +3054,7 @@ name = "eng-asset-import"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "eng-contract",
  "eng-graphics-native",
  "eng-scene",
  "gltf",
@@ -3098,6 +3099,10 @@ dependencies = [
  "eng-assets-core",
  "eng-content-packs",
 ]
+
+[[package]]
+name = "eng-contract"
+version = "0.1.0"
 
 [[package]]
 name = "eng-graphics-core"

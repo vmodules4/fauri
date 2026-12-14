@@ -15,7 +15,9 @@
 //! `.glb` files exported from Blender (`blender/`, sources relative to the list's folder) ->
 //! Jackdaw scenes (`--only <source>`: that file alone, as Blender's save asks; `--list`: only
 //! print the section's jobs, a line each: source, a tab, target). The Unity run
-//! leaves the targets of that section alone.
+//! leaves the targets of that section alone. Each file a source makes is printed as
+//! `MADE <file>`; `--others <file>` lists the files other sources make (`<file>\t<source>` a
+//! line), which this source must not make differently (`outputs.rs`).
 //!
 //! Coordinate conversion: Unity is left-handed (+Z into the screen), Bevy / glTF are
 //! right-handed (+Z out of the screen). Unity imports FBX geometry by negating X; mapping a
@@ -30,29 +32,33 @@ mod config_blender;
 mod config_unity;
 mod glb;
 mod model;
+mod outputs;
 mod skin;
 mod skin_glb;
 mod sky;
 mod unity;
+
+const BLENDER_USAGE: &str = "asset-import --blender <import.ron> <assets dir> [--only <source> [--others <file>] | --list]";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if let [flag, list, assets, rest @ ..] = args.as_slice()
         && flag == "--blender"
     {
-        let only = match rest {
-            [] => None,
-            [key, source] if key == "--only" => Some(source.as_str()),
+        let (only, others) = match rest {
+            [] => (None, None),
+            [key, source] if key == "--only" => (Some(source.as_str()), None),
+            [key, source, others_key, others] if key == "--only" && others_key == "--others" => (Some(source.as_str()), Some(Path::new(others))),
             [key] if key == "--list" => return list_blender(list),
             _ => {
-                eprintln!("usage: asset-import --blender <import.ron> <assets dir> [--only <source> | --list]");
+                eprintln!("usage: {BLENDER_USAGE}");
                 exit(2);
             }
         };
-        return from_blender(list, Path::new(assets), only);
+        return from_blender(list, Path::new(assets), only, others);
     }
     let [list, unity, assets] = args.as_slice() else {
-        eprintln!("usage: asset-import <import.ron> <unity project root> <assets dir>\n       asset-import --blender <import.ron> <assets dir> [--only <source> | --list]");
+        eprintln!("usage: asset-import <import.ron> <unity project root> <assets dir>\n       {BLENDER_USAGE}");
         exit(2);
     };
     let import = read_list(list);
@@ -140,10 +146,10 @@ fn list_blender(list: &str) {
     }
 }
 
-fn from_blender(list: &str, assets: &Path, only: Option<&str>) {
+fn from_blender(list: &str, assets: &Path, only: Option<&str>, others: Option<&Path>) {
     let import = read_list(list);
     let section = import.blender.clone().unwrap_or_default();
-    match blender::run(&section, base_of(list), assets, &import.generator, only) {
+    match blender::run(&section, base_of(list), assets, &import.generator, only, others) {
         Ok(report) => {
             for line in &report.notes {
                 println!("note     {line}");

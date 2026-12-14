@@ -84,11 +84,13 @@ impl Materials {
             standard.cull_mode = None;
         }
         if let Some(info) = pbr.base_color_texture() {
-            standard.base_color_texture = Some(writer.load(&self.image(&info.texture(), blob, assets, &name)?));
+            let file = self.image(&info.texture(), blob, writer, &name)?;
+            standard.base_color_texture = Some(writer.load(&file));
             self.transform_note(&name, info.texture_transform().is_some());
         }
         if let Some(info) = material.emissive_texture() {
-            standard.emissive_texture = Some(writer.load(&self.image(&info.texture(), blob, assets, &name)?));
+            let file = self.image(&info.texture(), blob, writer, &name)?;
+            standard.emissive_texture = Some(writer.load(&file));
         }
         for (present, what) in [
             (material.normal_texture().is_some(), "normal map"),
@@ -129,8 +131,8 @@ impl Materials {
         }
     }
 
-    /// The texture's image written under `textures/` (unless the same bytes are there already).
-    fn image(&mut self, texture: &gltf::Texture, blob: &[u8], assets: &Path, material: &str) -> Result<String, String> {
+    /// The texture's image written under `textures/` (`crate::outputs`).
+    fn image(&mut self, texture: &gltf::Texture, blob: &[u8], writer: &mut Writer, material: &str) -> Result<String, String> {
         let image = texture.source();
         if let Some(path) = self.images.get(&image.index()) {
             return Ok(path.clone());
@@ -141,12 +143,7 @@ impl Materials {
         let extension = if mime_type == "image/jpeg" { "jpg" } else { "png" };
         let stem = image.name().map(str::to_owned).unwrap_or_else(|| format!("{material}_{}", image.index()));
         let file = format!("textures/{}.{extension}", stem.replace(['/', '\\'], "_"));
-        let bytes = &blob[view.offset()..view.offset() + view.length()];
-        let path = assets.join(&file);
-        if std::fs::read(&path).ok().as_deref() != Some(bytes) {
-            std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
-            std::fs::write(&path, bytes).map_err(|error| format!("{}: {error}", path.display()))?;
-        }
+        writer.outputs.bytes(&file, &blob[view.offset()..view.offset() + view.length()]).map_err(|error| format!("material {material:?}: {error}"))?;
         self.images.insert(image.index(), file.clone());
         Ok(file)
     }

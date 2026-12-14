@@ -9,6 +9,7 @@ use std::path::Path;
 
 use crate::glb::{MeshBuilder, Vertex};
 use crate::model::sanitize;
+use crate::outputs::Outputs;
 
 /// A primitive written to disk: the path a `Mesh3d` names, and its glTF material.
 #[derive(Clone)]
@@ -28,7 +29,7 @@ impl Meshes {
     }
 
     /// The parts of `mesh`, written on first use (a mesh shared by several objects once).
-    pub fn parts(&mut self, mesh: &gltf::Mesh, blob: &[u8], assets: &Path) -> Result<Vec<Part>, String> {
+    pub fn parts(&mut self, mesh: &gltf::Mesh, blob: &[u8], assets: &Path, outputs: &mut Outputs) -> Result<Vec<Part>, String> {
         if let Some(parts) = self.written.get(&mesh.index()) {
             return Ok(parts.clone());
         }
@@ -39,11 +40,7 @@ impl Meshes {
         for (index, primitive) in mesh.primitives().enumerate() {
             let builder = triangles(&primitive, blob).map_err(|error| format!("mesh {name:?}: {error}"))?;
             let file = own.get(index).cloned().unwrap_or_else(|| format!("models/{name}/{name}_{index}.glb"));
-            let path = assets.join(&file);
-            if !same(&path, &builder) {
-                std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
-                std::fs::write(&path, builder.to_glb(&self.generator)).map_err(|error| format!("{}: {error}", path.display()))?;
-            }
+            outputs.output(&file, same(&assets.join(&file), &builder), || builder.to_glb(&self.generator)).map_err(|error| format!("mesh {name:?}: {error}"))?;
             parts.push(Part { path: format!("{file}#Mesh0/Primitive0"), material: primitive.material().index() });
         }
         self.written.insert(mesh.index(), parts.clone());

@@ -1,0 +1,52 @@
+//! The names that more than one program spells: the converter (`asset-import`), the editor and
+//! the hub (`editor/`), and Blender's add-on (`editor/blender/engine_export`, Python). Each is
+//! written here once; the add-on gets them as `contract.py`, written from [`python`] and kept in
+//! step by a test of the editor's session (`eng-session`). Changing a name here changes it for
+//! every program at once - the `.blend` files and assets already made keep the old one, so a
+//! name that is in files is changed only with a way to read the old.
+
+/// The version of what the project's session and its clients say to each other (`hello`): a
+/// client of another version is refused, with a reason, instead of misunderstood.
+pub const SESSION_VERSION: u32 = 2;
+
+/// The material's custom property (glTF extras) holding its shader nodes, written by the
+/// add-on (`nodes.py`) for the converter.
+pub const NODES_KEY: &str = "eng_nodes";
+
+/// The first line of a shader generated from Blender's nodes: the editor's list of the
+/// project's shaders leaves those out.
+pub const GENERATED_SHADER: &str = "// eng: generated from Blender nodes";
+
+/// Where generated shaders go, below the assets folder.
+pub const NODE_SHADERS: &str = "shaders/nodes";
+
+/// Node groups that stand for what the engine has and Blender has not (`blocks.py` makes
+/// them, the converter reads them by name).
+pub const BLOCK_TIME: &str = "Engine Time";
+pub const BLOCK_BILLBOARD: &str = "Engine Billboard";
+pub const BLOCK_SCENE_HEIGHT: &str = "Engine Scene Height";
+
+/// Blender shows the engine's time as the frame over this many frames a second.
+pub const FRAMES_PER_SECOND: u32 = 24;
+
+/// The game's library of shader looks, below the game's folder, and the prefix of a look's
+/// node group (`shader::ground_fog`): the shader's component type.
+pub const LOOKS_LIBRARY: &str = "art/looks.blend";
+pub const SHADER_PREFIX: &str = "shader::";
+
+/// The text of `contract.py`.
+pub fn python() -> String {
+    let text = |name: &str, value: &str| format!("{name} = {value:?}\n");
+    let mut out = String::from("# Written from engine/crates/eng-contract (the names the engine, the editor and this add-on\n# agree on); do not edit: change them there, and `ENG_BLESS=1 cargo test -p eng-session contract`\n# writes this file again.\n\n");
+    out += &format!("SESSION_VERSION = {SESSION_VERSION}\n");
+    out += &text("NODES_KEY", NODES_KEY);
+    out += &text("GENERATED_SHADER", GENERATED_SHADER);
+    out += &text("NODE_SHADERS", NODE_SHADERS);
+    out += &text("BLOCK_TIME", BLOCK_TIME);
+    out += &text("BLOCK_BILLBOARD", BLOCK_BILLBOARD);
+    out += &text("BLOCK_SCENE_HEIGHT", BLOCK_SCENE_HEIGHT);
+    out += &format!("FRAMES_PER_SECOND = {FRAMES_PER_SECOND}\n");
+    out += &text("LOOKS_LIBRARY", LOOKS_LIBRARY);
+    out += &text("SHADER_PREFIX", SHADER_PREFIX);
+    out
+}

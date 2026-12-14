@@ -79,7 +79,7 @@ pub fn spawn(job: &mut Job, node: gltf::Node, parent: Option<Entity>) -> Result<
 }
 
 fn draw(job: &mut Job, entity: Entity, name: &str, mesh: &gltf::Mesh) -> Result<(), String> {
-    let parts = job.meshes.parts(mesh, &job.blob, &job.assets)?;
+    let parts = job.meshes.parts(mesh, &job.blob, &job.assets, &mut job.writer.outputs)?;
     for (index, part) in parts.iter().enumerate() {
         let material = match part.material {
             Some(i) => job.document.materials().nth(i).ok_or("material index out of range")?,

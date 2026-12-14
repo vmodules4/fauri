@@ -8,6 +8,7 @@ members = [
     "crates/eng-codec",
     "crates/eng-content-packs",
     "crates/eng-content-store",
+    "crates/eng-contract",
     "crates/eng-graphics-core",
     "crates/eng-graphics-edges",
     "crates/eng-graphics-fx",
@@ -45,6 +46,7 @@ default-members = [
     "crates/eng-codec",
     "crates/eng-content-packs",
     "crates/eng-content-store",
+    "crates/eng-contract",
     "crates/eng-graphics-core",
     "crates/eng-graphics-edges",
     "crates/eng-graphics-fx",
@@ -77,6 +79,7 @@ edition = "2024"
 [workspace.dependencies]
 eng-app-screens = { path = "crates/eng-app-screens" }
 eng-assets-core = { path = "crates/eng-assets-core" }
+eng-contract = { path = "crates/eng-contract" }
 eng-codec = { path = "crates/eng-codec" }
 eng-content-packs = { path = "crates/eng-content-packs" }
 eng-content-store = { path = "crates/eng-content-store" }

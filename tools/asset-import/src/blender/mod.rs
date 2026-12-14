@@ -35,8 +35,8 @@ pub struct Job<'a> {
 }
 
 /// Runs the `blender` section, or only the job of source `only`; sources are relative to `base`
-/// (the import list's folder).
-pub fn run(config: &BlenderImport, base: &Path, assets: &Path, generator: &str, only: Option<&str>) -> Result<Report, String> {
+/// (the import list's folder). `others`: the files other sources make (`crate::outputs`).
+pub fn run(config: &BlenderImport, base: &Path, assets: &Path, generator: &str, only: Option<&str>, others: Option<&Path>) -> Result<Report, String> {
     let mut report = Report::default();
     let same = |job: &&BlenderJob| only.is_none_or(|source| Path::new(source) == Path::new(&job.source));
     let all = config.jobs(base);
@@ -45,7 +45,7 @@ pub fn run(config: &BlenderImport, base: &Path, assets: &Path, generator: &str, 
         return Err(format!("{source} is not in the list's `blender` section"));
     }
     for job in jobs {
-        let one = convert(job, base, assets, generator).map_err(|error| format!("{}: {error}", job.source))?;
+        let one = convert(job, base, assets, generator, others).map_err(|error| format!("{}: {error}", job.source))?;
         report.scenes += 1;
         report.entities += one.entities;
         report.materials += one.materials;
@@ -55,7 +55,7 @@ pub fn run(config: &BlenderImport, base: &Path, assets: &Path, generator: &str, 
     Ok(report)
 }
 
-fn convert(job: &BlenderJob, base: &Path, assets: &Path, generator: &str) -> Result<Report, String> {
+fn convert(job: &BlenderJob, base: &Path, assets: &Path, generator: &str, others: Option<&Path>) -> Result<Report, String> {
     let source = base.join(&job.source);
     let bytes = std::fs::read(&source).map_err(|error| error.to_string())?;
     let gltf = gltf::Gltf::from_slice(&bytes).map_err(|error| error.to_string())?;
@@ -71,6 +71,9 @@ fn convert(job: &BlenderJob, base: &Path, assets: &Path, generator: &str) -> Res
         materials: material::Materials::new(base),
         report: Report::default(),
     };
+    if let Some(others) = others {
+        work.writer.outputs.others_from(others)?;
+    }
     let nodes: Vec<gltf::Node> = scene.nodes().collect();
     if job.prefab && nodes.len() != 1 {
         return Err(format!("a prefab has one root, this has {}", nodes.len()));
@@ -87,6 +90,9 @@ fn convert(job: &BlenderJob, base: &Path, assets: &Path, generator: &str) -> Res
         }
     }
     work.writer.scene(&job.target, &roots)?;
+    for file in work.writer.outputs.made() {
+        println!("MADE {file}");
+    }
     work.report.notes.append(&mut work.materials.notes);
     Ok(work.report)
 }

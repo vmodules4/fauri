@@ -27,9 +27,9 @@ use crate::unity::import::MaterialRef;
 use crate::unity::writer::Writer;
 
 /// The key of a material's extras that holds its nodes.
-pub const EXTRA: &str = "eng_nodes";
-/// Where the generated shaders go, below the assets folder.
-const FOLDER: &str = "shaders/nodes";
+pub use eng_contract::NODES_KEY as EXTRA;
+// Where the generated shaders go, below the assets folder.
+use eng_contract::NODE_SHADERS as FOLDER;
 
 /// What a graph becomes: the shader's text, the material's state, its parameters by name and
 /// its image files by slot.
@@ -61,7 +61,7 @@ pub fn convert(name: &str, json: &str, writer: &mut Writer, assets: &Path, base:
     let made = generate(json)?;
     let shader = format!("{FOLDER}/{:016x}.wgsl", hash(&made.shader));
     writer.write(&shader, &made.shader)?;
-    let textures = made.images.iter().map(|file| image(&base.join(file), assets)).collect::<Result<Vec<_>, _>>()?;
+    let textures = made.images.iter().map(|file| image(&base.join(file), assets, writer)).collect::<Result<Vec<_>, _>>()?;
     let state = super::shader_material::State {
         blend: match made.blend {
             surface::Blend::Opaque => "Opaque",
@@ -80,7 +80,7 @@ pub fn convert(name: &str, json: &str, writer: &mut Writer, assets: &Path, base:
 
 /// The image as a path below the assets folder: its own when it lies there, else a copy of it
 /// under `textures/`.
-fn image(path: &Path, assets: &Path) -> Result<String, String> {
+fn image(path: &Path, assets: &Path, writer: &mut Writer) -> Result<String, String> {
     let file = path.display();
     let below = |root: &Path, path: &Path| path.strip_prefix(root).ok().map(|rest| rest.to_string_lossy().replace('\\', "/"));
     if let Some(found) = below(assets, path).or_else(|| below(&assets.canonicalize().ok()?, &path.canonicalize().ok()?)) {
@@ -89,11 +89,7 @@ fn image(path: &Path, assets: &Path) -> Result<String, String> {
     let bytes = std::fs::read(path).map_err(|error| format!("image {file}: {error}"))?;
     let name = path.file_name().ok_or_else(|| format!("image {file}: not a file"))?.to_string_lossy();
     let target = format!("textures/{name}");
-    let full = assets.join(&target);
-    if std::fs::read(&full).ok().as_deref() != Some(bytes.as_slice()) {
-        std::fs::create_dir_all(full.parent().expect("below the assets")).map_err(|error| error.to_string())?;
-        std::fs::write(&full, &bytes).map_err(|error| format!("{}: {error}", full.display()))?;
-    }
+    writer.outputs.bytes(&target, &bytes)?;
     Ok(target)
 }
 

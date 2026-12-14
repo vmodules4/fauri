@@ -140,7 +140,7 @@ impl<'a> Gen<'a> {
         let graph = self.graph;
         let steady = graph.nodes.get(name).is_some_and(|node| match node.kind.as_str() {
             "VALUE" | "RGB" | "OBJECT_INFO" => true,
-            "GROUP" => node.text("group") == "Engine Time",
+            "GROUP" => node.text("group") == eng_contract::BLOCK_TIME,
             kind if COMPUTED.contains(&kind) => node.inputs.values().all(|input| input.from.as_ref().is_none_or(|(from, _)| self.is_steady(from))),
             _ => false,
         });
