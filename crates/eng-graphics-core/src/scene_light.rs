@@ -51,9 +51,11 @@ fn apply_lighting(mut commands: Commands, server: Res<AssetServer>, depth: Res<S
             if depth.0 {
                 camera.insert(DepthPrepass);
             }
-            if let Some(sky) = &sky {
-                camera.insert(Skybox { image: Some(sky.clone()), brightness: lighting.sky_brightness, ..default() });
-            }
+            match &sky {
+                Some(sky) => camera.insert(Skybox { image: Some(sky.clone()), brightness: lighting.sky_brightness, ..default() }),
+                // The sky of the scene shown before is not this one's.
+                None => camera.remove::<Skybox>(),
+            };
         }
         if let Some(sky) = sky {
             commands.insert_resource(Sky(sky));

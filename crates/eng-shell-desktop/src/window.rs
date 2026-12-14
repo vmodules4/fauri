@@ -21,7 +21,7 @@ const OFF_SCREEN: IVec2 = IVec2::new(-20_000, -20_000);
 /// global volume is 0 (Bevy applies it to every sound it starts). `watch`: changed asset files
 /// are loaded again (`ShellArgs::watch_assets`).
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn plugins(title: String, size: (u32, u32), vsync: bool, assets: String, native: bool, background: bool, mute: bool, watch: bool) -> PluginGroupBuilder {
+pub(crate) fn plugins(title: String, size: (u32, u32), vsync: bool, assets: String, native: bool, background: bool, mute: bool, watch: bool, at: Option<(i32, i32)>) -> PluginGroupBuilder {
     editor_link(
         DefaultPlugins
             .set(WindowPlugin {
@@ -31,7 +31,11 @@ pub(crate) fn plugins(title: String, size: (u32, u32), vsync: bool, assets: Stri
                     present_mode: if vsync { PresentMode::AutoVsync } else { PresentMode::AutoNoVsync },
                     focused: !background,
                     skip_taskbar: background,
-                    position: if background { WindowPosition::At(OFF_SCREEN) } else { WindowPosition::Automatic },
+                    position: match (background, at) {
+                        (true, _) => WindowPosition::At(OFF_SCREEN),
+                        (false, Some((x, y))) => WindowPosition::At(IVec2::new(x, y)),
+                        (false, None) => WindowPosition::Automatic,
+                    },
                     window_level: if background { WindowLevel::AlwaysOnBottom } else { WindowLevel::Normal },
                     ..default()
                 }),

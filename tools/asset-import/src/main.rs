@@ -93,7 +93,7 @@ fn main() {
 
     let mut failed = false;
     if let Some(section) = &import.unity {
-        match unity::project::Project::open(unity).and_then(|project| unity::import::run(section, &project, assets, &import.generator, &blender_targets(&import))) {
+        match unity::project::Project::open(unity).and_then(|project| unity::import::run(section, &project, assets, &import.generator, &blender_targets(&import, list))) {
             Ok((report, lines)) => {
                 manifest.push_str(&lines);
                 print_report(&report, assets);
@@ -123,25 +123,27 @@ fn read_list(list: &str) -> config::Import {
     })
 }
 
-fn blender_targets(import: &config::Import) -> Vec<String> {
-    import.blender.iter().flat_map(|section| section.scenes.iter().map(|job| job.target.clone())).collect()
+/// The list's folder: the sources of the `blender` section are relative to it.
+fn base_of(list: &str) -> &Path {
+    Path::new(list).parent().filter(|folder| !folder.as_os_str().is_empty()).unwrap_or(Path::new("."))
 }
 
-/// The `blender` section's jobs, a line each: source, a tab, target.
+fn blender_targets(import: &config::Import, list: &str) -> Vec<String> {
+    import.blender.clone().unwrap_or_default().jobs(base_of(list)).into_iter().map(|job| job.target).collect()
+}
+
+/// The `blender` section's jobs (the named ones and the ones found in its folders), a line
+/// each: source, a tab, target.
 fn list_blender(list: &str) {
-    for job in read_list(list).blender.iter().flat_map(|section| &section.scenes) {
+    for job in read_list(list).blender.unwrap_or_default().jobs(base_of(list)) {
         println!("{}\t{}", job.source, job.target);
     }
 }
 
 fn from_blender(list: &str, assets: &Path, only: Option<&str>) {
     let import = read_list(list);
-    let Some(section) = &import.blender else {
-        eprintln!("{list} has no `blender` section");
-        exit(1);
-    };
-    let base = Path::new(list).parent().unwrap_or(Path::new("."));
-    match blender::run(section, base, assets, &import.generator, only) {
+    let section = import.blender.clone().unwrap_or_default();
+    match blender::run(&section, base_of(list), assets, &import.generator, only) {
         Ok(report) => {
             for line in &report.notes {
                 println!("note     {line}");

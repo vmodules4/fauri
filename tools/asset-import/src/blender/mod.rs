@@ -37,7 +37,8 @@ pub struct Job<'a> {
 pub fn run(config: &BlenderImport, base: &Path, assets: &Path, generator: &str, only: Option<&str>) -> Result<Report, String> {
     let mut report = Report::default();
     let same = |job: &&BlenderJob| only.is_none_or(|source| Path::new(source) == Path::new(&job.source));
-    let jobs: Vec<&BlenderJob> = config.scenes.iter().filter(same).collect();
+    let all = config.jobs(base);
+    let jobs: Vec<&BlenderJob> = all.iter().filter(same).collect();
     if let (Some(source), true) = (only, jobs.is_empty()) {
         return Err(format!("{source} is not in the list's `blender` section"));
     }

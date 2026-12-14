@@ -20,6 +20,7 @@
 //!
 //! The shell's own arguments (see [`ShellArgs`]):
 //!   --windowed <w>x<h>                         window size
+//!   --window-at <x>,<y>                        the window's top left corner on the screen
 //!   --background                               window off the screen, no focus, no taskbar
 //!                                              button: an unattended run does not get in the way
 //!   --mute                                     every sound at volume 0 (unattended runs)
@@ -80,7 +81,7 @@ impl DesktopShell {
         if args.native && !native {
             warn!("--native: no Vulkan on this device, Bevy's renderer draws");
         }
-        app.add_plugins(window::plugins(self.title.clone(), size, vsync, args.asset_dir.clone().unwrap_or_else(|| window::asset_dir(self.dev_assets)), native, args.background, args.mute, args.watch_assets));
+        app.add_plugins(window::plugins(self.title.clone(), size, vsync, args.asset_dir.clone().unwrap_or_else(|| window::asset_dir(self.dev_assets)), native, args.background, args.mute, args.watch_assets, args.position));
         if native {
             // It blits the textures' mip chains on upload: none built on the CPU.
             app.add_plugins(native::plugin(&self.title)).insert_resource(eng_graphics_core::CpuMipChains(false));

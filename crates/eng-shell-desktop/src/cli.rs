@@ -11,6 +11,9 @@ pub struct ShellArgs {
     pub perf: bool,
     /// `--windowed <w>x<h>`.
     pub size: Option<(u32, u32)>,
+    /// `--window-at <x>,<y>`: the window's top left corner on the screen, in pixels (a hub that
+    /// puts an editor beside another program's window).
+    pub position: Option<(i32, i32)>,
     /// `--native`: the native Vulkan renderer instead of Bevy's, where the device has Vulkan.
     pub native: bool,
     /// `--no-vsync`: frames as fast as they go (also where no environment variable can be set,
@@ -52,6 +55,11 @@ impl ShellArgs {
                     let (w, h) = text.split_once('x').expect("--windowed expects WxH");
                     shell.size = Some((w.parse().expect("width"), h.parse().expect("height")));
                 }
+                "--window-at" => {
+                    let text = value();
+                    let (x, y) = text.split_once(',').expect("--window-at expects x,y");
+                    shell.position = Some((x.trim().parse().expect("x"), y.trim().parse().expect("y")));
+                }
                 "--screenshot" => {
                     let text = value();
                     let (at, file) = text.split_once(':').expect("--screenshot expects seconds:file");
@@ -84,12 +92,12 @@ mod tests {
 
     #[test]
     fn shell_arguments_are_taken_and_the_rest_kept_in_order() {
-        let args = "--no-content --bot --perf --mute --join 10.0.0.2 --screenshot 3:a.png --windowed 640x360 --seed 1 --exit-after 4"
+        let args = "--no-content --bot --perf --mute --join 10.0.0.2 --screenshot 3:a.png --windowed 640x360 --window-at -8,40 --seed 1 --exit-after 4"
             .split(' ')
             .map(str::to_owned);
         let (shell, rest) = ShellArgs::parse(args);
         assert!(shell.perf && shell.mute);
-        assert_eq!(shell.size, Some((640, 360)));
+        assert_eq!((shell.size, shell.position), (Some((640, 360)), Some((-8, 40))));
         assert_eq!(shell.automation.screenshots, vec![(3.0, "a.png".to_owned())]);
         assert_eq!(shell.automation.exit_after, Some(4.0));
         assert_eq!(rest, ["--no-content", "--bot", "--join", "10.0.0.2", "--seed", "1"]);
