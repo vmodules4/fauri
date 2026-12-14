@@ -69,6 +69,13 @@ pub struct SceneLighting {
     pub sky_brightness: f32,
 }
 
+/// The id the entity's object has in the file the scene is made of (a Blender object's
+/// `eng_id`): the same after the object is renamed or moved in its tree. Tools find an entity's
+/// object by it - an editor's selection shown in Blender and back; the game does not read it.
+#[derive(Component, Reflect, Debug, Clone, Default, PartialEq, Eq, Hash)]
+#[reflect(Component, Default)]
+pub struct SourceId(pub String);
+
 /// A camera placement authored in the scene: the entity's transform is the pose (looking
 /// along its -Z), with this vertical field of view and clip planes.
 #[derive(Component, Reflect, Debug, Clone, Default, PartialEq)]
@@ -152,6 +159,7 @@ pub fn register(app: &mut App) {
         .register_type::<CapsuleCollider>()
         .register_type::<MeshCollider>()
         .register_type::<SceneLighting>()
+        .register_type::<SourceId>()
         .register_type::<SceneCamera>()
         .register_type::<SceneClips>()
         .register_type::<SceneSkin>()

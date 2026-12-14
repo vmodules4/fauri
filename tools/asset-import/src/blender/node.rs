@@ -1,7 +1,7 @@
 //! One glTF node -> an entity: name, transform, mesh (primitive 0 on the entity, primitive `i`
 //! on a child `"<name> [i]"`, as the Unity import splits submeshes), materials, punctual light,
 //! the Skein components (`BEVY_skein` extension) and components kept as BSN text in extras
-//! (`bsn:<type path>`). A node whose extras name a prefab (`bsn_prefab`, an instance of a
+//! (`bsn:<type path>`), and the object's lasting id (`eng_id` in extras -> `SourceId`). A node whose extras name a prefab (`bsn_prefab`, an instance of a
 //! collection) is an `IsA` instance of that file; the expanded copy below it is left out.
 
 use std::f32::consts::PI;
@@ -15,6 +15,7 @@ use crate::unity::import::MaterialRef;
 use crate::unity::writer::parse_component;
 
 const VISIBILITY: &str = "bevy_camera::visibility::Visibility";
+const SOURCE_ID: &str = "eng_scene::data::SourceId";
 
 pub fn spawn(job: &mut Job, node: gltf::Node, parent: Option<Entity>) -> Result<Entity, String> {
     let extras = extras(&node);
@@ -54,6 +55,10 @@ pub fn spawn(job: &mut Job, node: gltf::Node, parent: Option<Entity>) -> Result<
         }
         let text = job.types.component(&type_path, &value).map_err(|error| format!("{name:?}: {error}"))?;
         job.writer.add_patch(entity, parse_component(&text)?);
+    }
+    // The object's lasting id (the export gives every object one).
+    if let Some(id) = extras.get("eng_id").and_then(Value::as_str) {
+        job.writer.add_patch(entity, parse_component(&format!("{SOURCE_ID}({id:?})"))?);
     }
     if let Some(source) = &prefab {
         let text = format!("jackdaw::prefab::components::IsA {{ source: {source:?}, deleted: [] }}");

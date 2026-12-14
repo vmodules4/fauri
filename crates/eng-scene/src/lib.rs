@@ -40,8 +40,10 @@ use bevy::reflect::{FromReflect, GetTypeRegistration};
 
 pub use data::{
     Axis3, BoxCollider, CLIP_ROOT, CapsuleCollider, MeshCollider, SceneAnimState, SceneAnimator, SceneCamera, SceneClips, SceneLighting, SceneSkin, SceneStateExit,
-    SphereCollider,
+    SourceId, SphereCollider,
 };
+/// On a prefab's instance in a scene: the prefab's file (`source`).
+pub use jackdaw_prefab::IsA;
 pub use skin::find as find_path;
 pub use loader::SceneFile;
 pub use spawn::SceneSpawned;
