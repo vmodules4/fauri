@@ -3,7 +3,7 @@
 //! reports counts, everything skipped and why. Any reference that cannot be resolved fails
 //! the import.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use bevy::prelude::*;
@@ -15,28 +15,10 @@ use super::material::{UnityMaterial, linear_color};
 use super::meshes::Meshes;
 use super::project::{Project, file_key};
 use super::textures::Textures;
-use super::writer::{Writer, parse_component};
 use super::{anim, custom_material, gradient_sky, node, prefab, std_material};
+use crate::common::{MaterialRef, Report, collect_descendants};
 use crate::config_unity::{SceneJob, UnityImport, When};
-
-#[derive(Default)]
-pub struct Report {
-    pub scenes: usize,
-    pub entities: usize,
-    pub materials: usize,
-    pub clips: usize,
-    pub skipped: Vec<String>,
-    pub notes: Vec<String>,
-    /// Component types left out, with how many.
-    pub ignored: BTreeMap<String, usize>,
-}
-
-#[derive(Clone)]
-pub enum MaterialRef {
-    Standard(Handle<StandardMaterial>),
-    /// The game's material type and its file.
-    Custom(String, String),
-}
+use crate::writer::{Writer, parse_component};
 
 /// A converted clip: its glTF asset path, length in seconds and whether it loops.
 #[derive(Clone, Debug)]
@@ -199,14 +181,4 @@ impl Importer<'_> {
         self.materials.insert(guid.to_owned(), converted.clone());
         Ok(converted)
     }
-}
-
-pub(crate) fn collect_descendants(world: &World, root: Entity) -> Vec<Entity> {
-    let mut out = Vec::new();
-    let mut stack: Vec<Entity> = world.get::<Children>(root).map(|c| c.iter().rev().collect()).unwrap_or_default();
-    while let Some(entity) = stack.pop() {
-        out.push(entity);
-        stack.extend(world.get::<Children>(entity).map(|c| c.iter().rev().collect::<Vec<_>>()).unwrap_or_default());
-    }
-    out
 }

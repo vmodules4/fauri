@@ -27,6 +27,7 @@
 use std::{fs, path::Path, process::exit};
 
 mod blender;
+mod common;
 mod config;
 mod config_blender;
 mod config_unity;
@@ -37,6 +38,7 @@ mod skin;
 mod skin_glb;
 mod sky;
 mod unity;
+mod writer;
 
 const BLENDER_USAGE: &str = "asset-import --blender <import.ron> <assets dir> [--only <source> [--others <file>] | --list]";
 
@@ -163,7 +165,7 @@ fn from_blender(list: &str, assets: &Path, only: Option<&str>, others: Option<&P
     }
 }
 
-fn print_report(report: &unity::import::Report, assets: &Path) {
+fn print_report(report: &common::Report, assets: &Path) {
     for line in &report.skipped {
         println!("skipped  {line}");
     }

@@ -23,8 +23,8 @@ mod tests;
 
 use std::path::Path;
 
-use crate::unity::import::MaterialRef;
-use crate::unity::writer::Writer;
+use crate::common::MaterialRef;
+use crate::writer::Writer;
 
 /// The key of a material's extras that holds its nodes.
 pub use eng_contract::NODES_KEY as EXTRA;

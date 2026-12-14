@@ -19,8 +19,8 @@ pub mod types;
 use std::path::{Path, PathBuf};
 
 use crate::config_blender::{BlenderImport, BlenderJob};
-use crate::unity::import::Report;
-use crate::unity::writer::Writer;
+use crate::common::Report;
+use crate::writer::Writer;
 
 /// What one conversion needs while it walks the nodes.
 pub struct Job<'a> {
@@ -85,7 +85,7 @@ fn convert(job: &BlenderJob, base: &Path, assets: &Path, generator: &str, others
     if job.prefab {
         let world = work.writer.world();
         world.entity_mut(roots[0]).insert(jackdaw_prefab::Prefab);
-        for (index, entity) in crate::unity::import::collect_descendants(world, roots[0]).into_iter().enumerate() {
+        for (index, entity) in crate::common::collect_descendants(world, roots[0]).into_iter().enumerate() {
             world.entity_mut(entity).insert(jackdaw_prefab::PrefabEntityId(index as u32 + 1));
         }
     }

@@ -16,9 +16,9 @@ use std::path::Path;
 use bevy::prelude::*;
 use serde_json::Value;
 
-use crate::unity::import::MaterialRef;
+use crate::common::MaterialRef;
 use super::types::Types;
-use crate::unity::writer::Writer;
+use crate::writer::Writer;
 
 #[derive(Default)]
 pub struct Materials {

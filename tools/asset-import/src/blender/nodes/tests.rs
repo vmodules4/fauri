@@ -103,6 +103,23 @@ fn the_other_nodes_compile() {
 }
 
 #[test]
+fn a_muted_node_passes_its_input_through() {
+    // A muted Math node gives its first input, a muted Mix Shader its first surface, a muted
+    // noise (no input passed) nothing - as Blender draws them.
+    let made = generate(&graph("Mix", "Shader", json!({
+        "Mix": { "type": "MIX_SHADER", "muted": true, "through": { "Shader": "Shader" }, "in": { "Fac": { "value": 0.5 }, "Shader": { "from": ["Light", "Emission"] }, "Shader_001": { "from": ["Clear", "BSDF"] } } },
+        "Clear": { "type": "BSDF_TRANSPARENT", "in": {} },
+        "Light": { "type": "EMISSION", "in": { "Color": { "value": [1.0, 0.5, 0.25, 1.0] }, "Strength": { "value": 1.0, "from": ["Times", "Value"] } } },
+        "Times": { "type": "MATH", "muted": true, "through": { "Value": "Value" }, "set": { "operation": "MULTIPLY" }, "in": { "Value": { "value": 0.0, "from": ["Noise", "Fac"] }, "Value_001": { "value": 9.0 } } },
+        "Noise": { "type": "TEX_NOISE", "muted": true, "in": {} },
+    })))
+    .unwrap();
+    assert_eq!(made.blend, Blend::Opaque, "the transparent half is not drawn");
+    assert!(!made.shader.contains("9.0"), "the muted multiply is gone:\n{}", made.shader);
+    compiles(&made.shader);
+}
+
+#[test]
 fn a_node_it_cannot_draw_is_named() {
     let noise = generate(&graph("Light", "Emission", json!({
         "Light": emission(json!({ "value": [1.0, 1.0, 1.0, 1.0], "from": ["Noise Texture", "Color"] })),

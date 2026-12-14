@@ -8,7 +8,7 @@
 //!   skinned renderer -> entities with their skin;
 //! * `anim`, `clip_glb`: animation clips -> glTF; `animator`: an Animator's controller ->
 //!   its states as data; `gradient_sky`: a gradient skybox -> cube
-//!   map; `writer`: Jackdaw's writer over a headless world;
+//!   map (the writer is the crate's, `writer.rs`);
 //! * `import`: runs an import list's `unity` section and reports what it wrote and skipped.
 
 pub mod anim;
@@ -30,6 +30,5 @@ pub mod skinned;
 pub mod std_material;
 pub mod textures;
 pub mod value;
-pub mod writer;
 pub mod yaml;
 mod yaml_flow;

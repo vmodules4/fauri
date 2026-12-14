@@ -26,6 +26,10 @@ pub struct Node {
     pub label: String,
     #[serde(default)]
     pub muted: bool,
+    /// A muted node's outputs, each with the input Blender passes through to it (its
+    /// `internal_links`); an output not here gives nothing (zero, black).
+    #[serde(default)]
+    pub through: BTreeMap<String, String>,
     /// The node's own settings: `operation`, `blend_type`, `image`, `group`, `value`...
     #[serde(default)]
     pub set: Map<String, Value>,

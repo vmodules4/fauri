@@ -228,12 +228,25 @@ impl<'a> Gen<'a> {
             return Ok(val.clone());
         }
         let node = self.node(name)?;
-        if node.muted {
-            return Err(self.bad(name, "is muted: delete it or switch it on"));
-        }
-        let val = self.value(name, node, out)?;
+        let val = if node.muted { self.passed(node, out)? } else { self.value(name, node, out)? };
         self.written().done.insert(key, val.clone());
         Ok(val)
+    }
+
+    /// A muted node's output `out`, as Blender has it: the input passed through to it, or
+    /// nothing.
+    fn passed(&mut self, node: &'a Node, out: &str) -> Res<Val> {
+        let Some(input) = node.through.get(out).and_then(|id| node.inputs.get(id)) else {
+            return Ok(Val { code: "0.0".to_owned(), ty: Ty::F, color: false });
+        };
+        if let Some((from, from_out)) = &input.from {
+            return self.output(from, from_out);
+        }
+        let values = numbers(&input.value);
+        Ok(match values.len() {
+            0 | 1 => Val { code: number(values.first().copied().unwrap_or(0.0)), ty: Ty::F, color: false },
+            _ => Val { code: vector(&values), ty: Ty::V, color: values.len() == 4 },
+        })
     }
 
     /// What was noted for node `name` under `mark` (not one of its outputs), and noting it.

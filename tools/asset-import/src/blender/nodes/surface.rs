@@ -67,7 +67,12 @@ impl Gen<'_> {
     fn surface(&mut self, name: &str) -> Res<Surface> {
         let node = self.node(name)?;
         if node.muted {
-            return Err(self.bad(name, "is muted: delete it or switch it on"));
+            // As Blender draws it: the surface passed through (a Mix or Add Shader's first),
+            // or none - black.
+            return match node.through.values().find(|id| id.starts_with("Shader")) {
+                Some(id) => self.plugged(name, id),
+                None => Ok(Surface { color: BLACK.to_owned(), through: Through::Nothing }),
+            };
         }
         Ok(match node.kind.as_str() {
             "EMISSION" => {
@@ -113,7 +118,7 @@ pub fn build(graph: &Graph, make: &mut Gen) -> Res<Built> {
     let last = &graph.surface.0;
     let end = make.node(last)?;
     // A billboard block right before the output: its inputs are the vertices' business.
-    let (from, billboard) = if end.kind == "GROUP" && end.text("group") == eng_contract::BLOCK_BILLBOARD {
+    let (from, billboard) = if end.kind == "GROUP" && !end.muted && end.text("group") == eng_contract::BLOCK_BILLBOARD {
         let from = end.inputs.get("Shader").and_then(|input| input.from.clone()).ok_or_else(|| make.bad(last, "has no surface plugged in"))?.0;
         let turned = make.in_vertex(|make| Ok((make.want(last, "Offset", Ty::F)?, make.want(last, "Size", Ty::F)?)))?;
         (from, Some(turned))

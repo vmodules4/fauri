@@ -11,8 +11,8 @@ use gltf::khr_lights_punctual::Kind;
 use serde_json::Value;
 
 use super::Job;
-use crate::unity::import::MaterialRef;
-use crate::unity::writer::parse_component;
+use crate::common::MaterialRef;
+use crate::writer::parse_component;
 
 const VISIBILITY: &str = "bevy_camera::visibility::Visibility";
 const SOURCE_ID: &str = "eng_scene::data::SourceId";
