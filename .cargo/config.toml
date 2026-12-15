@@ -1,0 +1,8 @@
+# The linker shipped with Rust instead of MSVC's link.exe (much faster links of Bevy apps).
+# No target-dir here: a work folder's .cargo/config.toml above may name a shared one.
+[target.x86_64-pc-windows-msvc]
+linker = "rust-lld.exe"
+
+# The engine's repositories are private: git itself fetches them, with the sign-in it has.
+[net]
+git-fetch-with-cli = true

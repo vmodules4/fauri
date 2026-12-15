@@ -22,8 +22,8 @@
 ## Как мерили
 
 - **GPU за кадр**: `pwsh games/m3/bench-quest.ps1 -Flags '<флаги>' -Seconds 30` (обёртка над
-  `engine/tools/quest/bench-quest.ps1`) — держит датчик приближения «надетым», ставит флаги
-  `debug.m3.flags`, пишет logcat, `engine/tools/quest/bench-quest.py` берёт
+  `tools/quest/bench-quest.ps1`) — держит датчик приближения «надетым», ставит флаги
+  `debug.m3.flags`, пишет logcat, `tools/quest/bench-quest.py` берёт
   медиану `App=` из строк VrApi (это GPU-время только нашего приложения). `benchpose` — вид на
   доску с места игрока; `bot,freeze=6` — статичная доска (время замирает через 6 с);
   `bot,autoplay` — матч бот против бота.
@@ -38,7 +38,7 @@
   `adb shell "timeout 8 ovrgpuprofiler -r\"4,25,32,33,41,64,...\""` (раз в секунду): доля времени
   на вершины/фрагменты, фрагменты/с, инструкции на фрагмент, треугольники, LRZ.
 - **CPU**: флаг `cputime` — раз в 5 с время игрового мира, render-расписания по наборам систем
-  Bevy и нативного рендера (`engine/xr/fauri-shell-xr/src/profile.rs`); `adb shell top -H -p <pid>` — по потокам.
+  Bevy и нативного рендера (`xr/fauri-shell-xr/src/profile.rs`); `adb shell top -H -p <pid>` — по потокам.
 - **Память**: `adb shell dumpsys meminfo <pid>` (TOTAL PSS, Graphics, Native Heap); рендер пишет
   в лог на 300-м кадре, сколько памяти занято и зарезервировано у его аллокатора и у wgpu.
 - **Картинка**: каждое изменение рендера сверяли скриншотом `adb exec-out screencap -p`

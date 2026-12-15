@@ -5,7 +5,7 @@
 контент-пакеты и их жизнь в приложении, песочница для wasm-модулей, LAN-транспорт, оболочки
 приложения для плоского экрана и для OpenXR, нативный Vulkan-рендер для всех платформ, инструменты
 сборки.
-Первая игра на нём — match-3 дуэль в [`games/m3`](../games/m3/README.md); вторая переносится
+Первая игра на нём — match-3 дуэль в [`games/m3`](https://github.com/vmodules4/m3-duel/blob/main/README.md); вторая переносится
 из Unity в соседнюю папку `games/`.
 
 Fauri — от румынского *a făuri*, «ковать, создавать». До 15.12.2026 префикс был временный, `eng-`.
@@ -30,7 +30,7 @@ engine/
 `tools/check-deps.ps1`). Редактор (`editor/`) и игры берут его крейты как path-зависимости:
 игры → редактор → движок, обратно — никогда.
 
-* **движок** (`engine/Cargo.toml`): `engine/crates/*`, `engine/xr/*`, `engine/tools/*`. Он задаёт
+* **движок** (`Cargo.toml`): `crates/*`, `xr/*`, `tools/*`. Он задаёт
   версию Bevy и набор его фич, версии Jackdaw и `bevy_mod_openxr`. Обычный `cargo build` в `engine/`
   собирает всё, кроме OpenXR и Android (`default-members`); их собирают по имени (`-p`).
   Сборку всех workspace корневой `.cargo/config.toml` направляет в общий `target/` репозитория,
@@ -51,7 +51,7 @@ Cargo берёт `[patch]`, профили и `Cargo.lock` только из т�
 версией движка.
 
 Новый крейт движка: `version.workspace = true`, `edition.workspace = true`, запись в `members`
-(и в `default-members`, если он без OpenXR) и в `[workspace.dependencies]` в `engine/Cargo.toml`;
+(и в `default-members`, если он без OpenXR) и в `[workspace.dependencies]` в `Cargo.toml`;
 игре, которой он нужен, — path-запись в `[workspace.dependencies]` её workspace.
 
 ## Крейты по слоям
@@ -90,7 +90,7 @@ Cargo берёт `[patch]`, профили и `Cargo.lock` только из т�
 | | `fauri-graphics-xr-hands` | модель руки, луч, курсор и их шейдеры (по одному файлу на API для обоих рендереров, встроены); в нативном рендере регистрирует сам |
 | | `fauri-shell-xr` | OpenXR-сессия, eye-level, рендер по флагам отладки, ввод и руки, passthrough, запись паники, выход, профиль, bench |
 
-Инструменты: `engine/tools/pack` (пакет `fauri-pack`). Конвертер ассетов (`fauri-asset-import`) и
+Инструменты: `tools/pack` (пакет `fauri-pack`). Конвертер ассетов (`fauri-asset-import`) и
 сборка APK (`fauri android`) — в редакторе (`editor/tools/asset-import`, `editor/crates/fauri-android`).
 Что движок даёт сборке Android: загрузчик OpenXR (`xr/fauri-shell-xr/android/libs`, объявлен в
 `[package.metadata.fauri] android-libs`) и шаблон манифеста (`xr/fauri-shell-xr/android`).
@@ -98,7 +98,7 @@ Cargo берёт `[patch]`, профили и `Cargo.lock` только из т�
 ## Граница engine ↔ игра
 
 ```
-pwsh engine/tools/check-deps.ps1
+pwsh tools/check-deps.ps1
 ```
 
 Падает (код 1), если пакет движка зависит по пути от чего-то вне `engine/` (любой вид
@@ -429,7 +429,7 @@ app.insert_resource(store).insert_resource(content);
   близко к глазам (`XrShell::eyes`; m3 — 0,55 м).
 * Визуал ввода (`fauri-graphics-xr-hands`) — из `AvatarHolder` Meta Interaction SDK:
   * рука — `OpenXRLeftHand.fbx` / `OpenXRRightHand.fbx` (конвертер `fauri-asset-import --bin hand`
-    → `engine/xr/fauri-graphics-xr-hands/src/assets/*.hand`, встроены в крейт), скиннинг прямо на
+    → `xr/fauri-graphics-xr-hands/src/assets/*.hand`, встроены в крейт), скиннинг прямо на
     26 суставов OpenXR;
   * шейдер `OculusHand.shader` (`OculusHand.mat`) — три прохода одного скинового меша: глубина,
     заливка (френель между двумя тёмно-серыми, затухание к запястью по `fingers_glow_mask.png`),
@@ -522,7 +522,7 @@ app.insert_resource(store).insert_resource(content);
 
 * один графический бэкенд вместо перебора всех (Vulkan, если установлен, иначе DX12;
   `WGPU_BACKEND` переопределяет) — около −200 мс запуска;
-* из Bevy подключены только нужные подсистемы (список в `engine/Cargo.toml`), в том числе без
+* из Bevy подключены только нужные подсистемы (список в `Cargo.toml`), в том числе без
   опроса системной информации (−140 мс запуска на Windows);
 * один кластер света на камеру (`ClusterConfig::Single`) — −0,25 МБ аллокаций на кадр.
 
@@ -595,7 +595,7 @@ Bevy, по глубине центра границ меша вдоль взгл
 показывает (present).
 
 Замеры на мониторе (RTX 5070 Ti, Ryzen 7 9800X3D, 1920×1080, MSAA 4x, без vsync,
-`engine/tools/render-bench`; в нативном — та же модель освещения, что у Bevy: `--light 0 --f32`):
+`tools/render-bench`; в нативном — та же модель освещения, что у Bevy: `--light 0 --f32`):
 
 | Сцена | Bevy | Нативный |
 | --- | --- | --- |
@@ -608,8 +608,8 @@ Bevy, по глубине центра границ меша вдоль взгл
 | 8000 шаров + 24 полупрозрачных слоя | 4,40 мс (медиана) | 2,56 мс |
 
 ```
-cargo build --release --manifest-path engine/Cargo.toml -p render-bench                    # Bevy
-cargo build --release --manifest-path engine/Cargo.toml -p render-bench --features native  # нативный
+cargo build --release --manifest-path Cargo.toml -p render-bench                    # Bevy
+cargo build --release --manifest-path Cargo.toml -p render-bench --features native  # нативный
 render-bench --count 20000 --layers 0 --segments 12 --moving 0.05 [--orbit] [--profile]
 ```
 
@@ -791,7 +791,7 @@ Add нарисован на шаре, правка шейдера видна с�
 Чем отличается от экранного прохода — в документации крейта: нет линий по текстурам и
 освещению, нет линий на крутых поверхностях, ширина одна во всех направлениях.
 
-## Рендер на шлеме: XR-цель (`engine/xr/fauri-graphics-xr`)
+## Рендер на шлеме: XR-цель (`xr/fauri-graphics-xr`)
 
 Полный журнал оптимизации (что дало результат, что нет, как мерили):
 [docs/xr-performance.md](docs/xr-performance.md).
@@ -826,7 +826,7 @@ Add нарисован на шаре, правка шейдера видна с�
 * fixed foveated rendering Meta (`XR_FB_foveation` + `VK_EXT_fragment_density_map`) есть, но
   уровень по умолчанию задаёт игра (`XrShell::foveation_level`; у m3 выключен, `fov=1..4`
   включает): на уровне high он экономил ~0,1 мс. Это локальная доработка `bevy_mod_openxr` в
-  `engine/vendor` (`foveation.rs`; path-зависимость в `engine/Cargo.toml`);
+  `vendor` (`foveation.rs`; path-зависимость в `Cargo.toml`);
 * `StandardMaterial` (PBR как у Bevy: направленный и точечный свет, ambient, emission, текстуры,
   режимы альфы, скиновые меши), `Skybox` камеры и материалы со своими шейдерами — руки (3 прохода, скиннинг), курсор
   луча, контур наведения. Их WGSL — те же файлы на API шейдера, что рисуют их в Bevy,
@@ -852,7 +852,7 @@ Add нарисован на шаре, правка шейдера видна с�
 
 Флаги задаются системным свойством (`XrShell::flags_property`, у m3 — `debug.m3.flags`) или на
 PC VR переменной (`flags_env`) и читаются при старте; флаги игры идут в той же строке
-(`adb shell setprop <свойство> diag,nosky`). Флаги оболочки — `engine/xr/fauri-shell-xr/src/debug.rs`,
+(`adb shell setprop <свойство> diag,nosky`). Флаги оболочки — `xr/fauri-shell-xr/src/debug.rs`,
 `render.rs`, `session.rs`, `lib.rs`:
 
 * `diag` — раз в секунду кадры / поза головы / указатели в logcat;
@@ -886,17 +886,17 @@ PC VR переменной (`flags_env`) и читаются при старте
 
 ## Инструменты
 
-Редактор и хаб — отдельный workspace поверх движка: [`editor/`](../editor/README.md).
+Редактор и хаб — отдельный workspace поверх движка: [`editor/`](https://github.com/vmodules4/fauri-editor/blob/main/README.md).
 
-### `engine/tools/pack` — контент-пакеты
+### `tools/pack` — контент-пакеты
 
 ```
-cargo run --release --manifest-path engine/Cargo.toml -p fauri-pack -- keygen <pack.key> <pack.pub>
-cargo run --release --manifest-path engine/Cargo.toml -p fauri-pack -- build <каталог> <пакет> --name <имя> --version <N> --key <pack.key> [--requires <N>]
-cargo run --release --manifest-path engine/Cargo.toml -p fauri-pack -- serve <пакет> [порт]          # TCP-сервер, по умолчанию :47332
-cargo run --release --manifest-path engine/Cargo.toml -p fauri-pack -- verify <пакет> --pub <pack.pub>
-cargo run --release --manifest-path engine/Cargo.toml -p fauri-pack -- prune <кэш> --pub <pack.pub> [--keep 2]
-cargo run --release --manifest-path engine/Cargo.toml -p fauri-pack -- fetch https://... <кэш> --pub <pack.pub>
+cargo run --release --manifest-path Cargo.toml -p fauri-pack -- keygen <pack.key> <pack.pub>
+cargo run --release --manifest-path Cargo.toml -p fauri-pack -- build <каталог> <пакет> --name <имя> --version <N> --key <pack.key> [--requires <N>]
+cargo run --release --manifest-path Cargo.toml -p fauri-pack -- serve <пакет> [порт]          # TCP-сервер, по умолчанию :47332
+cargo run --release --manifest-path Cargo.toml -p fauri-pack -- verify <пакет> --pub <pack.pub>
+cargo run --release --manifest-path Cargo.toml -p fauri-pack -- prune <кэш> --pub <pack.pub> [--keep 2]
+cargo run --release --manifest-path Cargo.toml -p fauri-pack -- fetch https://... <кэш> --pub <pack.pub>
 ```
 
 ### Конвертер `asset-import` (в редакторе) — арт из Unity-проекта
@@ -993,7 +993,7 @@ rotation_degrees, vertical_offset, saturation))`. Координаты: Unity л
 Итог печатается: что записано, что пропущено и почему, какие типы компонентов не переносятся.
 
 `hand` переводит модель руки Meta Interaction SDK в свой формат скинового меша (в пространстве
-OpenXR, 26 суставов) прямо в `engine/xr/fauri-graphics-xr-hands/src/assets`.
+OpenXR, 26 суставов) прямо в `xr/fauri-graphics-xr-hands/src/assets`.
 
 ### APK для Quest и замеры GPU — в редакторе
 
@@ -1005,6 +1005,6 @@ APK собирает, отправляет на шлем ассеты и сни�
 `xr/fauri-shell-xr/android/AndroidManifest.template.xml` (что менять — в комментарии в его начале).
 Приложение чисто нативное (`NativeActivity`); Java-код появляется только с EOS.
 
-### `engine/tools/check-deps.ps1`
+### `tools/check-deps.ps1`
 
 Проверка границы engine ↔ игра, см. выше.

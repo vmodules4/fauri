@@ -7,7 +7,7 @@
 Состояние: этапы 0–2 сделаны (API шейдера, нативный рендерер читает шейдеры из файлов с
 перезагрузкой, четыре слота текстур, время и оси камеры в кадре, материал
 `fauri_material::ShaderMaterial` в обоих рендерерах и в общем редакторе; раздел «Shader API» в
-`engine/README.md`). Этапы 3 и 4 сделаны: четыре материала Async Coop — файлы `fauri_material::ShaderMaterial` с
+`README.md`). Этапы 3 и 4 сделаны: четыре материала Async Coop — файлы `fauri_material::ShaderMaterial` с
 параметрами по именам и одним шейдером на оба рендерера; крейт `ac-materials` и
 `assets/shaders/native` удалены. Этап 5 сделан: свет сцены — `fauri_graphics_core::SceneLightPlugin`,
 общий `fauri-editor` показывает сцены игры как `ac-editor`. Цель раздела 1 достигнута. Глубина
@@ -16,7 +16,7 @@
 крейте `fauri-shader-api`. Остаётся проверка и замер на Quest.
 
 Разделы 2–6 описывают исходное состояние и решения (пути и имена в них — на момент написания);
-что получилось и где лежит теперь — в итогах этапов раздела 7 и в `engine/README.md`.
+что получилось и где лежит теперь — в итогах этапов раздела 7 и в `README.md`.
 
 ## 1. Цель
 
@@ -44,7 +44,7 @@ Bevy и порт для нативного рендерера. Редактор�
 
 | Workspace | Манифест | Что в нём |
 |---|---|---|
-| движок | `engine/Cargo.toml` | `engine/crates/*`, `engine/xr/*`, `engine/tools/*`; задаёт версию Bevy (0.19.1) и патч `bevy_mod_openxr` |
+| движок | `Cargo.toml` | `crates/*`, `xr/*`, `tools/*`; задаёт версию Bevy (0.19.1) и патч `bevy_mod_openxr` |
 | редактор | `editor/Cargo.toml` | `fauri-editor-api`, `fauri-editor`, `app` (бинарник `fauri-editor`), `hub` (`fauri-hub`) |
 | Async Coop | `games/async-coop/Cargo.toml` | крейты игры, `ac-desktop`, `editor` (`ac-editor`), `tools/bank-extract` |
 | Async Coop XR | `games/async-coop/xr/Cargo.toml` | `app/ac-xr` |
@@ -52,7 +52,7 @@ Bevy и порт для нативного рендерера. Редактор�
 | Match 3 Duel XR | `games/m3/xr/Cargo.toml` | `m3-xr`, `m3-android` |
 
 Зависимости идут в одну сторону: игры → редактор → движок. Это проверяет
-`pwsh engine/tools/check-deps.ps1`: движок не зависит ни от чего вне `engine/`, редактор — вне
+`pwsh tools/check-deps.ps1`: движок не зависит ни от чего вне `engine/`, редактор — вне
 `engine/` и `editor/`, и ни в одном файле `engine/` и `editor/` не должно быть слов игры
 (`ac_game`, `async-coop`, `m3_` и т. п. — список в скрипте). **Новый код движка и редактора
 нельзя привязывать к игре даже в комментариях.**
@@ -69,13 +69,13 @@ workspace) — при добавлении фичи правьте нужный 
 | Шейдеры для Bevy | `games/async-coop/assets/shaders/*.wgsl` |
 | Порты для нативного рендерера | `games/async-coop/assets/shaders/native/*.wgsl` (вкомпилированы через `include_str!`) |
 | Файлы материалов | `games/async-coop/assets/materials/*.bsn` (70 шт.: 48 `StandardMaterial`, 19 `GradientSurface`, по одному `CandleFlame`, `CandleGlow`, `GroundFog`) |
-| Загрузчик материалов из `.bsn` | `engine/crates/fauri-scene/src/loader.rs` (`MaterialFileLoader<M>`), `lib.rs` (`SceneMaterialApp::add_scene_material`) |
-| Нативный рендерер: свои материалы | `engine/crates/fauri-graphics-native/src/custom.rs` (`NativeMaterialDesc`, `add_native_material`, `MAX_UNIFORM = 256`), `customs.rs` (конвейеры), `shaders.rs` (`custom_source`, `validate_custom_shader`), `shaders/custom_prelude.wgsl`, `shaders/custom_skin.wgsl` |
-| Свет сцены | компонент `SceneLighting` — `engine/crates/fauri-scene/src/data.rs`; применение — `games/async-coop/crates/ac-game/src/view.rs` (50 строк) |
+| Загрузчик материалов из `.bsn` | `crates/fauri-scene/src/loader.rs` (`MaterialFileLoader<M>`), `lib.rs` (`SceneMaterialApp::add_scene_material`) |
+| Нативный рендерер: свои материалы | `crates/fauri-graphics-native/src/custom.rs` (`NativeMaterialDesc`, `add_native_material`, `MAX_UNIFORM = 256`), `customs.rs` (конвейеры), `shaders.rs` (`custom_source`, `validate_custom_shader`), `shaders/custom_prelude.wgsl`, `shaders/custom_skin.wgsl` |
+| Свет сцены | компонент `SceneLighting` — `crates/fauri-scene/src/data.rs`; применение — `games/async-coop/crates/ac-game/src/view.rs` (50 строк) |
 | Что редактор берёт у игры | `games/async-coop/crates/ac-game/src/preview.rs` (`PreviewPlugin`), `games/async-coop/editor/src/main.rs` |
 | Предпросмотр материала и поля в Inspector | `editor/crates/fauri-editor/src/material.rs`, `ui/inspect.rs` (`asset_section`) |
-| Импорт материалов из Unity | `engine/tools/asset-import`, таблица `shaders:` в `games/async-coop/import.ron` (строки ~247–283) |
-| Такая же двойственность в движке | `engine/crates/fauri-graphics-edges/src/shaders{,/native}`, `engine/crates/fauri-ui-core/src/shaders{,/native}`, `engine/xr/fauri-graphics-xr-hands/src/shaders{,/native}` |
+| Импорт материалов из Unity | `tools/asset-import`, таблица `shaders:` в `games/async-coop/import.ron` (строки ~247–283) |
+| Такая же двойственность в движке | `crates/fauri-graphics-edges/src/shaders{,/native}`, `crates/fauri-ui-core/src/shaders{,/native}`, `xr/fauri-graphics-xr-hands/src/shaders{,/native}` |
 
 ## 3. Как устроено сейчас
 
@@ -255,11 +255,11 @@ impl Material for ShaderMaterial {
 
 ### 6.1. Шейдер
 
-Решено на этапе 0 (подробно — «Shader API» в `engine/README.md`): шейдер пишет `#import fauri` и
+Решено на этапе 0 (подробно — «Shader API» в `README.md`): шейдер пишет `#import fauri` и
 зовёт `fauri::standard_vertex(v)`, `fauri::time()`, `fauri::texture0`… Оба рендерера собирают файл
 naga_oil, у каждого свой модуль `fauri` с одинаковыми именами: Bevy —
 `fauri_bevy.wgsl` (`ShaderApiPlugin`), нативный — `fauri_native.wgsl` (`compose_material_shader`);
-оба с этапа 6 в `engine/crates/fauri-shader-api/src/shaders`. Отличия
+оба с этапа 6 в `crates/fauri-shader-api/src/shaders`. Отличия
 от черновика: текстуры — переменные `fauri::textureN`/`fauri::samplerN`, а не `fauri::sample(slot, uv)`
 (WGSL не выбирает текстуру по значению); `diffuse_light` принимает ещё `frag_coord` (Bevy ищет по
 нему кластер точечных источников); добавлена `view_depth(world)`; функции камеры — только в
@@ -278,7 +278,7 @@ naga_oil, у каждого свой модуль `fauri` с одинаковы�
 ### 6.2. Материал
 
 Один тип движка (рабочее название `fauri_material::ShaderMaterial`, в новом крейте
-`engine/crates/fauri-material` или в `fauri-graphics-core`):
+`crates/fauri-material` или в `fauri-graphics-core`):
 
 ```
 // jackdaw asset fauri_material::ShaderMaterial
@@ -319,7 +319,7 @@ fauri_material::ShaderMaterial {
   нативного (naga, `custom_source` в `fauri-graphics-native/src/shaders.rs`). Написать по одной
   пробной прелюдии и скомпилировать Candle Flame обоими путями (для нативного —
   `validate_custom_shader`).
-- Результат: раздел «API шейдера» в `engine/README.md` и ответ на вопрос о синтаксисе.
+- Результат: раздел «API шейдера» в `README.md` и ответ на вопрос о синтаксисе.
 - Готово, когда: Candle Flame из одного файла компилируется обоими путями (ещё без отрисовки).
 
 ### Этап 1. Нативный рендерер (2–4 дня) — сделан
@@ -359,7 +359,7 @@ material_shader.rs}`, `shaders/custom_prelude.wgsl`, `shaders/fauri_api.wgsl`.
 
 ### Этап 2. Материал Bevy (1–2 дня) — сделан
 
-Итог: `engine/crates/fauri-material/src/{material.rs, native.rs}`, `ShaderMaterialPlugin` (Bevy,
+Итог: `crates/fauri-material/src/{material.rs, native.rs}`, `ShaderMaterialPlugin` (Bevy,
 нативный через `NativeShader::PerMaterial`, `add_scene_material`, `Handle<Shader>` из пути в
 файле); `fauri-editor` подключает его сам. `params: Vec<Vec4>` — пока вектора по порядку, имена —
 этап 4. Загрузчик материалов `fauri-scene` теперь заранее грузит как картинки только пути с
@@ -437,7 +437,7 @@ Unity-проекте во временную папку: все 22 файла с
 - Переписать 22 файла материалов игры в новый формат и ссылки на них в 21 файле сцен и префабов
   (`MeshMaterial3d<ac_materials::X>` → `MeshMaterial3d<fauri_material::ShaderMaterial>`) —
   скриптом, не руками; проверить `git diff --stat` на разумность.
-- `engine/tools/asset-import`: таблица `shaders:` в `import.ron` называет файл шейдера и
+- `tools/asset-import`: таблица `shaders:` в `import.ron` называет файл шейдера и
   соответствие свойств Unity параметрам, а не Rust-тип.
 - Inspector: раздел материала показывает параметры по именам (сейчас — поля через рефлексию).
 - Удалить крейт `ac-materials` (и из `games/async-coop/Cargo.toml`, и из зависимостей `ac-game`).
@@ -445,7 +445,7 @@ Unity-проекте во временную папку: все 22 файла с
 
 ### Этап 5. Свет сцены в движок, редактор без кода игры (1–2 дня) — сделан
 
-Итог: `engine/crates/fauri-graphics-core/src/scene_light.rs` — `SceneLightPlugin { scene_depth }`
+Итог: `crates/fauri-graphics-core/src/scene_light.rs` — `SceneLightPlugin { scene_depth }`
 (ambient, небо из полосы граней, экспозиция, MSAA 4x, `DepthPrepass`, если `scene_depth`), на
 камерах, которые есть в момент появления `SceneLighting` (как было в игре: камеры меню и вида
 Слепого игра ведёт сама). Игра подключает его (`ac-game/src/lib.rs`), `view.rs` удалён;
@@ -499,18 +499,18 @@ Unity-проекте во временную папку: все 22 файла с
 ### 8.1. После каждого изменения
 
 ```
-cargo check --manifest-path engine/Cargo.toml
+cargo check --manifest-path Cargo.toml
 cargo check --manifest-path editor/Cargo.toml
 cargo check --manifest-path games/async-coop/Cargo.toml
 cargo check --manifest-path games/async-coop/xr/Cargo.toml
 cargo check --manifest-path games/m3/Cargo.toml
-pwsh engine/tools/check-deps.ps1
+pwsh tools/check-deps.ps1
 ```
 
 ### 8.2. Тесты
 
 ```
-cargo test --manifest-path engine/Cargo.toml -p fauri-graphics-native -p fauri-scene
+cargo test --manifest-path Cargo.toml -p fauri-graphics-native -p fauri-scene
 cargo test --manifest-path editor/Cargo.toml
 cargo test --manifest-path games/async-coop/Cargo.toml      # сейчас 299 тестов
 cargo test --manifest-path games/m3/Cargo.toml              # сейчас 50; идёт около 10 минут
@@ -588,8 +588,8 @@ pwsh games/async-coop/build-quest.ps1 -Fast            # APK в dist/, без у
 
 ## 11. Связанные документы
 
-- `engine/README.md` — раскладка, слои крейтов, нативный рендерер, инструменты.
+- `README.md` — раскладка, слои крейтов, нативный рендерер, инструменты.
 - `editor/README.md` — хаб, редактор, сборка `dist/Hub`, Rebuild.
 - `games/async-coop/README.md` — игра, свои материалы (точность портов), редактор, сборка под Quest.
-- `engine/docs/xr-performance.md` — журнал оптимизации рендера на Quest.
+- `docs/xr-performance.md` — журнал оптимизации рендера на Quest.
 - план редактора `editor/docs/blender-editor-plan.md` — план Blender как редактора сцен (этап 1 сделан; дальше — конвертер в `.bsn`).

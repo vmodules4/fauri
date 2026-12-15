@@ -1,6 +1,6 @@
 # Проект: онлайн в движке (`fauri-online`) и транспорт EOS P2P
 
-28.11.2026, ветка `eos-spike`. Основание — проба `engine/crates/fauri-online-eos` (результаты в её
+28.11.2026, ветка `eos-spike`. Основание — проба `crates/fauri-online-eos` (результаты в её
 README) и анализ интеграции EOS в Unity-проекте `deterministic-architecture`.
 
 ## 0. Состояние на 28.11.2026
@@ -54,7 +54,7 @@ README) и анализ интеграции EOS в Unity-проекте `determ
 ## 3. Крейты
 
 ```
-engine/crates/
+crates/
   fauri-net-link      новый  общий интерфейс соединения: кадры байт, события, без зависимостей
   fauri-net-lan       есть   реализует fauri-net-link поверх TCP; обнаружение по UDP как сейчас
   fauri-online        новый  нейтральный слой: личность игрока, встреча, поиск соперника (интерфейсы)

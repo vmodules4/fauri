@@ -1,0 +1,8 @@
+target/
+dist/
+.eos/
+debug.keystore
+__pycache__/
+*.pyc
+*.blend1
+.idea/

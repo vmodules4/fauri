@@ -1,0 +1,5 @@
+# Text files are LF in every checkout, whatever core.autocrlf says: assets are read byte for
+# byte (into APKs, packs, hashes), so every clone must hold the same bytes.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf

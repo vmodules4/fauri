@@ -32,8 +32,8 @@
 ## 3. Целевая структура
 
 ```
-Cargo.toml                    плоский workspace: engine/crates/*, engine/tools/*, games/m3/**
-xr/Cargo.toml                 XR workspace: engine/xr/*, games/m3/app/m3-xr; [patch] bevy_mod_openxr
+Cargo.toml                    плоский workspace: crates/*, tools/*, games/m3/**
+xr/Cargo.toml                 XR workspace: xr/*, games/m3/app/m3-xr; [patch] bevy_mod_openxr
 
 engine/
   crates/
@@ -115,11 +115,11 @@ XR fauri-input-xr  fauri-graphics-xr  ->  fauri-graphics-xr-hands  ->  fauri-she
 | `xr/m3-xr-render` | `fauri-graphics-xr` | перенос; порты шейдеров рук и контура уходят к владельцам |
 | `xr/m3-xr-visuals` | `fauri-graphics-xr-hands` | перенос; ассеты встраиваются; сам регистрирует материалы в рендере |
 | `xr/m3-xr` | `fauri-shell-xr` + `games/m3/app/m3-xr` | см. связь 5 |
-| `xr/vendor` | `engine/vendor` | перенос, правка `[patch]` |
-| `tools/asset-import` | `engine/tools/asset-import` + `games/m3/import.ron` | списки `MODELS` / `COPIES` / `SKYBOX` — в файл игры |
-| `tools/pack` | `engine/tools/pack` | перенос |
+| `xr/vendor` | `vendor` | перенос, правка `[patch]` |
+| `tools/asset-import` | `tools/asset-import` + `games/m3/import.ron` | списки `MODELS` / `COPIES` / `SKYBOX` — в файл игры |
+| `tools/pack` | `tools/pack` | перенос |
 | `tools/prefab-export`, `tools/bench` | `games/m3/tools/` | перенос |
-| `xr/build-quest.ps1`, `bench-quest.*` | `engine/tools/quest/` | параметры вместо констант (связь 8) |
+| `xr/build-quest.ps1`, `bench-quest.*` | `tools/quest/` | параметры вместо констант (связь 8) |
 
 ## 5. Восемь связей и как они рвутся
 
@@ -213,7 +213,7 @@ XR fauri-input-xr  fauri-graphics-xr  ->  fauri-graphics-xr-hands  ->  fauri-she
 `build-quest.ps1`: `-p m3-xr`, `libm3_xr.so`, `com.m3duel.quest`, `$root\assets`,
 `M3Duel-quest.apk`. То же в `bench-quest.ps1`.
 
-Станет: `engine/tools/quest/build-quest.ps1 -Package -Crate -Manifest -Assets -Out`
+Станет: `tools/quest/build-quest.ps1 -Package -Crate -Manifest -Assets -Out`
 (+ `-Install`, `-Debug`). `games/m3/build-quest.ps1` — обёртка из пяти строк с значениями m3.
 `AndroidManifest.xml` и `debug.keystore` остаются у игры; в engine кладётся шаблон манифеста с
 комментариями, что менять.
@@ -238,11 +238,11 @@ XR fauri-input-xr  fauri-graphics-xr  ->  fauri-graphics-xr-hands  ->  fauri-she
    (`m3 --bot --autoplay --seed 1 --screenshot …`), `bench-quest.ps1` (GPU, CPU), размер APK и exe.
 2. Проверить на пустых крейтах, что XR workspace в `xr/` принимает участников вне своей папки
    (`members = ["../engine/xr/…"]` плюс `package.workspace` в участнике). Если cargo откажет —
-   запасной вариант: у `engine/xr/` свой workspace, у `games/m3/app/m3-xr` свой, `[patch]` и
+   запасной вариант: у `xr/` свой workspace, у `games/m3/app/m3-xr` свой, `[patch]` и
    профили повторяются в workspace игры.
 3. Проверить, что Jackdaw открывает проект с `jackdaw.toml` и `assets/` внутри `games/m3/`. Если
    нет — `jackdaw.toml` остаётся в корне и указывает путь к ассетам.
-4. Скрипт `engine/tools/check-deps.ps1`: падает, если `fauri-*` зависит от `m3-*` или в `engine/`
+4. Скрипт `tools/check-deps.ps1`: падает, если `fauri-*` зависит от `m3-*` или в `engine/`
    встречаются слова игры.
 
 **Итог фазы 0** (цифры — в `docs/engine-split-baseline.md`):
@@ -259,7 +259,7 @@ XR fauri-input-xr  fauri-graphics-xr  ->  fauri-graphics-xr-hands  ->  fauri-she
 
 1. Создать `engine/` и `games/m3/`, перенести все крейты по таблице раздела 4 под старыми именами.
 2. Перенести `assets/`, `content/`, `jackdaw.toml`, `xr/android/` в `games/m3/`; `xr/vendor` в
-   `engine/vendor`.
+   `vendor`.
 3. Поправить пути: оба `Cargo.toml` workspace, `[patch]`, все `include_str!` / `include_bytes!` /
    `CARGO_MANIFEST_DIR` (11 мест: `m3-assets/content.rs`, `m3-flow/content/mod.rs`,
    `m3-fx/tests`, `m3-game` (шрифт), `m3-rules/tests`, `m3-rules-host/tests/lan_content.rs`,
@@ -304,13 +304,13 @@ XR fauri-input-xr  fauri-graphics-xr  ->  fauri-graphics-xr-hands  ->  fauri-she
 
 ### Фаза 6. Инструменты, паки, документы
 
-1. `engine/tools/quest/` с параметрами, обёртка игры (связь 8).
-2. `engine/tools/asset-import` читает `games/m3/import.ron`.
+1. `tools/quest/` с параметрами, обёртка игры (связь 8).
+2. `tools/asset-import` читает `games/m3/import.ron`.
 3. `fauri-content-store` из `m3-flow/content/`: кэш, фоновая загрузка, раздача по LAN, активация,
    отставка сломанного пака. Ключ, уровень контента, порт — параметры. В `m3-flow` остаются экран
    загрузки и передача `rules.wasm` в `RulesModule`.
-4. Документы: `engine/README.md` (слои, как подключить игру), `games/m3/README.md` (правила,
-   запуск, флаги), `docs/xr-performance.md` -> `engine/docs/`.
+4. Документы: `README.md` (слои, как подключить игру), `games/m3/README.md` (правила,
+   запуск, флаги), `docs/xr-performance.md` -> `docs/`.
 5. Финальная проверка критериев раздела 1, включая сборку engine без папки `games/`.
 
 ## 7. Проверка после каждой фазы
