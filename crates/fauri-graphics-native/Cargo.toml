@@ -3,6 +3,7 @@ name = "fauri-graphics-native"
 description = "Native Vulkan renderer on wgpu's device, shared by every platform: StandardMaterial and custom-shader materials, retained draws with instancing and frustum culling, MSAA in tile memory, one render pass; a flat-screen window target (desktop, phones). XR adds its views in fauri-graphics-xr."
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 [dependencies]
 bevy = { workspace = true }

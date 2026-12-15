@@ -3,6 +3,7 @@ name = "fauri-content-store"
 description = "The application's content packs at run time: picking the pack to start with, background download, serving the active pack on the LAN, activation and setting a broken pack aside."
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 [dependencies]
 bevy = { workspace = true }

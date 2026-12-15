@@ -3,6 +3,7 @@ name = "fauri-ui-core"
 description = "World-space 3D UI widgets (pressable buttons, mesh text labels) driven by fauri-input-core pointers."
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 [dependencies]
 bevy = { workspace = true }

@@ -3,6 +3,7 @@ name = "fauri-module-host"
 description = "A bytes-to-bytes module: a built-in function, or a WebAssembly program run in a sandbox (wasmtime JIT, or the wasmi interpreter where JIT is not allowed) with a fuel budget per call and a memory cap."
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 [features]
 # The interpreter is always built (iOS needs it, other platforms can pick it); the feature is

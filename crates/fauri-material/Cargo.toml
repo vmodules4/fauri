@@ -3,6 +3,7 @@ name = "fauri-material"
 description = "Materials made of a shader file and data, one shader for both renderers: `ShaderMaterial` (shader, pipeline state, parameters, textures from a material file), the shader API (`#import fauri`) for Bevy's renderer; the native renderer has its own module with the same names."
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 [dependencies]
 bevy = { workspace = true }

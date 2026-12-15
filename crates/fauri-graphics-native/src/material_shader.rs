@@ -1,5 +1,5 @@
 //! Material shaders are written against the engine's shader API (`#import fauri`, see "Shader
-//! API" in engine/README.md): one file for both renderers. Bevy composes them with naga_oil and
+//! API" in docs/notes-ru.md): one file for both renderers. Bevy composes them with naga_oil and
 //! its own `fauri` module; this composes them the same way with the native renderer's `fauri`
 //! module (`fauri_shader_api::NATIVE_MODULE`), so the same syntax (`fauri::name`, `#ifdef`,
 //! `#{DEF}`) works here.

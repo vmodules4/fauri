@@ -3049,7 +3049,7 @@ dependencies = [
 
 [[package]]
 name = "eos-probe-android"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "android-activity",
  "fauri-online-eos",
@@ -3125,14 +3125,14 @@ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
 name = "fauri-app-screens"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bevy",
 ]
 
 [[package]]
 name = "fauri-assets-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bevy",
  "fauri-app-screens",
@@ -3142,11 +3142,11 @@ dependencies = [
 
 [[package]]
 name = "fauri-codec"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "fauri-content-packs"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ed25519-dalek",
  "getrandom 0.3.4",
@@ -3156,7 +3156,7 @@ dependencies = [
 
 [[package]]
 name = "fauri-content-store"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bevy",
  "fauri-assets-core",
@@ -3165,11 +3165,11 @@ dependencies = [
 
 [[package]]
 name = "fauri-contract"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "fauri-graphics-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bevy",
  "fauri-assets-core",
@@ -3179,7 +3179,7 @@ dependencies = [
 
 [[package]]
 name = "fauri-graphics-edges"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bevy",
  "fauri-graphics-native",
@@ -3188,7 +3188,7 @@ dependencies = [
 
 [[package]]
 name = "fauri-graphics-fx"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bevy",
  "fauri-assets-core",
@@ -3199,7 +3199,7 @@ dependencies = [
 
 [[package]]
 name = "fauri-graphics-native"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ash",
  "bevy",
@@ -3213,7 +3213,7 @@ dependencies = [
 
 [[package]]
 name = "fauri-graphics-xr"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ash",
  "bevy",
@@ -3228,11 +3228,22 @@ dependencies = [
 
 [[package]]
 name = "fauri-graphics-xr-hands"
-version = "0.1.0"
+version = "0.2.0"
+dependencies = [
+ "bevy",
+ "bevy_mod_xr",
+ "fauri-input-core",
+ "fauri-input-xr",
+]
+
+[[package]]
+name = "fauri-graphics-xr-hands-meta"
+version = "0.2.0"
 dependencies = [
  "bevy",
  "bevy_mod_xr",
  "fauri-graphics-native",
+ "fauri-graphics-xr-hands",
  "fauri-input-core",
  "fauri-input-xr",
  "fauri-shader-api",
@@ -3240,14 +3251,14 @@ dependencies = [
 
 [[package]]
 name = "fauri-input-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bevy",
 ]
 
 [[package]]
 name = "fauri-input-desktop"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bevy",
  "fauri-input-core",
@@ -3255,7 +3266,7 @@ dependencies = [
 
 [[package]]
 name = "fauri-input-xr"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bevy",
  "bevy_mod_openxr",
@@ -3266,7 +3277,7 @@ dependencies = [
 
 [[package]]
 name = "fauri-input-xr-meta"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bevy",
  "bevy_mod_openxr",
@@ -3278,7 +3289,7 @@ dependencies = [
 
 [[package]]
 name = "fauri-material"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bevy",
  "fauri-graphics-native",
@@ -3289,7 +3300,7 @@ dependencies = [
 
 [[package]]
 name = "fauri-module-host"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "fauri-codec",
  "wasmi",
@@ -3299,7 +3310,7 @@ dependencies = [
 
 [[package]]
 name = "fauri-net-lan"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "fauri-net-link",
  "socket2",
@@ -3307,11 +3318,11 @@ dependencies = [
 
 [[package]]
 name = "fauri-net-link"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "fauri-net-room"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "fauri-codec",
  "fauri-net-lan",
@@ -3320,7 +3331,7 @@ dependencies = [
 
 [[package]]
 name = "fauri-online"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bevy",
  "fauri-net-link",
@@ -3328,7 +3339,7 @@ dependencies = [
 
 [[package]]
 name = "fauri-online-eos"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "android-activity",
  "fauri-net-link",
@@ -3339,14 +3350,14 @@ dependencies = [
 
 [[package]]
 name = "fauri-pack"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "fauri-content-packs",
 ]
 
 [[package]]
 name = "fauri-physics-avian"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "avian3d",
  "bevy",
@@ -3355,7 +3366,7 @@ dependencies = [
 
 [[package]]
 name = "fauri-physics-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bevy",
  "fauri-scene",
@@ -3363,7 +3374,7 @@ dependencies = [
 
 [[package]]
 name = "fauri-scene"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bevy",
  "jackdaw_bsn",
@@ -3373,14 +3384,14 @@ dependencies = [
 
 [[package]]
 name = "fauri-shader-api"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bevy",
 ]
 
 [[package]]
 name = "fauri-shell-desktop"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bevy",
  "fauri-app-screens",
@@ -3394,7 +3405,7 @@ dependencies = [
 
 [[package]]
 name = "fauri-shell-xr"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-channel",
  "bevy",
@@ -3414,7 +3425,7 @@ dependencies = [
 
 [[package]]
 name = "fauri-ui-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bevy",
  "fauri-graphics-native",
@@ -6077,7 +6088,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "render-bench"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bevy",
  "fauri-graphics-native",
@@ -8391,3 +8402,35 @@ name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
+
+[[patch.unused]]
+name = "fauri-android"
+version = "0.2.0"
+
+[[patch.unused]]
+name = "fauri-asset-import"
+version = "0.2.0"
+
+[[patch.unused]]
+name = "fauri-cli"
+version = "0.2.0"
+
+[[patch.unused]]
+name = "fauri-editor"
+version = "0.2.0"
+
+[[patch.unused]]
+name = "fauri-editor-api"
+version = "0.2.0"
+
+[[patch.unused]]
+name = "fauri-editor-app"
+version = "0.2.0"
+
+[[patch.unused]]
+name = "fauri-hub"
+version = "0.2.0"
+
+[[patch.unused]]
+name = "fauri-session"
+version = "0.2.0"

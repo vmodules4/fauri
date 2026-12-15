@@ -1,0 +1,12 @@
+[package]
+name = "fauri-graphics-xr-hands"
+description = "What the XR player sees of their own input, in plain shapes: a sphere on every tracked hand joint, a beam along the ray, a dot on what it points at."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+bevy = { workspace = true }
+bevy_mod_xr = { workspace = true }
+fauri-input-core = { workspace = true }
+fauri-input-xr = { workspace = true }

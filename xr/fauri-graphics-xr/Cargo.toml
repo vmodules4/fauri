@@ -3,6 +3,7 @@ name = "fauri-graphics-xr"
 description = "The native renderer's XR target (fauri-graphics-native draws): both eyes in one multiview pass straight into the OpenXR swapchain, eye poses, fixed foveation, sky layer, passthrough, Application SpaceWarp."
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 [dependencies]
 bevy = { workspace = true }

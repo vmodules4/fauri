@@ -2,7 +2,7 @@
 //! `fauri::standard_vertex(v)`, `fauri::time()`...) and is one file for both renderers. Each
 //! renderer has its own module of the same names: `shaders/fauri_bevy.wgsl` for Bevy's
 //! ([`ShaderApiPlugin`]) and `shaders/fauri_native.wgsl` for the native one ([`NATIVE_MODULE`],
-//! composed by `fauri-graphics-native`). See "Shader API" in engine/README.md.
+//! composed by `fauri-graphics-native`). See "Shader API" in docs/notes-ru.md.
 //!
 //! A material type whose shader is written against the API calls [`api_pipeline`] from
 //! `Material::specialize` and registers the same text with the native renderer.

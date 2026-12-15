@@ -3,6 +3,7 @@ name = "render-bench"
 description = "The same GPU-heavy scene drawn by Bevy's renderer or (feature `native`) by the native Vulkan renderer (fauri-graphics-native), to compare their frame times on a desktop."
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish = false
 
 [features]

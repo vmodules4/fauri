@@ -2,6 +2,7 @@
 name = "fauri-codec"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 description = "Little-endian byte Writer and a Reader that never panics on bad input, for byte protocols. No dependencies, builds for wasm32."
 
 [dependencies]

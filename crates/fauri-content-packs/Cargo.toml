@@ -2,6 +2,7 @@
 name = "fauri-content-packs"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 description = "Signed content packs: manifest, verification, local cache, download over TCP or HTTP(S). No engine."
 
 [dependencies]

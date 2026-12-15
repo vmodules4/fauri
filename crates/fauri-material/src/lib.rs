@@ -2,7 +2,7 @@
 //!
 //! A material shader imports the engine's shader API (`#import fauri`, then `fauri::standard_vertex`,
 //! `fauri::time()`...): the same names in both renderers (`fauri-shader-api`). See "Shader API" in
-//! engine/README.md; `shaders/samples` shows each part of it.
+//! docs/notes-ru.md; `shaders/samples` shows each part of it.
 //!
 //! [`ShaderMaterial`] draws any such shader: which one, the pipeline state, parameters and
 //! textures are the material's data (a material file), not its type. [`ShaderMaterialPlugin`]
@@ -48,7 +48,7 @@ impl Plugin for ShaderMaterialPlugin {
 #[cfg(test)]
 mod tests {
     /// The samples, as the native renderer composes and compiles them. Bevy's side compiles
-    /// them when it draws them (see engine/README.md, "Shader API").
+    /// them when it draws them (see docs/notes-ru.md, "Shader API").
     #[test]
     fn samples_compile_for_the_native_renderer() {
         let samples = [

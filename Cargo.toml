@@ -1,5 +1,5 @@
-# The engine: a Cargo workspace of its own. It knows no game (tools/check-deps.ps1); the games'
-# workspaces (`games/*`, `games/*/xr`) and the editor (`editor/`) depend on these crates by path.
+# The engine: a Cargo workspace of its own. It knows no game and no editor (tools/check-deps.ps1);
+# they depend on these crates by git tag.
 [workspace]
 resolver = "2"
 members = [
@@ -36,6 +36,8 @@ members = [
     "xr/fauri-graphics-xr-hands",
     "xr/fauri-graphics-xr",
     "xr/fauri-shell-xr",
+    # Not under the engine's licence (closed/README.md); nothing outside `closed/` depends on it.
+    "closed/fauri-graphics-xr-hands-meta",
 ]
 # What a plain `cargo build` here builds: everything but the OpenXR and Android crates, which
 # are built by name (`-p`) or through a game's XR application.
@@ -71,8 +73,10 @@ default-members = [
 exclude = ["vendor"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
+license = "MIT"
+repository = "https://github.com/vmodules4/fauri"
 
 [workspace.dependencies]
 fauri-app-screens = { path = "crates/fauri-app-screens" }
@@ -105,6 +109,7 @@ fauri-graphics-xr-hands = { path = "xr/fauri-graphics-xr-hands" }
 fauri-input-xr = { path = "xr/fauri-input-xr" }
 fauri-input-xr-meta = { path = "xr/fauri-input-xr-meta" }
 fauri-shell-xr = { path = "xr/fauri-shell-xr" }
+fauri-graphics-xr-hands-meta = { path = "closed/fauri-graphics-xr-hands-meta" }
 
 serde = { version = "1", features = ["derive"] }
 ron = "0.12"

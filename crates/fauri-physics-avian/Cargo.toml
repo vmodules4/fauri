@@ -3,6 +3,7 @@ name = "fauri-physics-avian"
 description = "Rigid bodies by the Avian physics engine: its plugins set up for a game (step rate, gravity, smooth motion between steps), a scene's colliders and meshes made static solids, and a message for each hit of a body that asks for them."
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 [dependencies]
 bevy = { workspace = true }

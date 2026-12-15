@@ -6,7 +6,7 @@
 //! passthrough, quitting and the debug flags, and calls the game's hooks:
 //!
 //! ```ignore
-//! XrShell { app_name: "My Game", flags_property: "debug.mygame.flags", .. }.run(
+//! XrShell { app_name: "My Game", flags_property: "debug.mygame.flags", visuals: None, .. }.run(
 //!     |app, flags| { /* before the engine plugins: asset sources */ },
 //!     |app, flags| { app.add_plugins(MyGamePlugin); },
 //! )
@@ -73,6 +73,11 @@ pub struct XrShell {
     /// override). 16 bits are enough for a scene at metres and save tile memory; panels whose
     /// layers are fractions of a millimetre apart at arm's length need 32.
     pub depth32: bool,
+    /// Draws the player's hands, rays and cursors instead of the engine's plain ones
+    /// (`fauri_graphics_xr_hands::XrVisualsPlugin`): adds the application's own plugin for them.
+    /// Called where the engine's would be added, with input already set up; not called with the
+    /// `novisuals` flag.
+    pub visuals: Option<fn(&mut App, &Flags)>,
 }
 
 impl XrShell {
@@ -96,7 +101,10 @@ impl XrShell {
         // Meta's own hand extensions: read only where the runtime has them.
         app.add_plugins((InteractPlugin, XrInputPlugin { action_set: self.action_set }, fauri_input_xr_meta::MetaHandsPlugin));
         if !flags.has("novisuals") {
-            app.add_plugins(XrVisualsPlugin { demo: flags.has("handdemo"), hand_opacity: flags.value("handalpha") });
+            match self.visuals {
+                Some(add) => add(&mut app, &flags),
+                None => drop(app.add_plugins(XrVisualsPlugin)),
+            }
         }
         session::place_tracking_root(&mut app, self.eyes);
         if !flags.has("nogame") {

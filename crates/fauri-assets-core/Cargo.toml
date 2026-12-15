@@ -3,6 +3,7 @@ name = "fauri-assets-core"
 description = "Asset sets tied to an application's screens (loaded before a screen is entered, released after it is left) and the active content: data tables and the files of a content pack."
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 [dependencies]
 bevy = { workspace = true }

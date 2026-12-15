@@ -3,6 +3,7 @@ name = "fauri-graphics-core"
 description = "Basic 3D presentation: Unity-style PBR materials, multi-part models, lighting and sky configured by the application, keyframe animation clips from a content table, the passthrough switch."
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 [dependencies]
 bevy = { workspace = true }

@@ -3,6 +3,7 @@ name = "fauri-graphics-fx"
 description = "Particle effects described by a content table: bursts, glows, flights and ribbon trails, and the systems that animate them."
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 [dependencies]
 bevy = { workspace = true }

@@ -3,6 +3,7 @@ name = "fauri-shell-xr"
 description = "XR application shell: OpenXR session, eye-level tracking origin, native renderer from debug flags, XR pointers and hand visuals, passthrough, crash log, orderly quit; the game adds its plugins through a hook."
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 # The Khronos OpenXR loader an Android application of this shell carries beside its own library
 # (android/libs/<abi>/libopenxr_loader.so): `fauri android build` puts the libraries of every

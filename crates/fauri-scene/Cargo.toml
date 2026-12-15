@@ -3,6 +3,7 @@ name = "fauri-scene"
 description = "Scenes, prefabs and materials authored in the Jackdaw editor (.bsn), loaded through the asset server and spawned - without the editor's own runtime."
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 [features]
 # Plays the glTF animation clips scenes name (`PlaySceneClip`): Bevy's animation and glTF

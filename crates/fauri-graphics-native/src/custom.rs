@@ -6,7 +6,7 @@
 //! ```
 //!
 //! The shader is the one Bevy's renderer draws the material with, written against the shader
-//! API (`#import fauri`, see "Shader API" in engine/README.md) and composed with the native
+//! API (`#import fauri`, see "Shader API" in docs/notes-ru.md) and composed with the native
 //! renderer's module of it (`material_shader`): texture slots in group 1, the material's
 //! uniform at group 2 binding 0, the joint matrices at binding 1 for skinned meshes. It is built
 //! in or a file in the assets, compiled again when the file changes (`shader_sync`).
