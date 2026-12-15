@@ -70,7 +70,7 @@ pub struct SceneLighting {
 }
 
 /// The id the entity's object has in the file the scene is made of (a Blender object's
-/// `eng_id`): the same after the object is renamed or moved in its tree. Tools find an entity's
+/// `fauri_id`): the same after the object is renamed or moved in its tree. Tools find an entity's
 /// object by it - an editor's selection shown in Blender and back; the game does not read it.
 #[derive(Component, Reflect, Debug, Clone, Default, PartialEq, Eq, Hash)]
 #[reflect(Component, Default)]

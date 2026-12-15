@@ -22,7 +22,7 @@ pub fn engine_fits(wanted: &str) -> bool {
 
 /// The material's custom property (glTF extras) holding its shader nodes, written by the
 /// add-on (`nodes.py`) for the converter.
-pub const NODES_KEY: &str = "eng_nodes";
+pub const NODES_KEY: &str = "fauri_nodes";
 
 /// The first line of a shader generated from Blender's nodes: the editor's list of the
 /// project's shaders leaves those out.
