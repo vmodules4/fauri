@@ -26,9 +26,9 @@ That gives you a spinning cube you can click, a `quest/` folder for the headset 
 ```toml
 [dependencies]
 bevy = { version = "0.19.1", default-features = false }
-fauri-shell-desktop = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.2.0" }
-fauri-input-desktop = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.2.0" }
-fauri-input-core    = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.2.0" }
+fauri-shell-desktop = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.0" }
+fauri-input-desktop = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.0" }
+fauri-input-core    = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.0" }
 ```
 
 ```rust
@@ -110,29 +110,38 @@ Take only what you need. Nothing here depends on a game or on the editor.
 | `fauri-graphics-xr-hands` | the player's hands, ray and cursor |
 | `fauri-physics-core`, `fauri-physics-avian` | thrown bodies without or with a physics engine |
 | `fauri-net-link`, `fauri-net-lan`, `fauri-net-room` | a link to another player, LAN discovery, rooms |
-| `fauri-online`, `fauri-online-eos` | matchmaking and voice; Epic Online Services behind it |
+| `fauri-online` | matchmaking, rooms and voice without naming a provider |
 | `fauri-content-packs`, `fauri-content-store` | signed content packs, downloaded and swapped at run time |
 | `fauri-module-host` | game rules as a sandboxed wasm module |
 | `fauri-codec` | byte reader and writer that never panic |
 
 Each crate's `src/lib.rs` starts with how to use it.
 
-## Plugging in your own parts
+## Plugins
 
-Everything is a Bevy plugin, so you add yours in the same closure as the game. Two places take a
-replacement for something the engine does itself:
+Everything is a Bevy plugin, so you add yours in the same closure as the game. A few places take
+a replacement for something the engine does itself or leaves open:
 
 - `XrShell::visuals`: your own hands, ray and cursor instead of the plain ones.
+- `fauri_online::Matchmaker` and `VoiceChat`: an online provider. The engine ships none.
 - `add_native_material::<M>()`: your own material in the native renderer.
+- `[package.metadata.fauri]` in a crate's manifest: native libraries and files the crate needs
+  inside an Android APK (`android-libs`, `android-files`).
 
-`closed/` holds one such replacement that is **not** MIT (hands from the Meta SDK). The engine
-does not depend on it. See `closed/README.md`.
+A plugin lives in a repository of its own and depends on the engine by tag, like a game. That is
+also where anything that cannot be MIT goes; the engine holds no such code. Two exist, both
+private for now:
+
+| Repository | What | Why not here |
+|---|---|---|
+| `fauri-meta-hands` | Meta's hand model, ray and cursor for `XrShell::visuals` | derived from the Meta Interaction SDK |
+| `fauri-eos` | Epic Online Services behind `fauri-online` | follows Epic's SDK |
 
 ## Working on the engine
 
 ```
 cargo test
-pwsh tools/check-deps.ps1     # the engine must not depend on a game, the editor or closed/
+pwsh tools/check-deps.ps1     # the engine must not depend on a game or the editor
 ```
 
 To change the engine and a game together, clone them side by side and let Cargo use the local
@@ -149,4 +158,4 @@ Longer notes, in Russian for now: `docs/notes-ru.md`.
 
 ## Licence
 
-MIT, see `LICENSE`. Third-party parts are listed in `THIRD-PARTY.md`. `closed/` is excluded.
+MIT, see `LICENSE`. Third-party parts are listed in `THIRD-PARTY.md`.

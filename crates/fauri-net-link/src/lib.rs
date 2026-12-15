@@ -2,8 +2,8 @@
 //!
 //! A game exchanges opaque byte frames with its rival (for a deterministic lockstep game: only
 //! the inputs). Frames arrive whole, in order and exactly once, or the link reports
-//! [`LinkEvent::Closed`]. Transports implement [`Link`]: `fauri-net-lan` over TCP, `fauri-online-eos`
-//! over Epic's P2P relay network.
+//! [`LinkEvent::Closed`]. Transports implement [`Link`]: `fauri-net-lan` over TCP, an online
+//! provider's plugin over its relay network.
 //!
 //! [`queue_link`] is the building block for transports driven by someone else's thread or
 //! tick: the game holds the [`QueueLink`], the transport the [`QueueEnd`].

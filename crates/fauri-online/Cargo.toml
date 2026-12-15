@@ -1,6 +1,6 @@
 [package]
 name = "fauri-online"
-description = "Online play without naming a provider: quick match and rooms joined by code, links to the others (fauri-net-link), voice chat; providers (fauri-online-eos) implement it."
+description = "Online play without naming a provider: quick match and rooms joined by code, links to the others (fauri-net-link), voice chat; providers are plugins that implement it."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

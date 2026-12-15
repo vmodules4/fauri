@@ -21,7 +21,6 @@ members = [
     "crates/fauri-net-link",
     "crates/fauri-net-room",
     "crates/fauri-online",
-    "crates/fauri-online-eos",
     "crates/fauri-physics-avian",
     "crates/fauri-physics-core",
     "crates/fauri-scene",
@@ -30,14 +29,11 @@ members = [
     "crates/fauri-ui-core",
     "tools/pack",
     "tools/render-bench",
-    "tools/eos-probe-android",
     "xr/fauri-input-xr",
     "xr/fauri-input-xr-meta",
     "xr/fauri-graphics-xr-hands",
     "xr/fauri-graphics-xr",
     "xr/fauri-shell-xr",
-    # Not under the engine's licence (closed/README.md); nothing outside `closed/` depends on it.
-    "closed/fauri-graphics-xr-hands-meta",
 ]
 # What a plain `cargo build` here builds: everything but the OpenXR and Android crates, which
 # are built by name (`-p`) or through a game's XR application.
@@ -60,7 +56,6 @@ default-members = [
     "crates/fauri-net-link",
     "crates/fauri-net-room",
     "crates/fauri-online",
-    "crates/fauri-online-eos",
     "crates/fauri-physics-avian",
     "crates/fauri-physics-core",
     "crates/fauri-scene",
@@ -73,7 +68,7 @@ default-members = [
 exclude = ["vendor"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/vmodules4/fauri"
@@ -97,7 +92,6 @@ fauri-net-lan = { path = "crates/fauri-net-lan" }
 fauri-net-link = { path = "crates/fauri-net-link" }
 fauri-net-room = { path = "crates/fauri-net-room" }
 fauri-online = { path = "crates/fauri-online" }
-fauri-online-eos = { path = "crates/fauri-online-eos" }
 fauri-physics-avian = { path = "crates/fauri-physics-avian" }
 fauri-physics-core = { path = "crates/fauri-physics-core" }
 fauri-scene = { path = "crates/fauri-scene" }
@@ -109,7 +103,6 @@ fauri-graphics-xr-hands = { path = "xr/fauri-graphics-xr-hands" }
 fauri-input-xr = { path = "xr/fauri-input-xr" }
 fauri-input-xr-meta = { path = "xr/fauri-input-xr-meta" }
 fauri-shell-xr = { path = "xr/fauri-shell-xr" }
-fauri-graphics-xr-hands-meta = { path = "closed/fauri-graphics-xr-hands-meta" }
 
 serde = { version = "1", features = ["derive"] }
 ron = "0.12"

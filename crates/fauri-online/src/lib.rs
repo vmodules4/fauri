@@ -1,6 +1,6 @@
 //! Online play without naming a provider.
 //!
-//! The application creates a provider's [`Matchmaker`] (EOS: `fauri_online_eos::EosOnline`) and
+//! The application creates a provider's [`Matchmaker`] (a plugin; the engine ships none) and
 //! inserts it as the [`Online`] resource. Without the resource the game simply has no online
 //! play. Two ways to meet:
 //!

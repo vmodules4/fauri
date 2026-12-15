@@ -1,9 +1,9 @@
 //! Voice chat with the others of an online match or room, without naming a provider.
 //!
-//! The application inserts the provider's [`VoiceChat`] as the [`Voice`] resource (EOS:
-//! `EosOnline::voice`); the game reads [`VoiceState`] to show who is talking and offers mute
-//! buttons, or mutes by its own rules. The provider decides when the voice is on: with EOS, for
-//! as long as the player is in a match or a room. Without the resource the game has no voice.
+//! The application inserts the provider's [`VoiceChat`] as the [`Voice`] resource;
+//! the game reads [`VoiceState`] to show who is talking and offers mute
+//! buttons, or mutes by its own rules. The provider decides when the voice is on (usually for
+//! as long as the player is in a match or a room). Without the resource the game has no voice.
 
 use std::sync::Mutex;
 
