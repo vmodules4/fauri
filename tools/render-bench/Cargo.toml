@@ -1,13 +1,13 @@
 [package]
 name = "render-bench"
-description = "The same GPU-heavy scene drawn by Bevy's renderer or (feature `native`) by the native Vulkan renderer (eng-graphics-native), to compare their frame times on a desktop."
+description = "The same GPU-heavy scene drawn by Bevy's renderer or (feature `native`) by the native Vulkan renderer (fauri-graphics-native), to compare their frame times on a desktop."
 version.workspace = true
 edition.workspace = true
 publish = false
 
 [features]
-native = ["dep:eng-graphics-native"]
+native = ["dep:fauri-graphics-native"]
 
 [dependencies]
 bevy = { workspace = true }
-eng-graphics-native = { workspace = true, optional = true }
+fauri-graphics-native = { workspace = true, optional = true }

@@ -6,14 +6,14 @@
 
 Состояние: этапы 0–2 сделаны (API шейдера, нативный рендерер читает шейдеры из файлов с
 перезагрузкой, четыре слота текстур, время и оси камеры в кадре, материал
-`eng_material::ShaderMaterial` в обоих рендерерах и в общем редакторе; раздел «Shader API» в
-`engine/README.md`). Этапы 3 и 4 сделаны: четыре материала Async Coop — файлы `eng_material::ShaderMaterial` с
+`fauri_material::ShaderMaterial` в обоих рендерерах и в общем редакторе; раздел «Shader API» в
+`engine/README.md`). Этапы 3 и 4 сделаны: четыре материала Async Coop — файлы `fauri_material::ShaderMaterial` с
 параметрами по именам и одним шейдером на оба рендерера; крейт `ac-materials` и
-`assets/shaders/native` удалены. Этап 5 сделан: свет сцены — `eng_graphics_core::SceneLightPlugin`,
-общий `eng-editor` показывает сцены игры как `ac-editor`. Цель раздела 1 достигнута. Глубина
+`assets/shaders/native` удалены. Этап 5 сделан: свет сцены — `fauri_graphics_core::SceneLightPlugin`,
+общий `fauri-editor` показывает сцены игры как `ac-editor`. Цель раздела 1 достигнута. Глубина
 сцены в нативном рендерере тоже сделана (решение 5.2, см. этап 3). Этап 6 сделан: шейдеры
 движка — на том же API, портов для нативного рендерера не осталось; оба модуля API лежат в
-крейте `eng-shader-api`. Остаётся проверка и замер на Quest.
+крейте `fauri-shader-api`. Остаётся проверка и замер на Quest.
 
 Разделы 2–6 описывают исходное состояние и решения (пути и имена в них — на момент написания);
 что получилось и где лежит теперь — в итогах этапов раздела 7 и в `engine/README.md`.
@@ -31,7 +31,7 @@ Bevy и порт для нативного рендерера. Редактор�
 3. **Новый материал или параметр — без пересборки**: появился файл — работает в редакторе и игре.
 4. **Шейдеры перезагружаются на лету в обоих рендерерах** (сейчас нативные порты вкомпилированы).
 5. **Свет сцены применяет движок**, а не игра.
-6. **Общий `eng-editor.exe` показывает сцены игры как в игре без кода игры.** Пакет редактора
+6. **Общий `fauri-editor.exe` показывает сцены игры как в игре без кода игры.** Пакет редактора
    игры (`ac-editor`) остаётся необязательным: вид Слепого и виды с мест игроков.
 7. Крейт `ac-materials` и папка `assets/shaders/native` исчезают.
 
@@ -45,7 +45,7 @@ Bevy и порт для нативного рендерера. Редактор�
 | Workspace | Манифест | Что в нём |
 |---|---|---|
 | движок | `engine/Cargo.toml` | `engine/crates/*`, `engine/xr/*`, `engine/tools/*`; задаёт версию Bevy (0.19.1) и патч `bevy_mod_openxr` |
-| редактор | `editor/Cargo.toml` | `eng-editor-api`, `eng-editor`, `app` (бинарник `eng-editor`), `hub` (`eng-hub`) |
+| редактор | `editor/Cargo.toml` | `fauri-editor-api`, `fauri-editor`, `app` (бинарник `fauri-editor`), `hub` (`fauri-hub`) |
 | Async Coop | `games/async-coop/Cargo.toml` | крейты игры, `ac-desktop`, `editor` (`ac-editor`), `tools/bank-extract` |
 | Async Coop XR | `games/async-coop/xr/Cargo.toml` | `app/ac-xr` |
 | Match 3 Duel | `games/m3/Cargo.toml` | крейты игры, `m3-desktop`, инструменты |
@@ -69,13 +69,13 @@ workspace) — при добавлении фичи правьте нужный 
 | Шейдеры для Bevy | `games/async-coop/assets/shaders/*.wgsl` |
 | Порты для нативного рендерера | `games/async-coop/assets/shaders/native/*.wgsl` (вкомпилированы через `include_str!`) |
 | Файлы материалов | `games/async-coop/assets/materials/*.bsn` (70 шт.: 48 `StandardMaterial`, 19 `GradientSurface`, по одному `CandleFlame`, `CandleGlow`, `GroundFog`) |
-| Загрузчик материалов из `.bsn` | `engine/crates/eng-scene/src/loader.rs` (`MaterialFileLoader<M>`), `lib.rs` (`SceneMaterialApp::add_scene_material`) |
-| Нативный рендерер: свои материалы | `engine/crates/eng-graphics-native/src/custom.rs` (`NativeMaterialDesc`, `add_native_material`, `MAX_UNIFORM = 256`), `customs.rs` (конвейеры), `shaders.rs` (`custom_source`, `validate_custom_shader`), `shaders/custom_prelude.wgsl`, `shaders/custom_skin.wgsl` |
-| Свет сцены | компонент `SceneLighting` — `engine/crates/eng-scene/src/data.rs`; применение — `games/async-coop/crates/ac-game/src/view.rs` (50 строк) |
+| Загрузчик материалов из `.bsn` | `engine/crates/fauri-scene/src/loader.rs` (`MaterialFileLoader<M>`), `lib.rs` (`SceneMaterialApp::add_scene_material`) |
+| Нативный рендерер: свои материалы | `engine/crates/fauri-graphics-native/src/custom.rs` (`NativeMaterialDesc`, `add_native_material`, `MAX_UNIFORM = 256`), `customs.rs` (конвейеры), `shaders.rs` (`custom_source`, `validate_custom_shader`), `shaders/custom_prelude.wgsl`, `shaders/custom_skin.wgsl` |
+| Свет сцены | компонент `SceneLighting` — `engine/crates/fauri-scene/src/data.rs`; применение — `games/async-coop/crates/ac-game/src/view.rs` (50 строк) |
 | Что редактор берёт у игры | `games/async-coop/crates/ac-game/src/preview.rs` (`PreviewPlugin`), `games/async-coop/editor/src/main.rs` |
-| Предпросмотр материала и поля в Inspector | `editor/crates/eng-editor/src/material.rs`, `ui/inspect.rs` (`asset_section`) |
+| Предпросмотр материала и поля в Inspector | `editor/crates/fauri-editor/src/material.rs`, `ui/inspect.rs` (`asset_section`) |
 | Импорт материалов из Unity | `engine/tools/asset-import`, таблица `shaders:` в `games/async-coop/import.ron` (строки ~247–283) |
-| Такая же двойственность в движке | `engine/crates/eng-graphics-edges/src/shaders{,/native}`, `engine/crates/eng-ui-core/src/shaders{,/native}`, `engine/xr/eng-graphics-xr-hands/src/shaders{,/native}` |
+| Такая же двойственность в движке | `engine/crates/fauri-graphics-edges/src/shaders{,/native}`, `engine/crates/fauri-ui-core/src/shaders{,/native}`, `engine/xr/fauri-graphics-xr-hands/src/shaders{,/native}` |
 
 ## 3. Как устроено сейчас
 
@@ -146,16 +146,16 @@ ac_materials::GroundFog {
 В сценах используются восемь игровых компонентов: `ObjectsLayer` (489), `BlindableObject` (273),
 `BlindOutlineObject`, `Seat`, `FocusCamera`, `ManualRest`, `ManualOpen`, `BombAnchor`. Это
 маркеры: на картинку они влияют только через вид Слепого. Без кода игры редактор показывает их
-как «из файла, не применён» (`eng_scene::UnknownComponents`) — это нормально.
+как «из файла, не применён» (`fauri_scene::UnknownComponents`) — это нормально.
 
 ### 3.4. Что материалы берут у рендерера (итог этапа 0)
 
-| Материал | Берёт из API | Пример в `eng-material/src/shaders/samples` |
+| Материал | Берёт из API | Пример в `fauri-material/src/shaders/samples` |
 |---|---|---|
 | Candle Flame | `standard_vertex`, текстура × цвет | `textured_unlit.wgsl` |
 | Candle Glow | свой вершинный: `model`, `time`, `camera_position/right/up`, `world_to_clip`; `additive` | `billboard_glow.wgsl` |
 | Gradient Surface | нормаль объекта в своём выходе вершины, рампа, `diffuse_light`; в Bevy сейчас ещё две текстуры и полный PBR (решения 5.1, 5.3) | `lit_ramp.wgsl` |
-| Ground Fog | `time`, `view_depth`, `scene_depth` под `ENG_SCENE_DEPTH`, иначе «пол» из параметра; прозрачный (решение 5.2) | `height_fog.wgsl` |
+| Ground Fog | `time`, `view_depth`, `scene_depth` под `FAURI_SCENE_DEPTH`, иначе «пол» из параметра; прозрачный (решение 5.2) | `height_fog.wgsl` |
 
 ## 4. Что уже проверено
 
@@ -220,9 +220,9 @@ impl Material for ShaderMaterial {
 
 Попутно выяснено:
 
-- перезагрузка файлов работает только с фичей Bevy `file_watcher`; её включает `eng-editor`, у
-  `eng-shell-desktop` самой по себе её нет;
-- `eng-scene` умеет показывать сцену, собранную в коде (`SceneFile::from_text`) — на этом
+- перезагрузка файлов работает только с фичей Bevy `file_watcher`; её включает `fauri-editor`, у
+  `fauri-shell-desktop` самой по себе её нет;
+- `fauri-scene` умеет показывать сцену, собранную в коде (`SceneFile::from_text`) — на этом
   построен предпросмотр материала в редакторе;
 - горячая подмена кода систем (фича Bevy `hotpatching`) требует внешнего `dx`; от неё
   отказались, вместо неё в редакторе есть Rebuild (F5).
@@ -230,7 +230,7 @@ impl Material for ShaderMaterial {
 ## 5. Решения, которые принимает владелец проекта
 
 Приняты (перед этапом 3): 5.1 — общий рассеянный свет в обоих рендерерах; 5.2 — ветка
-`ENG_SCENE_DEPTH` в одном файле, **и** глубину сцены добавить в нативный рендерер с настройкой
+`FAURI_SCENE_DEPTH` в одном файле, **и** глубину сцены добавить в нативный рендерер с настройкой
 проекта, которая её выключает, если она дорога для игры (отдельная работа, ещё не сделана, см.
 этап 3); 5.3 — блик на шлеме не включать; тени — оставить (Gradient Surface и Candle Flame
 отбрасывают и принимают тени в Bevy).
@@ -244,7 +244,7 @@ impl Material for ShaderMaterial {
 2. **Туман и глубина сцены.** Варианты:
    - добавить глубину сцены в нативный рендерер (дороже; туман станет точным и на шлеме; надо
      мерить кадр на Quest);
-   - (рекомендуется для первого прохода) одна ветка под условием `ENG_SCENE_DEPTH` в одном файле:
+   - (рекомендуется для первого прохода) одна ветка под условием `FAURI_SCENE_DEPTH` в одном файле:
      с глубиной — как сейчас в Bevy, без неё — «пол» из параметра.
 3. **Текстуры смещения и кривой блика в Gradient Surface на нативном рендерере.** Сейчас их там
    нет (в импортированных материалах смещение — белое, блик выключен). После перехода на общий
@@ -255,12 +255,12 @@ impl Material for ShaderMaterial {
 
 ### 6.1. Шейдер
 
-Решено на этапе 0 (подробно — «Shader API» в `engine/README.md`): шейдер пишет `#import eng` и
-зовёт `eng::standard_vertex(v)`, `eng::time()`, `eng::texture0`… Оба рендерера собирают файл
-naga_oil, у каждого свой модуль `eng` с одинаковыми именами: Bevy —
-`eng_bevy.wgsl` (`ShaderApiPlugin`), нативный — `eng_native.wgsl` (`compose_material_shader`);
-оба с этапа 6 в `engine/crates/eng-shader-api/src/shaders`. Отличия
-от черновика: текстуры — переменные `eng::textureN`/`eng::samplerN`, а не `eng::sample(slot, uv)`
+Решено на этапе 0 (подробно — «Shader API» в `engine/README.md`): шейдер пишет `#import fauri` и
+зовёт `fauri::standard_vertex(v)`, `fauri::time()`, `fauri::texture0`… Оба рендерера собирают файл
+naga_oil, у каждого свой модуль `fauri` с одинаковыми именами: Bevy —
+`fauri_bevy.wgsl` (`ShaderApiPlugin`), нативный — `fauri_native.wgsl` (`compose_material_shader`);
+оба с этапа 6 в `engine/crates/fauri-shader-api/src/shaders`. Отличия
+от черновика: текстуры — переменные `fauri::textureN`/`fauri::samplerN`, а не `fauri::sample(slot, uv)`
 (WGSL не выбирает текстуру по значению); `diffuse_light` принимает ещё `frag_coord` (Bevy ищет по
 нему кластер точечных источников); добавлена `view_depth(world)`; функции камеры — только в
 вершинном шейдере (в нативном фрагментный шейдер не знает глаза). Оба входа (`vertex`,
@@ -270,20 +270,20 @@ naga_oil, у каждого свой модуль `eng` с одинаковым�
 (`MAX_UNIFORM`), число слотов текстур фиксировано (выбрать на этапе 1, ориентир — 4), скиннинг —
 отдельный вариант вершины (`custom_skin.wgsl`).
 
-В Bevy имена `eng::*` — это модуль импорта (naga_oil, `#define_import_path`) или текстовая
+В Bevy имена `fauri::*` — это модуль импорта (naga_oil, `#define_import_path`) или текстовая
 подстановка; в нативном — текстовая прелюдия (naga без naga_oil). **Синтаксис должен
-компилироваться обоими путями** — это главный вопрос этапа 0. Если `eng::name` не проходит в
-чистом naga, взять имена с префиксом (`eng_time()`).
+компилироваться обоими путями** — это главный вопрос этапа 0. Если `fauri::name` не проходит в
+чистом naga, взять имена с префиксом (`fauri_time()`).
 
 ### 6.2. Материал
 
-Один тип движка (рабочее название `eng_material::ShaderMaterial`, в новом крейте
-`engine/crates/eng-material` или в `eng-graphics-core`):
+Один тип движка (рабочее название `fauri_material::ShaderMaterial`, в новом крейте
+`engine/crates/fauri-material` или в `fauri-graphics-core`):
 
 ```
-// jackdaw asset eng_material::ShaderMaterial
+// jackdaw asset fauri_material::ShaderMaterial
 #m_groundfog_halloween
-eng_material::ShaderMaterial {
+fauri_material::ShaderMaterial {
     shader: "shaders/ground_fog.wgsl",
     blend: Blend,            // Opaque | Mask | Blend | Add
     cull: None,              // Back | Front | None
@@ -303,7 +303,7 @@ eng_material::ShaderMaterial {
 
 ### 6.3. Свет сцены
 
-`SceneLighting` применяет движок (новый плагин в `eng-graphics-core` или `eng-scene`): то, что
+`SceneLighting` применяет движок (новый плагин в `fauri-graphics-core` или `fauri-scene`): то, что
 сейчас делает `ac-game/src/view.rs` — `GlobalAmbientLight`, `Exposure { UNIT_EXPOSURE_EV100 }`,
 `Msaa::Sample4`, `Skybox` и превращение полосы из шести граней в кубическую текстуру.
 `DepthPrepass` вешается на камеру, только если в сцене есть материал, которому нужна глубина.
@@ -316,7 +316,7 @@ eng_material::ShaderMaterial {
 
 - Выписать для четырёх материалов всё, что они берут у рендерера (таблица 3.2 — основа).
 - Проверить, как одно и то же имя функции/структуры объявить для Bevy (naga_oil) и для
-  нативного (naga, `custom_source` в `eng-graphics-native/src/shaders.rs`). Написать по одной
+  нативного (naga, `custom_source` в `fauri-graphics-native/src/shaders.rs`). Написать по одной
   пробной прелюдии и скомпилировать Candle Flame обоими путями (для нативного —
   `validate_custom_shader`).
 - Результат: раздел «API шейдера» в `engine/README.md` и ответ на вопрос о синтаксисе.
@@ -337,13 +337,13 @@ Candle Flame при работающем редакторе с `--native` — «
 
 Исходный план этапа:
 
-Файлы: `eng-graphics-native/src/{custom.rs, customs.rs, shaders.rs, extract.rs, uniforms.rs,
-material_shader.rs}`, `shaders/custom_prelude.wgsl`, `shaders/eng_api.wgsl`.
+Файлы: `fauri-graphics-native/src/{custom.rs, customs.rs, shaders.rs, extract.rs, uniforms.rs,
+material_shader.rs}`, `shaders/custom_prelude.wgsl`, `shaders/fauri_api.wgsl`.
 
 - Своим материалам на API собирать шейдер через `compose_material_shader` (уже есть, этап 0);
-  `eng::time()` в нативном модуле пока возвращает 0 — подставить время из кадра. Разметку
-  `Frame` держать одинаковой в `custom_prelude.wgsl`, `eng_api.wgsl` и Rust.
-- Скиннинг на API: вариант `eng::VertexIn` с суставами (сейчас `custom_skin.wgsl` только для портов).
+  `fauri::time()` в нативном модуле пока возвращает 0 — подставить время из кадра. Разметку
+  `Frame` держать одинаковой в `custom_prelude.wgsl`, `fauri_api.wgsl` и Rust.
+- Скиннинг на API: вариант `fauri::VertexIn` с суставами (сейчас `custom_skin.wgsl` только для портов).
 
 - Шейдер — не `&'static str`, а текст из ассета: `CustomShaders` хранит источник по ключу
   (путь или `AssetId<Shader>`), `Customs::pipeline` пересобирает модули и конвейеры при смене
@@ -359,10 +359,10 @@ material_shader.rs}`, `shaders/custom_prelude.wgsl`, `shaders/eng_api.wgsl`.
 
 ### Этап 2. Материал Bevy (1–2 дня) — сделан
 
-Итог: `engine/crates/eng-material/src/{material.rs, native.rs}`, `ShaderMaterialPlugin` (Bevy,
+Итог: `engine/crates/fauri-material/src/{material.rs, native.rs}`, `ShaderMaterialPlugin` (Bevy,
 нативный через `NativeShader::PerMaterial`, `add_scene_material`, `Handle<Shader>` из пути в
-файле); `eng-editor` подключает его сам. `params: Vec<Vec4>` — пока вектора по порядку, имена —
-этап 4. Загрузчик материалов `eng-scene` теперь заранее грузит как картинки только пути с
+файле); `fauri-editor` подключает его сам. `params: Vec<Vec4>` — пока вектора по порядку, имена —
+этап 4. Загрузчик материалов `fauri-scene` теперь заранее грузит как картинки только пути с
 расширениями картинок. Важно для этапа 3: `enable_prepass` и `enable_shadows` выключены (иначе
 Bevy отдал бы шейдер материала проходам prepass и теней) — у нынешнего Gradient Surface они
 включены (и у Candle Flame); перенося их, решить, нужны ли им тени и глубина в prepass (для тумана), и если да —
@@ -372,7 +372,7 @@ Bevy отдал бы шейдер материала проходам prepass и
 
 - Тип `ShaderMaterial` по образцу прототипа (раздел 4): блок параметров, слоты текстур,
   шейдер и состояние конвейера в ключе; `alpha_mode(&self)` из `blend`.
-- Регистрация в `eng-scene` (`add_scene_material::<ShaderMaterial>()`) и в нативном рендерере
+- Регистрация в `fauri-scene` (`add_scene_material::<ShaderMaterial>()`) и в нативном рендерере
   (одна регистрация на тип вместо четырёх).
 - Проверить то, чего не проверял прототип: чтение текстуры, две текстуры, `Blend` и `Add`.
 - Готово, когда: тестовый материал с текстурой и прозрачностью рисуется в редакторе на шаре
@@ -381,10 +381,10 @@ Bevy отдал бы шейдер материала проходам prepass и
 ### Этап 3. Перенос четырёх материалов (3–5 дней) — сделан
 
 Итог: `games/async-coop/assets/shaders/*.wgsl` — по одному файлу на API; типы `ac-materials`
-ставят его вершинным и фрагментным, зовут `eng_material::api_defs` (с этапа 6 — `eng_shader_api::api_pipeline`) в `specialize`, в нативный
+ставят его вершинным и фрагментным, зовут `fauri_material::api_defs` (с этапа 6 — `fauri_shader_api::api_pipeline`) в `specialize`, в нативный
 рендерер регистрируют тот же путь. `ShaderMaterial` и такие типы теперь в depth prepass и
 отбрасывают тени шейдерами Bevy (`specialize` пропускает конвейер `prepass_pipeline`);
-полупрозрачные `ShaderMaterial` получают `NotShadowCaster`. `eng::diffuse_light` в Bevy — свет
+полупрозрачные `ShaderMaterial` получают `NotShadowCaster`. `fauri::diffuse_light` в Bevy — свет
 Bevy белой матовой поверхности без зеркального отражения (с тенями), а не полный PBR.
 Сравнение с эталоном (снимки редактора, рендерер Bevy): сцена `minivan` с трёх мест совпадает
 (разница ≤ 2 из 255), Gradient Surface на шаре — без блика (до 17 из 255), Ground Fog на шаре
@@ -393,10 +393,10 @@ Bevy белой матовой поверхности без зеркально�
 замер кадра на Quest (`bench-quest.ps1`) не делался.
 
 По решению 5.2 сделано позже: глубина сцены в нативном рендерере — отдельный проход
-глубины перед проходом кадра (`eng-graphics-native/src/depth_pass.rs`; WGSL/naga не умеют
+глубины перед проходом кадра (`fauri-graphics-native/src/depth_pass.rs`; WGSL/naga не умеют
 input attachments, поэтому не подпроход), включается тем же `DepthPrepass` на камере, что и в
-Bevy, то есть `scene_depth` проекта выключает её в обоих рендерерах. API: `eng::view_index(v)`,
-`eng::view_depth(world, view)`, `eng::scene_depth(frag_coord, view)` (глаз передаётся во
+Bevy, то есть `scene_depth` проекта выключает её в обоих рендерерах. API: `fauri::view_index(v)`,
+`fauri::view_depth(world, view)`, `fauri::scene_depth(frag_coord, view)` (глаз передаётся во
 фрагментный шейдер flat-варьингом). Проверено на ПК снимком окна (`PrintWindow`): с глубиной
 туман тает у штор и сиденья, как в Bevy; без неё — плоский срез. Не проверено: шлем (multiview,
 foveation: проход глубины идёт без карты плотности, в полном разрешении) и цена кадра на Quest
@@ -414,14 +414,14 @@ foveation: проход глубины идёт без карты плотнос
 ### Этап 4. Материал как данные (2–3 дня) — сделан
 
 Итог: `params: HashMap<String, Vec<f32>>` в файле — `map[("density", [0.75]), ...]`;
-`eng_material::params` читает структуру в `@binding(0)` группы материала из модуля, собранного
+`fauri_material::params` читает структуру в `@binding(0)` группы материала из модуля, собранного
 нативным компоновщиком (имя, тип, смещение), `pack_params` раскладывает значения в
 `ShaderMaterial::block` при правке материала или шейдера (лишнее имя, не то число значений —
 предупреждение в логе). Скаляры — `f32`/`i32`/`u32`, векторы до 4; матриц и массивов нет.
 Текстуры остались слотами `texture0`..`texture3` (имена слотов — в комментарии шейдера).
 Шейдеры игры объявляют параметры именованными полями; 22 файла переведены скриптом (значения
 по умолчанию прежних типов вписаны явно), ссылки в 21 сцене и префабе —
-`MeshMaterial3d<eng_material::ShaderMaterial>`. Код игры: `GradientSurface` →
+`MeshMaterial3d<fauri_material::ShaderMaterial>`. Код игры: `GradientSurface` →
 `ShaderMaterial`; что пропускает брошенный предмет — по шейдеру материала
 (`throwables/passable.rs`). Импортёр: `shaders:` в `import.ron` — `wgsl`, `blend`, `cull`,
 `depth_write`, поля → параметры по имени или слот текстуры; проверено запуском на настоящем
@@ -435,7 +435,7 @@ Unity-проекте во временную папку: все 22 файла с
 
 - Чтение `struct Material` из шейдера, раскладка `params` по именам.
 - Переписать 22 файла материалов игры в новый формат и ссылки на них в 21 файле сцен и префабов
-  (`MeshMaterial3d<ac_materials::X>` → `MeshMaterial3d<eng_material::ShaderMaterial>`) —
+  (`MeshMaterial3d<ac_materials::X>` → `MeshMaterial3d<fauri_material::ShaderMaterial>`) —
   скриптом, не руками; проверить `git diff --stat` на разумность.
 - `engine/tools/asset-import`: таблица `shaders:` в `import.ron` называет файл шейдера и
   соответствие свойств Unity параметрам, а не Rust-тип.
@@ -445,36 +445,36 @@ Unity-проекте во временную папку: все 22 файла с
 
 ### Этап 5. Свет сцены в движок, редактор без кода игры (1–2 дня) — сделан
 
-Итог: `engine/crates/eng-graphics-core/src/scene_light.rs` — `SceneLightPlugin { scene_depth }`
+Итог: `engine/crates/fauri-graphics-core/src/scene_light.rs` — `SceneLightPlugin { scene_depth }`
 (ambient, небо из полосы граней, экспозиция, MSAA 4x, `DepthPrepass`, если `scene_depth`), на
 камерах, которые есть в момент появления `SceneLighting` (как было в игре: камеры меню и вида
 Слепого игра ведёт сама). Игра подключает его (`ac-game/src/lib.rs`), `view.rs` удалён;
-`eng-editor` подключает его сам с `scene_depth` из `project.ron` (новое поле, по умолчанию
+`fauri-editor` подключает его сам с `scene_depth` из `project.ron` (новое поле, по умолчанию
 `true`) — это и есть настройка проекта из решения 5.2 (пока действует на рендерер Bevy; в
 нативном глубины ещё нет). `PreviewPlugin` игры больше не добавляет свет. Проверено: снимок
-`minivan` в общем `eng-editor` и в `ac-editor` с одной точки совпадает попиксельно; `ac-editor`
+`minivan` в общем `fauri-editor` и в `ac-editor` с одной точки совпадает попиксельно; `ac-editor`
 с мест игроков совпадает с эталоном этапа 3.
 
 Исходный план этапа:
 
 - Перенести `view.rs` в движок (6.3), игра его только подключает.
-- `eng-editor` подключает свет и `ShaderMaterial` сам.
-- Готово, когда: `eng-editor.exe --project games/async-coop --open scenes/minivan.bsn`
+- `fauri-editor` подключает свет и `ShaderMaterial` сам.
+- Готово, когда: `fauri-editor.exe --project games/async-coop --open scenes/minivan.bsn`
   (без `ac-editor`) даёт ту же картинку, что `ac-editor.exe`, кроме вида Слепого.
 - Обновить `project.ron` и README: `editor: Some("ac-editor")` остаётся, но описан как необязательный.
 
 ### Этап 6. Шейдеры движка (3–5 дней) — сделан
 
-Итог: обводка, заливка и контур (`eng-graphics-edges`), наведение (`eng-ui-core`), руки и курсор
-луча (`eng-graphics-xr-hands`) — по одному файлу WGSL на API; папки `shaders/native` и
+Итог: обводка, заливка и контур (`fauri-graphics-edges`), наведение (`fauri-ui-core`), руки и курсор
+луча (`fauri-graphics-xr-hands`) — по одному файлу WGSL на API; папки `shaders/native` и
 прелюдия портов (`custom_prelude.wgsl`, `custom_skin.wgsl`, `validate_custom_shader`) удалены,
 нативный рендерер собирает только шейдеры на API. Что для этого изменилось:
 
-- Новый крейт `eng-shader-api`: оба модуля `eng` рядом (`eng_bevy.wgsl`, `eng_native.wgsl`),
-  `ShaderApiPlugin` и `add_shader_api`, `api_pipeline` (вместо `eng_material::api_defs`: ставит
+- Новый крейт `fauri-shader-api`: оба модуля `fauri` рядом (`fauri_bevy.wgsl`, `fauri_native.wgsl`),
+  `ShaderApiPlugin` и `add_shader_api`, `api_pipeline` (вместо `fauri_material::api_defs`: ставит
   определения и вершинный формат API, для меша без нормалей или UV подставляет позиции). Тест
   сверяет имена и сигнатуры двух модулей. Крейты материалов больше не зависят ради API от
-  `eng-material`.
+  `fauri-material`.
 - API расширен: `SkinIn` и `skin_model` (под `SKINNED`), `model_vertex`, `normal_matrix`,
   `viewport_size`. Положение глаза во фрагментный шейдер передаётся flat-варьингом.
 - Нативный рендерер: `ShaderVariant { skinned, scene_depth }` — шейдер собирается в нужном варианте,
@@ -510,7 +510,7 @@ pwsh engine/tools/check-deps.ps1
 ### 8.2. Тесты
 
 ```
-cargo test --manifest-path engine/Cargo.toml -p eng-graphics-native -p eng-scene
+cargo test --manifest-path engine/Cargo.toml -p fauri-graphics-native -p fauri-scene
 cargo test --manifest-path editor/Cargo.toml
 cargo test --manifest-path games/async-coop/Cargo.toml      # сейчас 299 тестов
 cargo test --manifest-path games/m3/Cargo.toml              # сейчас 50; идёт около 10 минут

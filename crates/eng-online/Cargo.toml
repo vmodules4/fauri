@@ -1,9 +1,0 @@
-[package]
-name = "eng-online"
-description = "Online play without naming a provider: quick match and rooms joined by code, links to the others (eng-net-link), voice chat; providers (eng-online-eos) implement it."
-version.workspace = true
-edition.workspace = true
-
-[dependencies]
-bevy = { workspace = true }
-eng-net-link = { workspace = true }

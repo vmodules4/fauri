@@ -38,7 +38,7 @@
   `adb shell "timeout 8 ovrgpuprofiler -r\"4,25,32,33,41,64,...\""` (раз в секунду): доля времени
   на вершины/фрагменты, фрагменты/с, инструкции на фрагмент, треугольники, LRZ.
 - **CPU**: флаг `cputime` — раз в 5 с время игрового мира, render-расписания по наборам систем
-  Bevy и нативного рендера (`engine/xr/eng-shell-xr/src/profile.rs`); `adb shell top -H -p <pid>` — по потокам.
+  Bevy и нативного рендера (`engine/xr/fauri-shell-xr/src/profile.rs`); `adb shell top -H -p <pid>` — по потокам.
 - **Память**: `adb shell dumpsys meminfo <pid>` (TOTAL PSS, Graphics, Native Heap); рендер пишет
   в лог на 300-м кадре, сколько памяти занято и зарезервировано у его аллокатора и у wgpu.
 - **Картинка**: каждое изменение рендера сверяли скриншотом `adb exec-out screencap -p`

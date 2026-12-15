@@ -1,4 +1,4 @@
-# engine — общий код игр на Bevy 0.19 (монитор и Meta Quest)
+# Fauri — движок: общий код игр на Bevy 0.19 (монитор и Meta Quest)
 
 Всё, что не зависит от конкретной игры: ввод (мышь, тач, контроллеры, руки), 3D-интерфейс,
 сцены из редактора Jackdaw, наборы ассетов по экранам, материалы и эффекты, подписанные
@@ -8,15 +8,18 @@
 Первая игра на нём — match-3 дуэль в [`games/m3`](../games/m3/README.md); вторая переносится
 из Unity в соседнюю папку `games/`.
 
-Префикс `eng-` временный (меняется одной заменой). Bevy закреплён на 0.19.1: `bevy_mod_openxr`
-0.6 вышел только под него.
+Fauri — от румынского *a făuri*, «ковать, создавать». До 15.12.2026 префикс был временный, `eng-`.
+Старое имя осталось там, где оно уже в готовых файлах: свойства внутри `.blend` (`eng_id`,
+`eng_nodes`, `eng_look`…) и Java-класс `dev.eng.online.EosBootstrap` в собранном `classes.dex`.
+
+Bevy закреплён на 0.19.1: `bevy_mod_openxr` 0.6 вышел только под него.
 
 ## Раскладка и workspace
 
 ```
 engine/
   Cargo.toml    workspace движка: все крейты и инструменты ниже
-  crates/       крейты без OpenXR, в том числе нативный рендер eng-graphics-native
+  crates/       крейты без OpenXR, в том числе нативный рендер fauri-graphics-native
   xr/           крейты OpenXR
   vendor/       bevy_mod_openxr 0.6.0 с локальными доработками (path-зависимость)
   tools/        pack, render-bench, eos-probe-android, check-deps.ps1
@@ -32,8 +35,8 @@ engine/
   собирает всё, кроме OpenXR и Android (`default-members`); их собирают по имени (`-p`).
   Сборку всех workspace корневой `.cargo/config.toml` направляет в общий `target/` репозитория,
   чтобы Bevy не собирался для каждого заново; сборки под Android идут в `target/android`
-  (`eng android build`);
-* **редактор** (`editor/Cargo.toml`): хаб, редактор и его интерфейс для игр `eng-editor-api`;
+  (`fauri android build`);
+* **редактор** (`editor/Cargo.toml`): хаб, редактор и его интерфейс для игр `fauri-editor-api`;
   зависит только от движка (см. `editor/README.md`);
 * **игра, десктоп** (`games/<игра>/Cargo.toml`): крейты игры, её десктоп-приложение, редактор, инструменты.
   Игры друг от друга не зависят;
@@ -57,40 +60,40 @@ Cargo берёт `[patch]`, профили и `Cargo.lock` только из т�
 
 | Слой | Крейт | Что делает |
 |---|---|---|
-| 0, без Bevy | `eng-codec` | `Reader` / `Writer` для байтовых протоколов: little-endian, без паники на мусоре, собирается в wasm32 |
-| | `eng-net-link` | соединение с соперником для игры: `Link` (надёжные упорядоченные кадры + `Closed`), `BoxLink`, очередь для транспортов, которыми управляет чужой поток |
-| | `eng-net-lan` | UDP-обнаружение хостов (`Discovery { magic, port, protocol }` задаёт игра) + кадрированный TCP-канал; реализует `Link` |
-| | `eng-net-room` | комната на N игроков поверх `Link` (звезда): хост — слот 0, принимает `BoxLink` любого транспорта, проверяет тег и версию протокола игры (иначе отказ с причиной), раздаёт слоты, вход/выход; сообщения — непрозрачные байты: одному, всем, всем кроме одного; хост шлёт и себе через тот же API (`Room`) |
-| | `eng-content-packs` | подписанные контент-пакеты: манифест, ed25519, проверка, кэш, скачивание и раздача по TCP и HTTP(S) |
-| | `eng-module-host` | модуль «байты → байты»: встроенная функция или wasm в песочнице (wasmtime JIT / wasmi), топливо на вызов, лимит памяти |
-| 1 | `eng-input-core` | указатели (мышь, тач, луч контроллера, щипок, палец) против 3D-интерактивов; сообщения `Interaction3d`, свайпы и тапы пальцем `Swipe3d` / `Tap3d`, взять и бросить `Grab3d` / `Release3d` |
-| | `eng-app-screens` | переключение экранов любого `States` (`ScreenSwitch<S>`) с удержанием, пока следующий не готов |
-| | `eng-scene` | сцены, префабы (`IsA`) и материалы Jackdaw (`.bsn`) через asset server, без рантайма редактора; материалы игры из файлов (`add_scene_material`); данные импортированных сцен (коллайдеры, свет сцены, камеры, клипы; фича `clips` — проигрывание glTF-клипов) |
-| | `eng-physics-core` | брошенные тела без физического движка: твёрдое как сетки треугольников (`Solids` — из коллайдеров сцены или нарисованных мешей; луч `cast`, касание `touch`), форма тела `Form` (шар, цилиндр, коробка), полёт `step` (отскок, сухое трение, покой), опрокидывание и качение на полу `grounded` |
-| | `eng-physics-avian` | твёрдые тела на физическом движке Avian (прототип): `PhysicsPlugin` (один шаг на кадр, гравитация), `PhysicsLoad` — цена шага, `Statics` — коллайдеры сцены и нарисованные меши как статические тела, `hull_of` / `trimesh_of` — огрублённый коллайдер из меша, `Impacts` → сообщение `Impact` на каждый удар тела |
-| | `eng-graphics-native` | нативный Vulkan-рендер для всех платформ: `StandardMaterial` (направленный и до 8 точечных источников, скиновые меши) и материалы со своими шейдерами (регистрируются один раз, `add_native_material`), retained-отрисовка с instancing и отсечением, MSAA в тайлах; цель «окно» для монитора и телефона (`NativeWindowPlugin`) |
-| | `eng-shader-api` | API шейдера материалов (`#import eng`): два модуля с одинаковыми именами — для Bevy (`ShaderApiPlugin`, `add_shader_api`) и для нативного рендера (`NATIVE_MODULE`); `api_pipeline` — что делает в конвейере Bevy тип материала с шейдером на API; тест сверяет имена и сигнатуры модулей |
-| | `eng-material` | материалы из файла шейдера и данных, один шейдер на оба рендерера: `ShaderMaterial` (шейдер, смешивание, отсечение, параметры, 4 текстуры — данные файла материала) в Bevy, нативном рендере и загрузчике сцен (`ShaderMaterialPlugin`); примеры шейдеров на API |
-| 2 | `eng-input-desktop` | мышь и тач как указатели (Windows, Steam flat, Android, iOS); режим «сидя» — взгляд мышью, указатель из центра экрана, фокус правой кнопкой |
-| | `eng-ui-core` | 3D-кнопки, текст-геометрия, контур наведения (один шейдер на API для обоих рендереров, встроен; в нативном рендере регистрирует сам), `LayeredPanel` — порядок полупрозрачных картинок панели по слою при любом взгляде (`depth_bias` материала; нативный рендер сортирует с ним, как Bevy) |
-| | `eng-graphics-edges` | геометрические контуры: меш рёбер из любого меша (у ребра — нормали двух граней), материал рёбер (силуэт, острое ребро, граница; линия постоянной ширины в пикселях, стерео-корректно), плоская заливка, обе с вырезом по кругу в XZ; шейдеры — по одному файлу на API для обоих рендереров |
-| | `eng-assets-core` | наборы ассетов по экранам (грузятся до входа, освобождаются после выхода) и активный `Content`: таблицы и файлы пакета |
-| 3 | `eng-graphics-core` | PBR-материалы в духе Unity, многочастные модели (`Part`, `spawn_model`), свет и небо из настроек игры, клипы анимации из таблицы, `RoomView`, mip-уровни загруженных PNG (`MipmapPlugin`), свет сцены из её файла (`SceneLightPlugin`: ambient, небо, экспозиция, MSAA, глубина сцены по настройке проекта) |
-| | `eng-graphics-fx` | эффекты из таблицы: всплески частиц, свечения, полёты, ленты; внешность берёт из `FxLooks` |
-| 4 | `eng-content-store` | контент-пакеты в приложении: выбор пакета на старте, чистка кэша, фоновая загрузка с прогрессом, раздача по LAN, активация, отставка сломанного |
-| | `eng-shell-desktop` | оболочка для плоского экрана (монитор, Android-телефон и эмулятор): окно, выбор backend или нативного рендера (`--native`: есть ли Vulkan, кэш пайплайнов, глубина), камера с мышью/тачем, скриптовые нажатия и скриншоты, замеры кадра и аллокаций |
-| онлайн | `eng-online` | онлайн без имени поставщика: `Matchmaker` — быстрый матч (соперник) и комнаты на нескольких игроков по коду из 4 символов (`open` / `join` / `search`), `BoxLink` к каждому; голос с участниками комнаты (`Voice`: свой микрофон, «глухота», заглушить участника, громкость всех); ресурсы `Online` и `Voice` вставляет приложение |
-| | `eng-online-eos` | Epic Online Services: свой срез C SDK, загружаемый во время работы; вход по Device ID, поиск соперника через лобби, матч по P2P (с реле); Java-инициализация на Android; проба SDK (README крейта) |
-| XR | `eng-input-xr` | контроллеры, руки (щипок, poke), один активный источник на руку; только расширения, которые есть у любого рантайма (`XR_EXT_*`) |
-| | `eng-input-xr-meta` | то, что о руках сообщает только рантайм Meta (Quest), через его собственные расширения и только там, где они есть: состояние прицела `XR_FB_hand_tracking_aim` (системный жест меню, системный жест, сила щипков) |
-| | `eng-graphics-xr` | XR-цель нативного рендера: оба глаза multiview прямо в swapchain OpenXR, позы глаз, foveation, небо слоем компоновщика, passthrough, SpaceWarp |
-| | `eng-graphics-xr-hands` | модель руки, луч, курсор и их шейдеры (по одному файлу на API для обоих рендереров, встроены); в нативном рендере регистрирует сам |
-| | `eng-shell-xr` | OpenXR-сессия, eye-level, рендер по флагам отладки, ввод и руки, passthrough, запись паники, выход, профиль, bench |
+| 0, без Bevy | `fauri-codec` | `Reader` / `Writer` для байтовых протоколов: little-endian, без паники на мусоре, собирается в wasm32 |
+| | `fauri-net-link` | соединение с соперником для игры: `Link` (надёжные упорядоченные кадры + `Closed`), `BoxLink`, очередь для транспортов, которыми управляет чужой поток |
+| | `fauri-net-lan` | UDP-обнаружение хостов (`Discovery { magic, port, protocol }` задаёт игра) + кадрированный TCP-канал; реализует `Link` |
+| | `fauri-net-room` | комната на N игроков поверх `Link` (звезда): хост — слот 0, принимает `BoxLink` любого транспорта, проверяет тег и версию протокола игры (иначе отказ с причиной), раздаёт слоты, вход/выход; сообщения — непрозрачные байты: одному, всем, всем кроме одного; хост шлёт и себе через тот же API (`Room`) |
+| | `fauri-content-packs` | подписанные контент-пакеты: манифест, ed25519, проверка, кэш, скачивание и раздача по TCP и HTTP(S) |
+| | `fauri-module-host` | модуль «байты → байты»: встроенная функция или wasm в песочнице (wasmtime JIT / wasmi), топливо на вызов, лимит памяти |
+| 1 | `fauri-input-core` | указатели (мышь, тач, луч контроллера, щипок, палец) против 3D-интерактивов; сообщения `Interaction3d`, свайпы и тапы пальцем `Swipe3d` / `Tap3d`, взять и бросить `Grab3d` / `Release3d` |
+| | `fauri-app-screens` | переключение экранов любого `States` (`ScreenSwitch<S>`) с удержанием, пока следующий не готов |
+| | `fauri-scene` | сцены, префабы (`IsA`) и материалы Jackdaw (`.bsn`) через asset server, без рантайма редактора; материалы игры из файлов (`add_scene_material`); данные импортированных сцен (коллайдеры, свет сцены, камеры, клипы; фича `clips` — проигрывание glTF-клипов) |
+| | `fauri-physics-core` | брошенные тела без физического движка: твёрдое как сетки треугольников (`Solids` — из коллайдеров сцены или нарисованных мешей; луч `cast`, касание `touch`), форма тела `Form` (шар, цилиндр, коробка), полёт `step` (отскок, сухое трение, покой), опрокидывание и качение на полу `grounded` |
+| | `fauri-physics-avian` | твёрдые тела на физическом движке Avian (прототип): `PhysicsPlugin` (один шаг на кадр, гравитация), `PhysicsLoad` — цена шага, `Statics` — коллайдеры сцены и нарисованные меши как статические тела, `hull_of` / `trimesh_of` — огрублённый коллайдер из меша, `Impacts` → сообщение `Impact` на каждый удар тела |
+| | `fauri-graphics-native` | нативный Vulkan-рендер для всех платформ: `StandardMaterial` (направленный и до 8 точечных источников, скиновые меши) и материалы со своими шейдерами (регистрируются один раз, `add_native_material`), retained-отрисовка с instancing и отсечением, MSAA в тайлах; цель «окно» для монитора и телефона (`NativeWindowPlugin`) |
+| | `fauri-shader-api` | API шейдера материалов (`#import fauri`): два модуля с одинаковыми именами — для Bevy (`ShaderApiPlugin`, `add_shader_api`) и для нативного рендера (`NATIVE_MODULE`); `api_pipeline` — что делает в конвейере Bevy тип материала с шейдером на API; тест сверяет имена и сигнатуры модулей |
+| | `fauri-material` | материалы из файла шейдера и данных, один шейдер на оба рендерера: `ShaderMaterial` (шейдер, смешивание, отсечение, параметры, 4 текстуры — данные файла материала) в Bevy, нативном рендере и загрузчике сцен (`ShaderMaterialPlugin`); примеры шейдеров на API |
+| 2 | `fauri-input-desktop` | мышь и тач как указатели (Windows, Steam flat, Android, iOS); режим «сидя» — взгляд мышью, указатель из центра экрана, фокус правой кнопкой |
+| | `fauri-ui-core` | 3D-кнопки, текст-геометрия, контур наведения (один шейдер на API для обоих рендереров, встроен; в нативном рендере регистрирует сам), `LayeredPanel` — порядок полупрозрачных картинок панели по слою при любом взгляде (`depth_bias` материала; нативный рендер сортирует с ним, как Bevy) |
+| | `fauri-graphics-edges` | геометрические контуры: меш рёбер из любого меша (у ребра — нормали двух граней), материал рёбер (силуэт, острое ребро, граница; линия постоянной ширины в пикселях, стерео-корректно), плоская заливка, обе с вырезом по кругу в XZ; шейдеры — по одному файлу на API для обоих рендереров |
+| | `fauri-assets-core` | наборы ассетов по экранам (грузятся до входа, освобождаются после выхода) и активный `Content`: таблицы и файлы пакета |
+| 3 | `fauri-graphics-core` | PBR-материалы в духе Unity, многочастные модели (`Part`, `spawn_model`), свет и небо из настроек игры, клипы анимации из таблицы, `RoomView`, mip-уровни загруженных PNG (`MipmapPlugin`), свет сцены из её файла (`SceneLightPlugin`: ambient, небо, экспозиция, MSAA, глубина сцены по настройке проекта) |
+| | `fauri-graphics-fx` | эффекты из таблицы: всплески частиц, свечения, полёты, ленты; внешность берёт из `FxLooks` |
+| 4 | `fauri-content-store` | контент-пакеты в приложении: выбор пакета на старте, чистка кэша, фоновая загрузка с прогрессом, раздача по LAN, активация, отставка сломанного |
+| | `fauri-shell-desktop` | оболочка для плоского экрана (монитор, Android-телефон и эмулятор): окно, выбор backend или нативного рендера (`--native`: есть ли Vulkan, кэш пайплайнов, глубина), камера с мышью/тачем, скриптовые нажатия и скриншоты, замеры кадра и аллокаций |
+| онлайн | `fauri-online` | онлайн без имени поставщика: `Matchmaker` — быстрый матч (соперник) и комнаты на нескольких игроков по коду из 4 символов (`open` / `join` / `search`), `BoxLink` к каждому; голос с участниками комнаты (`Voice`: свой микрофон, «глухота», заглушить участника, громкость всех); ресурсы `Online` и `Voice` вставляет приложение |
+| | `fauri-online-eos` | Epic Online Services: свой срез C SDK, загружаемый во время работы; вход по Device ID, поиск соперника через лобби, матч по P2P (с реле); Java-инициализация на Android; проба SDK (README крейта) |
+| XR | `fauri-input-xr` | контроллеры, руки (щипок, poke), один активный источник на руку; только расширения, которые есть у любого рантайма (`XR_EXT_*`) |
+| | `fauri-input-xr-meta` | то, что о руках сообщает только рантайм Meta (Quest), через его собственные расширения и только там, где они есть: состояние прицела `XR_FB_hand_tracking_aim` (системный жест меню, системный жест, сила щипков) |
+| | `fauri-graphics-xr` | XR-цель нативного рендера: оба глаза multiview прямо в swapchain OpenXR, позы глаз, foveation, небо слоем компоновщика, passthrough, SpaceWarp |
+| | `fauri-graphics-xr-hands` | модель руки, луч, курсор и их шейдеры (по одному файлу на API для обоих рендереров, встроены); в нативном рендере регистрирует сам |
+| | `fauri-shell-xr` | OpenXR-сессия, eye-level, рендер по флагам отладки, ввод и руки, passthrough, запись паники, выход, профиль, bench |
 
-Инструменты: `engine/tools/pack` (пакет `eng-pack`). Конвертер ассетов (`eng-asset-import`) и
-сборка APK (`eng android`) — в редакторе (`editor/tools/asset-import`, `editor/crates/eng-android`).
-Что движок даёт сборке Android: загрузчик OpenXR (`xr/eng-shell-xr/android/libs`, объявлен в
-`[package.metadata.eng] android-libs`) и шаблон манифеста (`xr/eng-shell-xr/android`).
+Инструменты: `engine/tools/pack` (пакет `fauri-pack`). Конвертер ассетов (`fauri-asset-import`) и
+сборка APK (`fauri android`) — в редакторе (`editor/tools/asset-import`, `editor/crates/fauri-android`).
+Что движок даёт сборке Android: загрузчик OpenXR (`xr/fauri-shell-xr/android/libs`, объявлен в
+`[package.metadata.fauri] android-libs`) и шаблон манифеста (`xr/fauri-shell-xr/android`).
 
 ## Граница engine ↔ игра
 
@@ -100,20 +103,20 @@ pwsh engine/tools/check-deps.ps1
 
 Падает (код 1), если пакет движка зависит по пути от чего-то вне `engine/` (любой вид
 зависимости, по `cargo metadata`). Слов игр движок не знает: что крейты движка и редактора не
-называют игру, проверяет сама игра — `eng check-names` по словам из её `project.ron` (`names`).
+называют игру, проверяет сама игра — `fauri check-names` по словам из её `project.ron` (`names`).
 Запускать после каждой правки engine.
 
 Три имени первой игры остались в форматах, которые уже есть в выпущенных файлах, и не меняются:
 заголовок манифеста контент-пакета `m3-pack 1` (входит в хэш id каждого пакета), magic протокола
-раздачи пакетов `M3PK` (`eng-content-packs`) и заголовок файла руки `M3HAND1`
-(`eng-graphics-xr-hands`). Это имена форматов, а не знание об игре; сменить их — значит сломать
+раздачи пакетов `M3PK` (`fauri-content-packs`) и заголовок файла руки `M3HAND1`
+(`fauri-graphics-xr-hands`). Это имена форматов, а не знание об игре; сменить их — значит сломать
 пакеты и файлы, которые уже есть у игроков.
 
 Всё, что знает игру, приходит параметрами: имя приложения и свойство флагов (`XrShell`), magic и
-порты (`Discovery`, `StoreConfig`), префикс экспортов wasm (`eng-module-host`), экраны наборов
+порты (`Discovery`, `StoreConfig`), префикс экспортов wasm (`fauri-module-host`), экраны наборов
 ассетов (`add_asset_set::<T, S>(&[…])`), значения света и неба (`EnvironmentPlugin`), внешность
 эффектов (`FxLooks`), ключ и встроенный контент (`StoreConfig`), список импорта (`import.ron`),
-пакет и пути APK (`android` в `project.ron` игры, `eng android`).
+пакет и пути APK (`android` в `project.ron` игры, `fauri android`).
 
 ## Как подключить новую игру
 
@@ -124,7 +127,7 @@ pwsh engine/tools/check-deps.ps1
 
 ```rust
 use bevy::prelude::*;
-use eng_shell_desktop::{CountingAllocator, DesktopShell, ShellArgs};
+use fauri_shell_desktop::{CountingAllocator, DesktopShell, ShellArgs};
 
 #[derive(States, Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 enum Screen { #[default] Menu, Play }
@@ -133,7 +136,7 @@ enum Screen { #[default] Menu, Play }
 static ALLOCATOR: CountingAllocator = CountingAllocator; // аллокации на кадр для --perf
 
 fn main() -> AppExit {
-    eng_shell_desktop::mark_start();
+    fauri_shell_desktop::mark_start();
     // Флаги оболочки забирает она сама, остальное — игре.
     let (shell_args, game_args) = ShellArgs::parse(std::env::args().skip(1));
     let options = parse_my_flags(game_args);
@@ -147,7 +150,7 @@ fn main() -> AppExit {
     }
     .run::<Screen>(
         shell_args,
-        |app| { /* до плагинов движка: источники ассетов, например eng_assets_core::register_pack_source */ },
+        |app| { /* до плагинов движка: источники ассетов, например fauri_assets_core::register_pack_source */ },
         |app| { app.add_plugins(MyGamePlugin { options }); },
     )
 }
@@ -157,7 +160,7 @@ fn main() -> AppExit {
 
 ```rust
 use bevy::prelude::*;
-use eng_shell_xr::{Flags, XrShell};
+use fauri_shell_xr::{Flags, XrShell};
 
 #[bevy_main]
 fn main() { run(); }
@@ -182,16 +185,16 @@ pub fn run() -> AppExit {
 ```
 
 Крейт приложения — `crate-type = ["cdylib", "rlib"]`, участник XR workspace игры (`games/<игра>/xr/Cargo.toml`). APK собирает
-`eng android build` редактора (см. ниже), манифест — из `xr/eng-shell-xr/android/AndroidManifest.template.xml`.
-Папку данных приложения даёт `eng_shell_xr::data_dir("<имя>")`. Игра, которая ищет хосты в LAN по UDP-широковещанию,
-зовёт `eng_shell_xr::hold_multicast_lock()`: на Android берётся `WifiManager.MulticastLock` (Wi-Fi
+`fauri android build` редактора (см. ниже), манифест — из `xr/fauri-shell-xr/android/AndroidManifest.template.xml`.
+Папку данных приложения даёт `fauri_shell_xr::data_dir("<имя>")`. Игра, которая ищет хосты в LAN по UDP-широковещанию,
+зовёт `fauri_shell_xr::hold_multicast_lock()`: на Android берётся `WifiManager.MulticastLock` (Wi-Fi
 шлема может отбрасывать чужие широковещательные пакеты; нужно разрешение
 `CHANGE_WIFI_MULTICAST_STATE`), на остальных платформах ничего не делает.
 
 ### Контент-пакеты в игре
 
 ```rust
-let config = eng_content_store::StoreConfig {
+let config = fauri_content_store::StoreConfig {
     public_key: include_str!("../content/pack.pub").to_owned(), // ключ издателя (pack keygen)
     level: 1,                                // уровень клиента: пакеты с requires выше отклоняются
     builtin: my_builtin_content,             // fn() -> Content: таблицы, вшитые в сборку, и их версия
@@ -214,15 +217,15 @@ app.insert_resource(store).insert_resource(content);
 ## Ввод
 
 * Ни один игровой крейт не знает про мышь, тач и XR. Любое устройство — backend, который
-  обновляет сущности `Pointer` (`eng-input-core`); игра читает только `Interaction3d` и
-  `ButtonActivated` (`eng-ui-core`). Новая платформа — новый backend указателей + тонкая оболочка.
-* Свайпы пальцем (`eng-input-core`, модуль `swipe`): интерактив с `Swipeable` (ось в мире,
+  обновляет сущности `Pointer` (`fauri-input-core`); игра читает только `Interaction3d` и
+  `ButtonActivated` (`fauri-ui-core`). Новая платформа — новый backend указателей + тонкая оболочка.
+* Свайпы пальцем (`fauri-input-core`, модуль `swipe`): интерактив с `Swipeable` (ось в мире,
   общая поверхность для нескольких) получает `Swipe3d` — палец, касаясь, прошёл 6 см вдоль оси
   за 0,6 с; один свайп на касание, обратный на той же поверхности 0,8 с не считается. Тап
   пальцем по нему — `Tap3d` при отпускании, если палец почти не сдвинулся и не свайпал;
   `Swipes::busy` — палец на поверхности (щипок и луч тогда лучше не слушать). Длины — реальной
   руки × `ViewerScale`, пороги — `SwipeSettings`.
-* Взять и бросить (`eng-input-core`, модуль `grab`): интерактив с `Grabbable` берётся нажатием
+* Взять и бросить (`fauri-input-core`, модуль `grab`): интерактив с `Grabbable` берётся нажатием
   луча или щипка (`Grab3d`; палец-poke ничего не берёт) и отпускается, когда нажатие кончилось
   (`Release3d` с точкой и скоростью руки). Одна рука — одна вещь (`Grabs::holder`, `held`).
   Скорость (`Motion`, пороги — `GrabSettings`): пальцы видно разжатыми с опозданием, когда
@@ -231,7 +234,7 @@ app.insert_resource(store).insert_resource(content);
   быстрой), с которой согласны остальные (`Motion::velocity`), а из равных — та, что ближе
   к взгляду (`Motion::thrown`). Рука, пропавшая из трекинга, отпускает так же. Саму вещь
   модуль не двигает: её несёт и бросает приложение.
-* Когда рука берёт и когда отпускает (`eng-input-core`, модуль `clutch`): `Clutch` на каждую
+* Когда рука берёт и когда отпускает (`fauri-input-core`, модуль `clutch`): `Clutch` на каждую
   руку, приложение кормит его каждый кадр щипком, сгибами пальцев и кнопкой Grip из
   `ViewerHand` и спрашивает `closing()` (рука сжалась в этом кадре: кулак, щипок или Grip) и
   `holds(чем)`. Что рука берёт и что с этим делать, решает приложение.
@@ -243,14 +246,14 @@ app.insert_resource(store).insert_resource(content);
     считается: шлем сообщает о потерянном из виду пальце так же уверенно, как о видимом, но
     такой палец прыгает; настоящая рука разжимается медленнее.
   * Рука, которую не видно или видно плохо (`ViewerHand::coasting`), ничего не меняет.
-* Устойчивая рука (`eng-input-xr`, модуль `steady`, между чтением устройства и всем, что
+* Устойчивая рука (`fauri-input-xr`, модуль `steady`, между чтением устройства и всем, что
   читает `XrHands`): запястье, которое почти не двигается, идёт к трекингу лишь частично
   (ближе 2 мм — 1 см и 0,5° — 3°), настоящее движение не задерживается. Кадр без руки, с
   застывшим запястьем или с невозможным рывком (быстрее 20 м/с, ускорение больше 1000 м/с²)
   — плохой: рука до 0,3 с едет дальше, как шла, замедляясь (`HandState::coasting`,
   `ViewerHand::coasting`), и возвращается к трекингу за 0,1 с. Рука на контроллере не
   трогается. Приём Meta First Steps.
-* Рука вокруг вещи (`eng-input-core`, модуль `grasp`; `eng-input-xr`, модуль `grasp`):
+* Рука вокруг вещи (`fauri-input-core`, модуль `grasp`; `fauri-input-xr`, модуль `grasp`):
   приложение каждый кадр пишет в `ViewerGrasps`, что держит каждая рука (`HandGrasp`): форму
   и её место в осях запястья. Форма (`GraspShape`) — шар, цилиндр, коробка или `Cloud`: точки
   по всей поверхности вещи с нормалями (не реже толщины пальца). Пока запись есть, шлем рисует
@@ -274,13 +277,13 @@ app.insert_resource(store).insert_resource(content);
   по-прежнему читает настоящие суставы `HandState::joints`). Показанные сгибы шлем возвращает
   в `ViewerGrasps::curls` — их же приложение отправляет другим игрокам. На мониторе запись
   никто не читает.
-* Контур вокруг того, на что наведён указатель (`eng-ui-core`, `Highlight` на корне модели):
+* Контур вокруг того, на что наведён указатель (`fauri-ui-core`, `Highlight` на корне модели):
   общий для игр вид по умолчанию; игра, которой нужен другой вид или никакой, просто не ставит
   `Highlight`.
-* Кнопка Grip контроллера (`eng-input-xr`, `actions.rs`): действие `grip_left` / `grip_right`
+* Кнопка Grip контроллера (`fauri-input-xr`, `actions.rs`): действие `grip_left` / `grip_right`
   (`input/squeeze/value` у Touch и Index), значение 0..1 — в `HandState::grip` и в
   `ViewerHand::grip` слоя зрителя (`None` у руки без контроллера: она сжимается сгибами пальцев).
-* Брошенные тела (`eng-physics-core`): физического движка нет, только числа — одинаковые на
+* Брошенные тела (`fauri-physics-core`): физического движка нет, только числа — одинаковые на
   каждой машине, получившей тот же бросок. `Solids` (ресурс приложения) собирает твёрдое:
   `add_authored` — коллайдеры сцены, как их расставили (`MeshCollider`, `BoxCollider`,
   `CapsuleCollider` коробкой; не триггеры), `add_drawn` — видимые меши; что пропустить,
@@ -292,7 +295,7 @@ app.insert_resource(store).insert_resource(content);
   `grounded` — поворот на полу: тело опрокидывается с ускорением до устойчивого положения,
   круглое катится со спином по скорости. Сущности крейт не двигает и тела друг с другом не
   сталкивает: состояние, шаги и расстановка — у приложения.
-* Твёрдые тела (`eng-physics-avian`, прототип): физический движок [Avian](https://github.com/avianphysics/avian)
+* Твёрдые тела (`fauri-physics-avian`, прототип): физический движок [Avian](https://github.com/avianphysics/avian)
   0.7 (под Bevy 0.19; чистый Rust, коллайдеры Parry). `PhysicsPlugin { longest_step, gravity, substeps, sleep_seconds }`
   ставит его плагины без отладочной отрисовки, сцен и picking в `PostUpdate`: один шаг на
   кадр длиной в кадр, но не длиннее `longest_step` (1/45 с) — медленный кадр замедляет тела,
@@ -320,14 +323,14 @@ app.insert_resource(store).insert_resource(content);
   оставшегося только на видеокарте, оба дают `None` (конструкторы самого Avian на таком
   останавливают программу). Телу с `Impacts` каждое начало касания приходит сообщением
   `Impact { body, other, at, normal, speed }`. Сами тела приложение создаёт компонентами Avian
-  (`eng_physics_avian::avian`). Чего движок не прощает: тело нельзя создать сразу спящим
+  (`fauri_physics_avian::avian`). Чего движок не прощает: тело нельзя создать сразу спящим
   (`Sleeping` при вставке — паника в островах); сглаживание между шагами
   (`PhysicsInterpolationPlugin::interpolate_all`) переписывает transform и тех тел, что двигает
   игра (закрывается `NoTranslationEasing`, `NoRotationEasing`, `NoScaleEasing`; здесь оно не
   включено); `SweptCcd` против мешей из треугольников стоит дороже всего остального шага.
-* Прослойка «зритель» (`eng-input-core`, модуль `viewer`): игра не читает устройство и для
+* Прослойка «зритель» (`fauri-input-core`, модуль `viewer`): игра не читает устройство и для
   головы, рук и места. Её заполняет backend устройства:
-  * ресурс `ViewerKind` — `FlatScreen` (по умолчанию) или `Headset` (его ставит `eng-input-xr`):
+  * ресурс `ViewerKind` — `FlatScreen` (по умолчанию) или `Headset` (его ставит `fauri-input-xr`):
     только для того, у чего нет общего вида, — где стоят панели, какими словами подсказки;
   * `Viewer { pose, focused }` — голова локального игрока (на мониторе — `PointerCamera`,
     в шлеме — середина глаз); `pose` — поза в мире уже в этом кадре (пишется в
@@ -344,13 +347,13 @@ app.insert_resource(store).insert_resource(content);
     это новый `SeatedLook` у `PointerCamera` (фокус, пределы, FOV игра настраивает на нём
     сама), в шлеме — сдвиг tracking root;
   * `LookAngles` / `LookLimits` (углы взгляда вокруг «вперёд») тоже здесь — их читают и
-    присутствие, и аватары; `eng-input-desktop` их реэкспортирует;
+    присутствие, и аватары; `fauri-input-desktop` их реэкспортирует;
   * `PanelPlacement` — где панель (меню, HUD, итог): `ScreenFit { distance }` — на
     `distance` перед глазами, по высоте вида (монитор), `World { pose, height }` — стоит в
     мире (шлем); `place(eye, fov_y, units)` — трансформ панели высотой `units` своих единиц.
-* `eng-input-desktop`: мышь и тач, указатель от камеры (`PointerCamera`; она же `Viewer` и
+* `fauri-input-desktop`: мышь и тач, указатель от камеры (`PointerCamera`; она же `Viewer` и
   `ViewCamera`).
-* Режим «сидя» на мониторе (`eng_input_desktop::seated`, плагин `SeatedLookPlugin`) — для игр,
+* Режим «сидя» на мониторе (`fauri_input_desktop::seated`, плагин `SeatedLookPlugin`) — для игр,
   где игрок сидит на месте и осматривается:
   * камера с компонентом `SeatedLook { seat, limits, degrees_per_pixel, fov_degrees,
     zoom_fov_degrees, focus, angles, focus_angles, hold, focused }` стоит в `seat` (глаза и
@@ -364,7 +367,7 @@ app.insert_resource(store).insert_resource(content);
     (`Some(35)`; `None` — ничего не делает). `focused` система пишет сама;
   * `look_at(point)` / `focus_look_at(point)` — повернуть взгляд к точке мира (в пределах),
     `view()` — поза и FOV при текущих углах;
-  * курсор захвачен и скрыт, указатель мыши (`Pointer` из `eng-input-core`) — луч через центр
+  * курсор захвачен и скрыт, указатель мыши (`Pointer` из `fauri-input-core`) — луч через центр
     экрана, левая кнопка — нажатие; игра по-прежнему читает только `Interaction3d`, а в шлеме
     те же интерактивы нажимают его собственные указатели без правок;
   * ресурс `SeatedInput { active, released, escape, mouse }`: `active = false` — режим выключен
@@ -373,12 +376,12 @@ app.insert_resource(store).insert_resource(content);
     меню на Esc выключает), `mouse = false` — без настоящей мыши и захвата
     курсора (скриптовые прогоны нескольких окон на одном рабочем столе); `engaged()` — режим
     сейчас работает. Геймпад не поддержан.
-* `eng-input-xr`: контроллер — луч + курок; рука — луч + щипок (pinch) издалека и нажатие
+* `fauri-input-xr`: контроллер — луч + курок; рука — луч + щипок (pinch) издалека и нажатие
   кончиком указательного пальца вблизи. У каждой руки один активный источник: контроллер, пока
   рантайм считает его активным, иначе отслеживаемая рука. XR-ввод ничего не рисует: он публикует
-  `XrHands` и помечает указатели `XrPointer`, а `eng-graphics-xr-hands` рисует по ним руку, луч и
+  `XrHands` и помечает указатели `XrPointer`, а `fauri-graphics-xr-hands` рисует по ним руку, луч и
   курсор (все его меши помечены `XrHandVisual`).
-* XR-часть прослойки «зритель» (`eng-input-xr`, модули `viewer`, `seat`, `curls`):
+* XR-часть прослойки «зритель» (`fauri-input-xr`, модули `viewer`, `seat`, `curls`):
   * `Viewer` — отдельная сущность `XrViewer` (её `Transform` — голова): середина глаз, поворот
     посередине между глазами, через tracking root; позы глаз — прошлого кадра (`bevy_mod_openxr`
     находит их в `PostUpdate`); `focused` всегда `false`. Обе XR-камеры получают `ViewCamera`;
@@ -403,7 +406,7 @@ app.insert_resource(store).insert_resource(content);
     `khr/simple_controller` (правая — системная, приложению недоступна) или, с руками, ресурс
     `MenuGesture`: его пишет крейт, знающий рантайм. У Meta это бит
     `XR_HAND_TRACKING_AIM_MENU_PRESSED_BIT_FB` (`XR_FB_hand_tracking_aim`, оболочка его
-    включает; `eng-input-xr-meta` читает состояние прицела обеих рук в
+    включает; `fauri-input-xr-meta` читает состояние прицела обеих рук в
     `XrInputSystems::Device`, ресурс `MetaHands`) — так рантайм Meta сообщает системный жест
     меню. На рантайме без расширения этот крейт ничего не вызывает; в профиле `XR_EXT_hand_interaction` кнопки меню нет. В лог: `menu
     button: suggested ...`, `meta hands: XR_FB_hand_tracking_aim enabled / not available`, `menu button:
@@ -422,16 +425,16 @@ app.insert_resource(store).insert_resource(content);
   `NearFarInteractor` в XRI): кончик пальца ближе 20 см к любому интерактивному объекту — луч
   и щипок этой руки выключаются, работает только палец; дальше 25 см — луч возвращается.
   Начатое нажатие (лучом или пальцем) удерживает свой режим до отпускания. Константы —
-  `NEAR_ENTER` / `NEAR_EXIT` в `eng-input-xr`. Чтобы до сцены доставал палец, игра ставит её
+  `NEAR_ENTER` / `NEAR_EXIT` в `fauri-input-xr`. Чтобы до сцены доставал палец, игра ставит её
   близко к глазам (`XrShell::eyes`; m3 — 0,55 м).
-* Визуал ввода (`eng-graphics-xr-hands`) — из `AvatarHolder` Meta Interaction SDK:
-  * рука — `OpenXRLeftHand.fbx` / `OpenXRRightHand.fbx` (конвертер `eng-asset-import --bin hand`
-    → `engine/xr/eng-graphics-xr-hands/src/assets/*.hand`, встроены в крейт), скиннинг прямо на
+* Визуал ввода (`fauri-graphics-xr-hands`) — из `AvatarHolder` Meta Interaction SDK:
+  * рука — `OpenXRLeftHand.fbx` / `OpenXRRightHand.fbx` (конвертер `fauri-asset-import --bin hand`
+    → `engine/xr/fauri-graphics-xr-hands/src/assets/*.hand`, встроены в крейт), скиннинг прямо на
     26 суставов OpenXR;
   * шейдер `OculusHand.shader` (`OculusHand.mat`) — три прохода одного скинового меша: глубина,
     заливка (френель между двумя тёмно-серыми, затухание к запястью по `fingers_glow_mask.png`),
     обводка (раздутая по нормалям оболочка, отсечение лицевых граней) с подсветкой щипка
-    `HandRayPinchGlow`; шейдеры в `eng-graphics-xr-hands/src/shaders/hand_*.wgsl` (один файл на
+    `HandRayPinchGlow`; шейдеры в `fauri-graphics-xr-hands/src/shaders/hand_*.wgsl` (один файл на
     оба рендерера), встроены в крейт (`embedded://`);
   * с контроллерами показывается та же рука в позе хвата (`XR_EXT_hand_tracking_data_source`,
     в Meta SDK — Controller Driven Hands: Natural); отдельной модели контроллера нет;
@@ -439,9 +442,9 @@ app.insert_resource(store).insert_resource(content);
     половине длины (0,5 м при попадании, 1 м без), белый, синий при нажатии;
   * курсор `RayCursorView` + `OculusHandCursor.shader` (`shaders/ray_cursor.wgsl`): только на
     интерактивном объекте, сжимается со щипком/курком; при нажатии — синяя точка `Reticle-Dot`.
-* Подсветка наведения (`eng-ui-core/src/highlight.rs`, для любого указателя, в том числе мыши):
+* Подсветка наведения (`fauri-ui-core/src/highlight.rs`, для любого указателя, в том числе мыши):
   как `RayInteractablesSelector` + Linework Lite «Free Outline» — контур модели 5 px (белый,
-  альфа 0,3, выдавливание по нормали в clip space, `eng-ui-core/src/shaders/hover_outline.wgsl`,
+  альфа 0,3, выдавливание по нормали в clip space, `fauri-ui-core/src/shaders/hover_outline.wgsl`,
   встроен в крейт) и лёгкое затемнение.
 * Пространство — `LOCAL` (аналог Tracking Origin = Eye Level в Meta XR для Unity): отсчёт от
   шлема, а не от пола. Сцена появляется перед глазами при любом росте и позе, системная
@@ -449,21 +452,21 @@ app.insert_resource(store).insert_resource(content);
 
 ## Экраны, ассеты, сцены
 
-* `eng-app-screens`: экраны не знают, что на них стоит — каждый крейт сам вешает своё содержимое на
+* `fauri-app-screens`: экраны не знают, что на них стоит — каждый крейт сам вешает своё содержимое на
   `OnEnter / OnExit(S)`. Переход запрашивается через `ScreenSwitch::go(screen)`, и любой крейт
   может придержать его (`hold()`), пока следующий экран не готов.
-* `eng-assets-core`: набор ассетов — ресурс с хэндлами плюс список экранов, которым он нужен
+* `fauri-assets-core`: набор ассетов — ресурс с хэндлами плюс список экранов, которым он нужен
   (`app.add_asset_set::<T, S>(&[экраны])`). При запросе перехода набор целевого экрана начинает
   грузиться, а сам переход ждёт, пока всё загрузится (ошибка загрузки переход не блокирует). При
   входе на экран ненужные ему наборы удаляются: это последние сильные хэндлы, и движок
   освобождает меши, текстуры и звуки. Наборы с `FROM_CONTENT` перестраиваются при замене ресурса
   `Content`. Текстуры после загрузки в GPU не остаются в RAM (`SetLoader::load_texture`).
-  Счётчики ассетов — в логе на уровне debug (`RUST_LOG=info,eng_assets_core=debug`).
-* `Content` (`eng-assets-core`): таблицы RON (встроенные или из пакета; сломанная таблица
+  Счётчики ассетов — в логе на уровне debug (`RUST_LOG=info,fauri_assets_core=debug`).
+* `Content` (`fauri-assets-core`): таблицы RON (встроенные или из пакета; сломанная таблица
   заменяется пустой с ошибкой в логе), файлы пакета, `asset_path()` — откуда грузить арт (пакет,
   источник `pack://`, если файл в нём есть, иначе ассеты приложения). Источник `pack://`
   регистрирует `register_pack_source(app, cache)` до плагинов движка.
-* `eng-scene`: файлы `.bsn` редактора [Jackdaw](https://github.com/jbuehler23/jackdaw)
+* `fauri-scene`: файлы `.bsn` редактора [Jackdaw](https://github.com/jbuehler23/jackdaw)
   `v0.19.0-rc.10` — последней версии под Bevy 0.19 (0.20.x требует Bevy 0.20, для которого нет
   `bevy_mod_openxr`). `SceneInstance(handle)` — породить сцену или префаб; парсер `.bsn` и
   разрешение `IsA` берутся из `jackdaw_bsn` и `jackdaw_prefab`, всё грузится через asset server
@@ -477,7 +480,7 @@ app.insert_resource(store).insert_resource(content);
 
 ## Контент-пакеты и песочница модулей
 
-* **Пакет** (`eng-content-packs`): каталог + `pack.manifest` (имя, версия, необязательная строка
+* **Пакет** (`fauri-content-packs`): каталог + `pack.manifest` (имя, версия, необязательная строка
   `requires N`, sha256 каждого файла) + `pack.sig` (ed25519). Клиент открывает только пакеты,
   подписанные ключом, вшитым в сборку; подпись проверяется до скачивания файлов, хэши — при
   записи на диск.
@@ -490,7 +493,7 @@ app.insert_resource(store).insert_resource(content);
   `https://cdn/path` читает `<url>/latest` (имя каталога версии) и файлы пакета обычными GET
   (rustls, без OpenSSL). В LAN-игре хост раздаёт активный пакет на `StoreConfig::lan_port`.
   В логе обеих сторон — строка о передаче: что пришло, сколько КБ реально скачано и сколько отдано.
-* **Песочница** (`eng-module-host`): модуль ничего не импортирует — он физически может только
+* **Песочница** (`fauri-module-host`): модуль ничего не импортирует — он физически может только
   превратить байты запроса в байты ответа. wasmtime (JIT) или wasmi (интерпретатор: iOS) с
   лимитом памяти и **лимитом «топлива» на вызов**: зациклившийся модуль останавливается, а не
   вешает игру. Топливо считается по инструкциям, а не по времени, поэтому у двух LAN-игроков на
@@ -498,7 +501,7 @@ app.insert_resource(store).insert_resource(content);
   `<префикс>_call`, префикс задаёт игра.
 * iOS: хост модулей собирается без wasmtime, только на wasmi.
 
-## Монитор: оболочка `eng-shell-desktop`
+## Монитор: оболочка `fauri-shell-desktop`
 
 Флаги оболочки (остальные `ShellArgs::parse` возвращает игре): `--windowed <w>x<h>`, `--perf`,
 `--native` (нативный рендер, см. ниже), `--no-vsync` (как переменная ниже, но и на Android),
@@ -531,17 +534,17 @@ app.insert_resource(store).insert_resource(content);
 Фича `editor` (по умолчанию у приложения m3) связывает оболочку с Jackdaw; для сборки игрокам её
 отключают (`--no-default-features`).
 
-## Нативный рендер: `eng-graphics-native` и его цели
+## Нативный рендер: `fauri-graphics-native` и его цели
 
 Один рендер для всех платформ, своё у каждой — только цель (куда рисовать) и решения платформы:
 
 | Что | Где |
 | --- | --- |
-| GPU-ресурсы, загрузка мешей и текстур, материалы, пайплайны, шейдеры, retained-отрисовка, instancing, отсечение, проход кадра, регистрация материалов со своими шейдерами | `eng-graphics-native` (все платформы) |
-| цель «окно»: изображение окна Bevy, один вид, present | `eng-graphics-native::NativeWindowPlugin` (монитор и телефон) |
-| включать ли (`--native`), есть ли Vulkan (Windows: `vulkan-1.dll`, Android: `libvulkan.so`, Apple: нет), фича `MULTIVIEW`, путь кэша пайплайнов, 32-битная глубина, камера (`NativeView`, ничего не видящая камера Bevy) | `eng-shell-desktop/src/native.rs` (монитор и телефон) |
-| цель XR: swapchain OpenXR, оба глаза multiview, позы глаз, foveation, небо слоем компоновщика, passthrough, SpaceWarp | `eng-graphics-xr` |
-| настройки XR из флагов, кэш пайплайнов во внутреннем хранилище шлема | `eng-shell-xr/src/render.rs` |
+| GPU-ресурсы, загрузка мешей и текстур, материалы, пайплайны, шейдеры, retained-отрисовка, instancing, отсечение, проход кадра, регистрация материалов со своими шейдерами | `fauri-graphics-native` (все платформы) |
+| цель «окно»: изображение окна Bevy, один вид, present | `fauri-graphics-native::NativeWindowPlugin` (монитор и телефон) |
+| включать ли (`--native`), есть ли Vulkan (Windows: `vulkan-1.dll`, Android: `libvulkan.so`, Apple: нет), фича `MULTIVIEW`, путь кэша пайплайнов, 32-битная глубина, камера (`NativeView`, ничего не видящая камера Bevy) | `fauri-shell-desktop/src/native.rs` (монитор и телефон) |
+| цель XR: swapchain OpenXR, оба глаза multiview, позы глаз, foveation, небо слоем компоновщика, passthrough, SpaceWarp | `fauri-graphics-xr` |
+| настройки XR из флагов, кэш пайплайнов во внутреннем хранилище шлема | `fauri-shell-xr/src/render.rs` |
 
 **Свет** (`lights.rs`, `shaders/standard_light.wgsl`): ambient, до двух направленных источников
 и до 8 точечных (`PointLight`; если их больше, остаются 8 самых ярких у глаз). Единицы и спад —
@@ -553,7 +556,7 @@ app.insert_resource(store).insert_resource(content);
 (`Draw::lights`, 128 байт — минимум любого Vulkan-устройства). Теней нет (источник с
 `shadow_maps_enabled` у Bevy отбрасывает тень, в нативном — нет), прожекторов (`SpotLight`)
 тоже. Шейдеры своих материалов получают свет, время и оси камеры каждого глаза через API
-шейдера (`eng::diffuse_light`, `eng::time`, `eng::camera_right`...). Цвет очистки — у камеры `NativeView` (`ClearColorConfig`, иначе
+шейдера (`fauri::diffuse_light`, `fauri::time`, `fauri::camera_right`...). Цвет очистки — у камеры `NativeView` (`ClearColorConfig`, иначе
 `ClearColor`), раньше был всегда чёрным. Полупрозрачное (и свои материалы) сортируется, как у
 Bevy, по глубине центра границ меша вдоль взгляда, а не по расстоянию до начала координат
 объекта (иначе картинки кнопок меню, сдвинутые вбок, уходили за фон).
@@ -567,12 +570,12 @@ Bevy, по глубине центра границ меша вдоль взгл
 
 Материал со своим шейдером пишется один раз, на API шейдера (см. ниже): тот же файл рисует его
 в Bevy и в нативном рендере. В нативном его регистрирует крейт материала
-(`app.add_native_material::<M>(..)` — `eng-graphics-edges`, `eng-ui-core`,
-`eng-graphics-xr-hands`, `eng-material`). Шейдер — встроенный текст (`NativeShader::Text`),
+(`app.add_native_material::<M>(..)` — `fauri-graphics-edges`, `fauri-ui-core`,
+`fauri-graphics-xr-hands`, `fauri-material`). Шейдер — встроенный текст (`NativeShader::Text`),
 файл ассетов (`NativeShader::Asset`) или файл, который называет сам материал
 (`NativeShader::PerMaterial`): файл перечитывается при правке (фича Bevy `file_watcher`), новый
 текст компилируется; если не компилируется — ошибка в логе, рисует прежний конвейер. Портов за
-прелюдией больше нет: шейдер без `#import eng` должен объявить всё сам. Текстур до четырёх
+прелюдией больше нет: шейдер без `#import fauri` должен объявить всё сам. Текстур до четырёх
 (`TEXTURE_SLOTS`; слот `i` — текстура `@binding(2i)` и сэмплер `2i + 1` группы 1; пока у всех
 один сэмплер, линейный, с обрезкой по краю). `CustomState` задаёт смешивание, отсечение, запись
 глубины и цвета, порядок и `scene_depth` — рисовать ли материал в глубину сцены (то же, что
@@ -614,13 +617,13 @@ render-bench --count 20000 --layers 0 --segments 12 --moving 0.05 [--orbit] [--p
 
 Цель и этапы — `docs/unified-shaders-plan.md`. Сделаны все этапы (0–6): API, нативный
 рендерер, который рисует такие шейдеры (из файлов, с перезагрузкой), материал
-`eng_material::ShaderMaterial` — данные с параметрами по именам, свои материалы игры стали
+`fauri_material::ShaderMaterial` — данные с параметрами по именам, свои материалы игры стали
 такими файлами (типов материалов у игры больше нет), и шейдеры самого движка (рёбра, заливка,
 контур, наведение, руки, курсор) — тоже по одному файлу на API; отдельных «портов» для
 нативного рендера не осталось. Новый материал — это `.wgsl` и `.bsn`, без сборки. Тип материала
 со своим Rust-кодом пишет шейдер на API так: `vertex_shader` и `fragment_shader` — один файл, в
-`Material::specialize` — `eng_shader_api::api_pipeline(descriptor, layout)?`, плагин крейта
-зовёт `eng_shader_api::add_shader_api(app)`, в `NativeMaterialDesc` — тот же текст
+`Material::specialize` — `fauri_shader_api::api_pipeline(descriptor, layout)?`, плагин крейта
+зовёт `fauri_shader_api::add_shader_api(app)`, в `NativeMaterialDesc` — тот же текст
 (`NativeShader::Text(include_str!(..))`) или тот же путь (`NativeShader::Asset`).
 
 **Материал.** `ShaderMaterial` — один тип на любой шейдер API: шейдер — поле материала, а не
@@ -628,9 +631,9 @@ render-bench --count 20000 --layers 0 --segments 12 --moving 0.05 [--orbit] [--p
 фрагментным; в нативном — `NativeShader::PerMaterial`). Файл материала:
 
 ```
-// jackdaw asset eng_material::ShaderMaterial
+// jackdaw asset fauri_material::ShaderMaterial
 #glow
-eng_material::ShaderMaterial {
+fauri_material::ShaderMaterial {
     shader: "shaders/glow.wgsl",
     blend: Add,              // Opaque | Mask | Blend | Add
     cull: None,              // Back | Front | None
@@ -647,35 +650,35 @@ eng_material::ShaderMaterial {
 `params` — значения полей структуры параметров шейдера (uniform в `@binding(0)` группы
 материала, до 256 байт) по именам: одно число для скаляра (`f32`, `i32`, `u32`), два–четыре для
 вектора; незаданные — нули. Имена, типы и смещения движок берёт из шейдера (naga, модуль,
-собранный как для нативного рендерера: `eng_material::params::members`) и раскладывает значения
+собранный как для нативного рендерера: `fauri_material::params::members`) и раскладывает значения
 в блок (`params::pack`), заново при правке материала или шейдера; имя, которого нет в шейдере,
 или не то число значений — предупреждение в логе. `ShaderMaterialPlugin` регистрирует его в обоих рендерерах и в
-загрузчике сцен; `eng-editor` подключает его сам, так что такие материалы видны в общем редакторе
+загрузчике сцен; `fauri-editor` подключает его сам, так что такие материалы видны в общем редакторе
 без кода игры. Непрозрачный и с маской материал попадает в depth prepass и отбрасывает тени —
 шейдерами Bevy, по мешу как он есть (шейдер, двигающий вершины, отбросит тень исходной формы;
 маска — тень целиком); полупрозрачные получают `NotShadowCaster`. `diffuse_light` в Bevy
 принимает тени. Скиновый меш материал рисует, если его шейдер учитывает `SKINNED` (см.
 «Скиннинг» ниже); иначе меш встанет по матрице объекта, без суставов.
 
-**Синтаксис.** Шейдер материала импортирует модуль движка `eng` и зовёт его по полному имени:
+**Синтаксис.** Шейдер материала импортирует модуль движка `fauri` и зовёт его по полному имени:
 
 ```wgsl
-#import eng
+#import fauri
 
 struct Material { color: vec4<f32> }
 @group(#{MATERIAL_BIND_GROUP}) @binding(0) var<uniform> material: Material;
 
-@vertex fn vertex(v: eng::VertexIn) -> eng::VertexOut { return eng::standard_vertex(v); }
-@fragment fn fragment(in: eng::VertexOut) -> @location(0) vec4<f32> {
-    return textureSample(eng::texture0, eng::sampler0, in.uv) * material.color;
+@vertex fn vertex(v: fauri::VertexIn) -> fauri::VertexOut { return fauri::standard_vertex(v); }
+@fragment fn fragment(in: fauri::VertexOut) -> @location(0) vec4<f32> {
+    return textureSample(fauri::texture0, fauri::sampler0, in.uv) * material.color;
 }
 ```
 
 Оба рендерера собирают файл одним препроцессором — naga_oil (тот же, что у Bevy): у каждого свой
-модуль с `#define_import_path eng` и одинаковыми именами, оба лежат в `eng-shader-api/src/shaders`:
-`eng_bevy.wgsl` (регистрирует `ShaderApiPlugin`) и `eng_native.wgsl` (собирает
-`eng_graphics_native::compose_material_shader`, проверяет `validate_material_shader`). Тест
-`eng-shader-api` сверяет имена и сигнатуры функций и структур двух модулей. Поэтому `eng::имя`,
+модуль с `#define_import_path fauri` и одинаковыми именами, оба лежат в `fauri-shader-api/src/shaders`:
+`fauri_bevy.wgsl` (регистрирует `ShaderApiPlugin`) и `fauri_native.wgsl` (собирает
+`fauri_graphics_native::compose_material_shader`, проверяет `validate_material_shader`). Тест
+`fauri-shader-api` сверяет имена и сигнатуры функций и структур двух модулей. Поэтому `fauri::имя`,
 `#ifdef`, `#{DEF}` работают одинаково, текстовых подстановок нет. Оба входа обязательны
 (`vertex` и `fragment`): в Bevy материал ставит файл и вершинным, и фрагментным шейдером.
 
@@ -696,12 +699,12 @@ struct Material { color: vec4<f32> }
 | `view_index(v)` | глаз, для которого рисуется вершина (передать во фрагментный шейдер flat-варьингом) | 0 | `view_index` multiview |
 | `view_depth(world, view)` | глубина точки вдоль взгляда | `position_world_to_view` | `w` клипа этого глаза |
 | `diffuse_light(n, world, frag_coord)` | рассеянный свет сцены (множитель цвета) | свет Bevy белой матовой поверхности без зеркального отражения, с тенями | ambient + 2 направленных + 8 точечных, Ламберт, без теней |
-| `scene_depth(frag_coord, view)` | глубина сцены за пикселем, только `#ifdef ENG_SCENE_DEPTH` | depth prepass | проход глубины (`depth_pass`) |
+| `scene_depth(frag_coord, view)` | глубина сцены за пикселем, только `#ifdef FAURI_SCENE_DEPTH` | depth prepass | проход глубины (`depth_pass`) |
 | `additive(rgb)` | аддитивный вывод | альфа 0 | альфа 1 |
 | `texture0`…`texture3`, `sampler0`…`sampler3` | слоты текстур | `@binding(2i + 1)`, `2i + 2` группы материала | `@group(1)`, `@binding(2i)`, `2i + 1` |
 
-Определения: `MATERIAL_BIND_GROUP` (2 в нативном), `ENG_NATIVE` или `ENG_BEVY`,
-`ENG_SCENE_DEPTH` (если у камеры `DepthPrepass`; его ставит `SceneLightPlugin` по `scene_depth`
+Определения: `MATERIAL_BIND_GROUP` (2 в нативном), `FAURI_NATIVE` или `FAURI_BEVY`,
+`FAURI_SCENE_DEPTH` (если у камеры `DepthPrepass`; его ставит `SceneLightPlugin` по `scene_depth`
 проекта — в обоих рендерерах), `SKINNED` (меш со скином).
 
 **Скиннинг.** Шейдер, который должен рисовать и скиновые меши, берёт матрицу вершины из
@@ -710,33 +713,33 @@ struct Material { color: vec4<f32> }
 ```wgsl
 @vertex
 fn vertex(
-    v: eng::VertexIn,
+    v: fauri::VertexIn,
 #ifdef SKINNED
-    skin: eng::SkinIn,
+    skin: fauri::SkinIn,
 #endif
-) -> eng::VertexOut {
+) -> fauri::VertexOut {
 #ifdef SKINNED
-    let model = eng::skin_model(v, skin.joint_indices, skin.joint_weights);
+    let model = fauri::skin_model(v, skin.joint_indices, skin.joint_weights);
 #else
-    let model = eng::model(v);
+    let model = fauri::model(v);
 #endif
-    return eng::model_vertex(v, model);
+    return fauri::model_vertex(v, model);
 }
 ```
 
 В Bevy `SKINNED` ставит его конвейер мешей; в нативном рендере материал регистрируется дважды
 (`skinned: false` и `true`), и шейдер собирается в двух вариантах. `ShaderMaterial` так и
 зарегистрирован. Положение глаза во фрагментном шейдере (у каждого глаза шлема своё) передают из
-вершинного flat-варьингом: `out.eye = eng::camera_position(v)`.
+вершинного flat-варьингом: `out.eye = fauri::camera_position(v)`.
 
 **Глубина сцены в нативном рендерере** (`depth_pass.rs`). Пока у камеры вида есть
 `DepthPrepass` (`SceneFrame::scene_depth`), перед проходом кадра непрозрачная геометрия
 (`StandardMaterial` без маски и не скиновый; свои материалы с `CustomState::scene_depth` —
 это `ShaderMaterial`, непрозрачный и с маской, как в prepass Bevy; материалы движка — рёбра,
 заливка, контур — в неё не входят, как и в Bevy) рисуется ещё раз, только глубина, в отдельную текстуру — один сэмпл, слой на глаз (multiview), — и шейдеры
-читают её (`@group(2) @binding(2)`, `eng::scene_depth`: near / глубина, проекция с обратной
+читают её (`@group(2) @binding(2)`, `fauri::scene_depth`: near / глубина, проекция с обратной
 глубиной и дальней плоскостью в бесконечности; ближняя плоскость — `frame.time.y`). Шейдеры
-своих материалов собираются с `ENG_SCENE_DEPTH`, только пока он включён (при переключении —
+своих материалов собираются с `FAURI_SCENE_DEPTH`, только пока он включён (при переключении —
 заново). Свой материал рисуется туда одним вершинным шейдером, так что материал с маской
 попадает целиком (как в Bevy, где prepass идёт шейдерами Bevy). Не попадают в глубину:
 `StandardMaterial` с маской и скиновый, полупрозрачное, небо. Цена — вершины
@@ -744,7 +747,7 @@ fn vertex(
 замерена. Параметры — структура в `@binding(0)`
 группы материала, не больше 256 байт (`MAX_UNIFORM` нативного).
 
-Примеры на API — `eng-material/src/shaders/samples` (какой материал игры каждый повторяет —
+Примеры на API — `fauri-material/src/shaders/samples` (какой материал игры каждый повторяет —
 в плане, раздел 3.4):
 
 | Пример | Что из API |
@@ -752,18 +755,18 @@ fn vertex(
 | `textured_unlit.wgsl` | `standard_vertex`, текстура × цвет |
 | `billboard_glow.wgsl` | свой вершинный: `model`, `time`, `camera_*`, `world_to_clip`; `additive` |
 | `lit_ramp.wgsl` | нормаль объекта в своём выходе вершины, рампа, `diffuse_light` |
-| `height_fog.wgsl` | `time`, `view_depth`, `scene_depth` под `ENG_SCENE_DEPTH`, иначе «пол» из параметра; прозрачный |
+| `height_fog.wgsl` | `time`, `view_depth`, `scene_depth` под `FAURI_SCENE_DEPTH`, иначе «пол» из параметра; прозрачный |
 
-**Проверено.** Тест `eng-material` собирает четыре примера нативным путём до SPIR-V (оба
+**Проверено.** Тест `fauri-material` собирает четыре примера нативным путём до SPIR-V (оба
 входа). Путём Bevy их собрал и нарисовал одноразовый пример (удалён): материал по образцу
-прототипа из плана, шейдер на оба входа, `ENG_SCENE_DEPTH` из `DEPTH_PREPASS` — все четыре
+прототипа из плана, шейдер на оба входа, `FAURI_SCENE_DEPTH` из `DEPTH_PREPASS` — все четыре
 выглядят как задумано, туман с глубиной сцены и без неё. Этап 2: тест загружает файл материала
-(`eng-material/tests`); в общем редакторе временный материал с двумя текстурами в режимах Blend и
+(`fauri-material/tests`); в общем редакторе временный материал с двумя текстурами в режимах Blend и
 Add нарисован на шаре, правка шейдера видна сразу, с `--native` он собирается и пересобирается.
 Не проверено: нативная картинка глазами и на шлеме, скиннинг (`custom_skin.wgsl` на API ещё не переведён), тени в
 `diffuse_light` Bevy (флагов меша во фрагменте нет).
 
-## Контуры из геометрии: `eng-graphics-edges`
+## Контуры из геометрии: `fauri-graphics-edges`
 
 Вместо экранного прохода (Roberts cross по глубине, нормалям, яркости) — рёбра мешей:
 
@@ -788,7 +791,7 @@ Add нарисован на шаре, правка шейдера видна с�
 Чем отличается от экранного прохода — в документации крейта: нет линий по текстурам и
 освещению, нет линий на крутых поверхностях, ширина одна во всех направлениях.
 
-## Рендер на шлеме: XR-цель (`engine/xr/eng-graphics-xr`)
+## Рендер на шлеме: XR-цель (`engine/xr/fauri-graphics-xr`)
 
 Полный журнал оптимизации (что дало результат, что нет, как мерили):
 [docs/xr-performance.md](docs/xr-performance.md).
@@ -796,7 +799,7 @@ Add нарисован на шаре, правка шейдера видна с�
 Рендерер Bevy рисует каждый глаз отдельной камерой в несколько проходов, в промежуточную
 текстуру с копией в swapchain. На тайловом GPU Quest каждая граница прохода выгружает MSAA-тайлы
 в память и читает обратно, поэтому кадр стоил 10–16 мс GPU (пики до 25 мс). Вместо этого
-`eng-graphics-xr` рисует XR-виды нативным рендером (`eng-graphics-native`), на Vulkan-устройстве,
+`fauri-graphics-xr` рисует XR-виды нативным рендером (`fauri-graphics-native`), на Vulkan-устройстве,
 которое создал wgpu (`as_hal`):
 
 * один проход на кадр, оба глаза сразу (multiview, view mask `0b11`, слои swapchain);
@@ -831,7 +834,7 @@ Add нарисован на шаре, правка шейдера видна с�
   наведения).
 
 Игра, ассеты и сессия OpenXR остаются у Bevy; XR-камеры Bevy только несут позы и не рисуют.
-Замеры на Quest 3 (сцена m3, `bench-quest.ps1` (теперь `eng android bench`), статичная доска, GPU зафиксирован на уровне 4,
+Замеры на Quest 3 (сцена m3, `bench-quest.ps1` (теперь `fauri android bench`), статичная доска, GPU зафиксирован на уровне 4,
 545 МГц), возможности включаются по одной:
 
 | Настройки | Bevy | Нативный | Выигрыш |
@@ -849,7 +852,7 @@ Add нарисован на шаре, правка шейдера видна с�
 
 Флаги задаются системным свойством (`XrShell::flags_property`, у m3 — `debug.m3.flags`) или на
 PC VR переменной (`flags_env`) и читаются при старте; флаги игры идут в той же строке
-(`adb shell setprop <свойство> diag,nosky`). Флаги оболочки — `engine/xr/eng-shell-xr/src/debug.rs`,
+(`adb shell setprop <свойство> diag,nosky`). Флаги оболочки — `engine/xr/fauri-shell-xr/src/debug.rs`,
 `render.rs`, `session.rs`, `lib.rs`:
 
 * `diag` — раз в секунду кадры / поза головы / указатели в logcat;
@@ -874,11 +877,11 @@ PC VR переменной (`flags_env`) и читаются при старте
 * `cputime` — раз в 5 с время CPU за кадр: игровой мир, render-расписание по наборам систем,
   нативный рендер;
 * замеры: `benchpose` (вид держится в глазах места, которое просит игра — `ViewerSeat`, —
-  а без места в `XrShell::eyes`), `freeze=<с>`, `stages=a+b`, `quit=<с>` (их ставит `eng android bench`);
+  а без места в `XrShell::eyes`), `freeze=<с>`, `stages=a+b`, `quit=<с>` (их ставит `fauri android bench`);
 * `devassets[=<папка>]` — файлы из папки читаются раньше своих (на Quest — `assets` во внешних
   файлах приложения, `/sdcard/Android/data/<пакет>/files/assets`), папка опрашивается дважды в
   секунду, и изменённые сцены, меши, материалы показываются заново без сборки APK
-  (`eng-shell-xr/src/dev_assets.rs`). Файлы туда кладёт `eng android push`
+  (`fauri-shell-xr/src/dev_assets.rs`). Файлы туда кладёт `fauri android push`
   (изменённые по git или все, по USB или Wi-Fi; флаг ставит сам).
 
 ## Инструменты
@@ -888,19 +891,19 @@ PC VR переменной (`flags_env`) и читаются при старте
 ### `engine/tools/pack` — контент-пакеты
 
 ```
-cargo run --release --manifest-path engine/Cargo.toml -p eng-pack -- keygen <pack.key> <pack.pub>
-cargo run --release --manifest-path engine/Cargo.toml -p eng-pack -- build <каталог> <пакет> --name <имя> --version <N> --key <pack.key> [--requires <N>]
-cargo run --release --manifest-path engine/Cargo.toml -p eng-pack -- serve <пакет> [порт]          # TCP-сервер, по умолчанию :47332
-cargo run --release --manifest-path engine/Cargo.toml -p eng-pack -- verify <пакет> --pub <pack.pub>
-cargo run --release --manifest-path engine/Cargo.toml -p eng-pack -- prune <кэш> --pub <pack.pub> [--keep 2]
-cargo run --release --manifest-path engine/Cargo.toml -p eng-pack -- fetch https://... <кэш> --pub <pack.pub>
+cargo run --release --manifest-path engine/Cargo.toml -p fauri-pack -- keygen <pack.key> <pack.pub>
+cargo run --release --manifest-path engine/Cargo.toml -p fauri-pack -- build <каталог> <пакет> --name <имя> --version <N> --key <pack.key> [--requires <N>]
+cargo run --release --manifest-path engine/Cargo.toml -p fauri-pack -- serve <пакет> [порт]          # TCP-сервер, по умолчанию :47332
+cargo run --release --manifest-path engine/Cargo.toml -p fauri-pack -- verify <пакет> --pub <pack.pub>
+cargo run --release --manifest-path engine/Cargo.toml -p fauri-pack -- prune <кэш> --pub <pack.pub> [--keep 2]
+cargo run --release --manifest-path engine/Cargo.toml -p fauri-pack -- fetch https://... <кэш> --pub <pack.pub>
 ```
 
 ### Конвертер `asset-import` (в редакторе) — арт из Unity-проекта
 
 ```
-cargo run --release --manifest-path editor/Cargo.toml -p eng-asset-import -- <import.ron> <Unity-проект> <каталог ассетов>
-cargo run --release --manifest-path editor/Cargo.toml -p eng-asset-import --bin hand -- <Unity-проект> [каталог] [--dump]
+cargo run --release --manifest-path editor/Cargo.toml -p fauri-asset-import -- <import.ron> <Unity-проект> <каталог ассетов>
+cargo run --release --manifest-path editor/Cargo.toml -p fauri-asset-import --bin hand -- <Unity-проект> [каталог] [--dump]
 ```
 
 FBX → `.glb` (по файлу на узел и слот материала, список — в `<ассеты>/models/MANIFEST.txt`),
@@ -944,7 +947,7 @@ rotation_degrees, vertical_offset, saturation))`. Координаты: Unity л
 * материалы URP Lit / Simple Lit / Unlit → `StandardMaterial` (`materials/*.bsn`): base map ×
   цвет (sRGB), тайлинг, metallic, `1 - smoothness`, эмиссия (карта × HDR-цвет), alpha clip /
   blend / premultiply / add / multiply, `Cull Off` → двусторонний. Материалы своих шейдеров —
-  в `eng_material::ShaderMaterial` по таблице списка (`shaders`: файл шейдера игры на API,
+  в `fauri_material::ShaderMaterial` по таблице списка (`shaders`: файл шейдера игры на API,
   `blend` / `cull` / `depth_write`, поля: текстура → слот `texture0`..`texture3`, число, цвет →
   линейный, вектор, направление → оси Bevy → параметр по имени из структуры шейдера); кода игры
   для них не нужно;
@@ -952,30 +955,30 @@ rotation_degrees, vertical_offset, saturation))`. Координаты: Unity л
   `maxTextureSize` импорта Unity (сначала переопределение Standalone) и `max_texture_size`
   списка (Lanczos-3); рядом Bevy-`.meta` с настройками Unity: sRGB или линейные данные, wrap,
   point / bilinear; текстурам с mip-уровнями в Unity — трилинейная фильтрация и анизотропия 8,
-  цепочку mip-уровней строит `eng_graphics_core::MipmapPlugin` при загрузке (с нативным рендером —
+  цепочку mip-уровней строит `fauri_graphics_core::MipmapPlugin` при загрузке (с нативным рендером —
   нет: он строит её сам блитами при загрузке на GPU, оболочки ставят `CpuMipChains(false)`);
 * свет (точечный, прожектор, направленный; интенсивность URP × 4π² лм / × π лк при экспозиции
-  1), коллайдеры (box / sphere / capsule / mesh — данные `eng_scene::data`), камеры
+  1), коллайдеры (box / sphere / capsule / mesh — данные `fauri_scene::data`), камеры
   (`SceneCamera`: поза и FOV), тени рендереров, неактивные объекты (`Visibility::Hidden` или
   пропуск — `drop_inactive`), выключенные рендереры не переносятся, поддеревья по имени —
   `drop`;
 * компоненты игры: по скрипту MonoBehaviour, слою или имени объекта список добавляет
   компоненты в синтаксисе BSN (`components`), движок их типов не знает;
-* клипы `.anim` → glTF-анимация (`clips/*.glb`, корень узлов `eng_scene::CLIP_ROOT`): кривые
+* клипы `.anim` → glTF-анимация (`clips/*.glb`, корень узлов `fauri_scene::CLIP_ROOT`): кривые
   позиции / кватерниона / масштаба — те же сплайны Эрмита (`CUBICSPLINE`), Euler-кривые —
   выборка в кватернионы, кривая из одного ключа — один сэмпл; объект с компонентом `Animation`
-  получает `SceneClips`, проигрывает `eng_scene::PlaySceneClip` (фича `clips`). Почему glTF:
+  получает `SceneClips`, проигрывает `fauri_scene::PlaySceneClip` (фича `clips`). Почему glTF:
   Bevy проигрывает её сам, и скиновые меши идут тем же путём (кожа + анимация в одном формате);
 * скиновые меши (`SkinnedMeshRenderer`): FBX → `.glb` по подмешу с кожей — `JOINTS_0` /
   `WEIGHTS_0` (4 сильнейших влияния, нормированы), узел-сустав на каждый кластер с именем
   кости, обратные bind-матрицы из bind-позы FBX (`geometry_to_bone`), переведённые той же
   сменой базиса, что и геометрия: `C·G·C⁻¹`, `C = масштаб·diag(-1, 1, -1)` (проверено тестом на
   настоящей кости руки). Кости остаются объектами сцены: сущность рендерера получает
-  `eng_scene::SceneSkin` (файл `.glb` и пути к костям по именам от неё, `..` — родитель), а
-  `eng-scene` после порождения сцены делает из него `SkinnedMesh` Bevy (обратные bind-матрицы —
+  `fauri_scene::SceneSkin` (файл `.glb` и пути к костям по именам от неё, `..` — родитель), а
+  `fauri-scene` после порождения сцены делает из него `SkinnedMesh` Bevy (обратные bind-матрицы —
   `Skin0/InverseBindMatrices` того же `.glb`, границы — динамические по костям). Корневая
   кость, AABB и качество рендерера не переносятся;
-* `Animator` → `eng_scene::SceneAnimator`: состояния базового слоя контроллера, чьи клипы есть
+* `Animator` → `fauri_scene::SceneAnimator`: состояния базового слоя контроллера, чьи клипы есть
   в списке (имя, клип, длина, скорость, зацикленность), состояние по умолчанию и переход по
   времени выхода без условий (`m_ExitTime` в длинах клипа, кроссфейд `m_TransitionDuration`).
   Параметры, условия, Any State, вложенные машины, blend tree и прочие слои не переносятся — в
@@ -990,16 +993,16 @@ rotation_degrees, vertical_offset, saturation))`. Координаты: Unity л
 Итог печатается: что записано, что пропущено и почему, какие типы компонентов не переносятся.
 
 `hand` переводит модель руки Meta Interaction SDK в свой формат скинового меша (в пространстве
-OpenXR, 26 суставов) прямо в `engine/xr/eng-graphics-xr-hands/src/assets`.
+OpenXR, 26 суставов) прямо в `engine/xr/fauri-graphics-xr-hands/src/assets`.
 
 ### APK для Quest и замеры GPU — в редакторе
 
-APK собирает, отправляет на шлем ассеты и снимает GPU за кадр команда редактора `eng android`
-(`editor/crates/eng-android`, см. `editor/README.md`) по описанию сборок в `project.ron` игры.
+APK собирает, отправляет на шлем ассеты и снимает GPU за кадр команда редактора `fauri android`
+(`editor/crates/fauri-android`, см. `editor/README.md`) по описанию сборок в `project.ron` игры.
 От движка ей нужно только то, что лежит при его крейтах: загрузчик OpenXR
-(`xr/eng-shell-xr/android/libs/arm64-v8a/libopenxr_loader.so` 1.1.54, из пакета Unity OpenXR;
-крейт объявляет папку в `[package.metadata.eng] android-libs`) и образец манифеста
-`xr/eng-shell-xr/android/AndroidManifest.template.xml` (что менять — в комментарии в его начале).
+(`xr/fauri-shell-xr/android/libs/arm64-v8a/libopenxr_loader.so` 1.1.54, из пакета Unity OpenXR;
+крейт объявляет папку в `[package.metadata.fauri] android-libs`) и образец манифеста
+`xr/fauri-shell-xr/android/AndroidManifest.template.xml` (что менять — в комментарии в его начале).
 Приложение чисто нативное (`NativeActivity`); Java-код появляется только с EOS.
 
 ### `engine/tools/check-deps.ps1`

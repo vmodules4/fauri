@@ -1,8 +1,0 @@
-[package]
-name = "eng-app-screens"
-description = "Switching between an application's screens (any Bevy state type), held until the next screen is ready."
-version.workspace = true
-edition.workspace = true
-
-[dependencies]
-bevy = { workspace = true }

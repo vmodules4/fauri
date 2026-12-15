@@ -1,0 +1,9 @@
+[package]
+name = "fauri-net-lan"
+description = "LAN transport: UDP host discovery (magic, port and protocol version given by the caller) + a framed TCP channel. No engine dependencies."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+socket2 = "0.6"
+fauri-net-link = { workspace = true }

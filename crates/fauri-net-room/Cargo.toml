@@ -1,0 +1,12 @@
+[package]
+name = "fauri-net-room"
+description = "A room of N players over fauri-net-link links: the host accepts links, checks a protocol tag and version, assigns slots and relays opaque messages; host and guests use the same message API. No Bevy."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+fauri-net-link = { workspace = true }
+fauri-codec = { workspace = true }
+
+[dev-dependencies]
+fauri-net-lan = { workspace = true }

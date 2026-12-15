@@ -1,7 +1,0 @@
-[package]
-name = "eng-net-link"
-description = "What a game sees of a connection to another player: reliable, ordered byte frames and a closed event; the transports (LAN, EOS P2P) implement it. No dependencies."
-version.workspace = true
-edition.workspace = true
-
-[dependencies]

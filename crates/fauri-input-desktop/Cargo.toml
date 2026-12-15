@@ -1,0 +1,9 @@
+[package]
+name = "fauri-input-desktop"
+description = "Mouse and touch-screen pointer backend for fauri-input-core (Windows / Steam flat mode / Android / iOS)."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bevy = { workspace = true }
+fauri-input-core = { workspace = true }

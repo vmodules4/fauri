@@ -97,6 +97,6 @@ cargo check --manifest-path xr/Cargo.toml --workspace --target aarch64-linux-and
 
 ## 5. Проверка границы
 
-`pwsh engine/tools/check-deps.ps1` → `check-deps: OK (0 eng-* crates, 0 engine files scanned,
+`pwsh engine/tools/check-deps.ps1` → `check-deps: OK (0 fauri-* crates, 0 engine files scanned,
 2 workspaces)`, код выхода 0. На тестовой раскладке вне репозитория скрипт ловит зависимость
-`eng-* -> m3-*` (в т. ч. dev) и слова игры в файлах `engine/`, пропуская `engine/vendor` и `target`.
+`fauri-* -> m3-*` (в т. ч. dev) и слова игры в файлах `engine/`, пропуская `engine/vendor` и `target`.

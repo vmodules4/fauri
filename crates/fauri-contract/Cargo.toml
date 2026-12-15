@@ -1,0 +1,7 @@
+[package]
+name = "fauri-contract"
+version.workspace = true
+edition.workspace = true
+description = "The names the engine's tools, the editor and Blender's add-on agree on: the session's version, the keys a .blend carries, the engine's node blocks. Written for the add-on as contract.py. No dependencies."
+
+[dependencies]

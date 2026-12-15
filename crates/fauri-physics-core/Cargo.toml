@@ -1,0 +1,10 @@
+[package]
+name = "fauri-physics-core"
+description = "Things thrown about a scene without a physics engine: solid meshes and authored colliders as triangle grids (ray and touch queries), a body's form (ball, cylinder, box), its flight with bounces and dry friction, and how it falls over and rolls on a floor."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bevy = { workspace = true }
+# The colliders scenes are authored with.
+fauri-scene = { workspace = true }

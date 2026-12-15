@@ -4,7 +4,7 @@
 #
 # Fails (exit 1) when a package of the engine's workspace (engine/Cargo.toml) depends on
 # anything by a path outside engine/. A game checks that the engine does not name it with
-# `eng check-names` (its `names` in project.ron).
+# `fauri check-names` (its `names` in project.ron).
 $ErrorActionPreference = 'Stop'
 
 $engine = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path

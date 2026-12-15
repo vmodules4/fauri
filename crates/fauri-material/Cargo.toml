@@ -1,0 +1,13 @@
+[package]
+name = "fauri-material"
+description = "Materials made of a shader file and data, one shader for both renderers: `ShaderMaterial` (shader, pipeline state, parameters, textures from a material file), the shader API (`#import fauri`) for Bevy's renderer; the native renderer has its own module with the same names."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bevy = { workspace = true }
+fauri-shader-api = { workspace = true }
+fauri-graphics-native = { workspace = true }
+fauri-scene = { workspace = true }
+# The shader's parameter struct, read from the composed module (the version Bevy uses).
+naga = "29"

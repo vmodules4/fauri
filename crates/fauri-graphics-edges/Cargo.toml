@@ -1,0 +1,10 @@
+[package]
+name = "fauri-graphics-edges"
+description = "Geometric edge lines: an edge mesh built from any triangle mesh (both face normals per edge), a material that keeps silhouette, crease and boundary edges as screen-space lines of a fixed pixel width, and a flat fill; both clip to an optional disc in world XZ. One WGSL file per material on the shader API, for both renderers."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bevy = { workspace = true }
+fauri-shader-api = { workspace = true }
+fauri-graphics-native = { workspace = true }

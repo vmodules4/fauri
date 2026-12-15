@@ -1,0 +1,12 @@
+[package]
+name = "fauri-input-xr"
+description = "XR pointer backend for fauri-input-core: controller aim rays, hand pinch rays and index-fingertip poke."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bevy = { workspace = true }
+bevy_mod_xr = { workspace = true }
+bevy_mod_openxr = { workspace = true }
+fauri-input-core = { workspace = true }
+openxr = "0.21"

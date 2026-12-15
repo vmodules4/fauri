@@ -3037,307 +3037,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "eng-app-screens"
-version = "0.1.0"
-dependencies = [
- "bevy",
-]
-
-[[package]]
-name = "eng-assets-core"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "eng-app-screens",
- "ron",
- "serde",
-]
-
-[[package]]
-name = "eng-codec"
-version = "0.1.0"
-
-[[package]]
-name = "eng-content-packs"
-version = "0.1.0"
-dependencies = [
- "ed25519-dalek",
- "getrandom 0.3.4",
- "sha2",
- "ureq",
-]
-
-[[package]]
-name = "eng-content-store"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "eng-assets-core",
- "eng-content-packs",
-]
-
-[[package]]
-name = "eng-contract"
-version = "0.1.0"
-
-[[package]]
-name = "eng-graphics-core"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "eng-assets-core",
- "eng-scene",
- "serde",
-]
-
-[[package]]
-name = "eng-graphics-edges"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "eng-graphics-native",
- "eng-shader-api",
-]
-
-[[package]]
-name = "eng-graphics-fx"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "eng-assets-core",
- "eng-graphics-core",
- "ron",
- "serde",
-]
-
-[[package]]
-name = "eng-graphics-native"
-version = "0.1.0"
-dependencies = [
- "ash",
- "bevy",
- "bytemuck",
- "eng-shader-api",
- "gpu-allocator",
- "naga",
- "naga_oil",
- "wgpu",
-]
-
-[[package]]
-name = "eng-graphics-xr"
-version = "0.1.0"
-dependencies = [
- "ash",
- "bevy",
- "bevy_mod_openxr",
- "bevy_mod_xr",
- "bytemuck",
- "eng-graphics-native",
- "naga",
- "openxr",
- "wgpu",
-]
-
-[[package]]
-name = "eng-graphics-xr-hands"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "bevy_mod_xr",
- "eng-graphics-native",
- "eng-input-core",
- "eng-input-xr",
- "eng-shader-api",
-]
-
-[[package]]
-name = "eng-input-core"
-version = "0.1.0"
-dependencies = [
- "bevy",
-]
-
-[[package]]
-name = "eng-input-desktop"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "eng-input-core",
-]
-
-[[package]]
-name = "eng-input-xr"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "bevy_mod_openxr",
- "bevy_mod_xr",
- "eng-input-core",
- "openxr",
-]
-
-[[package]]
-name = "eng-input-xr-meta"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "bevy_mod_openxr",
- "bevy_mod_xr",
- "eng-input-core",
- "eng-input-xr",
- "openxr",
-]
-
-[[package]]
-name = "eng-material"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "eng-graphics-native",
- "eng-scene",
- "eng-shader-api",
- "naga",
-]
-
-[[package]]
-name = "eng-module-host"
-version = "0.1.0"
-dependencies = [
- "eng-codec",
- "wasmi",
- "wasmtime",
- "wat",
-]
-
-[[package]]
-name = "eng-net-lan"
-version = "0.1.0"
-dependencies = [
- "eng-net-link",
- "socket2",
-]
-
-[[package]]
-name = "eng-net-link"
-version = "0.1.0"
-
-[[package]]
-name = "eng-net-room"
-version = "0.1.0"
-dependencies = [
- "eng-codec",
- "eng-net-lan",
- "eng-net-link",
-]
-
-[[package]]
-name = "eng-online"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "eng-net-link",
-]
-
-[[package]]
-name = "eng-online-eos"
-version = "0.1.0"
-dependencies = [
- "android-activity",
- "eng-net-link",
- "eng-online",
- "jni 0.21.1",
- "libloading 0.8.9",
-]
-
-[[package]]
-name = "eng-pack"
-version = "0.1.0"
-dependencies = [
- "eng-content-packs",
-]
-
-[[package]]
-name = "eng-physics-avian"
-version = "0.1.0"
-dependencies = [
- "avian3d",
- "bevy",
- "eng-scene",
-]
-
-[[package]]
-name = "eng-physics-core"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "eng-scene",
-]
-
-[[package]]
-name = "eng-scene"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "jackdaw_bsn",
- "jackdaw_prefab",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "eng-shader-api"
-version = "0.1.0"
-dependencies = [
- "bevy",
-]
-
-[[package]]
-name = "eng-shell-desktop"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "eng-app-screens",
- "eng-assets-core",
- "eng-graphics-core",
- "eng-graphics-native",
- "eng-input-core",
- "eng-input-desktop",
- "jackdaw_runtime",
-]
-
-[[package]]
-name = "eng-shell-xr"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "bevy",
- "bevy_mod_openxr",
- "bevy_mod_xr",
- "eng-graphics-core",
- "eng-graphics-xr",
- "eng-graphics-xr-hands",
- "eng-input-core",
- "eng-input-xr",
- "eng-input-xr-meta",
- "eng-ui-core",
- "jni-sys 0.3.1",
- "libc",
- "openxr",
-]
-
-[[package]]
-name = "eng-ui-core"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "eng-graphics-native",
- "eng-input-core",
- "eng-shader-api",
- "lyon_tessellation",
- "ttf-parser",
-]
-
-[[package]]
 name = "enumn"
 version = "0.1.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3353,7 +3052,7 @@ name = "eos-probe-android"
 version = "0.1.0"
 dependencies = [
  "android-activity",
- "eng-online-eos",
+ "fauri-online-eos",
 ]
 
 [[package]]
@@ -3423,6 +3122,307 @@ name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
+
+[[package]]
+name = "fauri-app-screens"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+]
+
+[[package]]
+name = "fauri-assets-core"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "fauri-app-screens",
+ "ron",
+ "serde",
+]
+
+[[package]]
+name = "fauri-codec"
+version = "0.1.0"
+
+[[package]]
+name = "fauri-content-packs"
+version = "0.1.0"
+dependencies = [
+ "ed25519-dalek",
+ "getrandom 0.3.4",
+ "sha2",
+ "ureq",
+]
+
+[[package]]
+name = "fauri-content-store"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "fauri-assets-core",
+ "fauri-content-packs",
+]
+
+[[package]]
+name = "fauri-contract"
+version = "0.1.0"
+
+[[package]]
+name = "fauri-graphics-core"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "fauri-assets-core",
+ "fauri-scene",
+ "serde",
+]
+
+[[package]]
+name = "fauri-graphics-edges"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "fauri-graphics-native",
+ "fauri-shader-api",
+]
+
+[[package]]
+name = "fauri-graphics-fx"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "fauri-assets-core",
+ "fauri-graphics-core",
+ "ron",
+ "serde",
+]
+
+[[package]]
+name = "fauri-graphics-native"
+version = "0.1.0"
+dependencies = [
+ "ash",
+ "bevy",
+ "bytemuck",
+ "fauri-shader-api",
+ "gpu-allocator",
+ "naga",
+ "naga_oil",
+ "wgpu",
+]
+
+[[package]]
+name = "fauri-graphics-xr"
+version = "0.1.0"
+dependencies = [
+ "ash",
+ "bevy",
+ "bevy_mod_openxr",
+ "bevy_mod_xr",
+ "bytemuck",
+ "fauri-graphics-native",
+ "naga",
+ "openxr",
+ "wgpu",
+]
+
+[[package]]
+name = "fauri-graphics-xr-hands"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "bevy_mod_xr",
+ "fauri-graphics-native",
+ "fauri-input-core",
+ "fauri-input-xr",
+ "fauri-shader-api",
+]
+
+[[package]]
+name = "fauri-input-core"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+]
+
+[[package]]
+name = "fauri-input-desktop"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "fauri-input-core",
+]
+
+[[package]]
+name = "fauri-input-xr"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "bevy_mod_openxr",
+ "bevy_mod_xr",
+ "fauri-input-core",
+ "openxr",
+]
+
+[[package]]
+name = "fauri-input-xr-meta"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "bevy_mod_openxr",
+ "bevy_mod_xr",
+ "fauri-input-core",
+ "fauri-input-xr",
+ "openxr",
+]
+
+[[package]]
+name = "fauri-material"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "fauri-graphics-native",
+ "fauri-scene",
+ "fauri-shader-api",
+ "naga",
+]
+
+[[package]]
+name = "fauri-module-host"
+version = "0.1.0"
+dependencies = [
+ "fauri-codec",
+ "wasmi",
+ "wasmtime",
+ "wat",
+]
+
+[[package]]
+name = "fauri-net-lan"
+version = "0.1.0"
+dependencies = [
+ "fauri-net-link",
+ "socket2",
+]
+
+[[package]]
+name = "fauri-net-link"
+version = "0.1.0"
+
+[[package]]
+name = "fauri-net-room"
+version = "0.1.0"
+dependencies = [
+ "fauri-codec",
+ "fauri-net-lan",
+ "fauri-net-link",
+]
+
+[[package]]
+name = "fauri-online"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "fauri-net-link",
+]
+
+[[package]]
+name = "fauri-online-eos"
+version = "0.1.0"
+dependencies = [
+ "android-activity",
+ "fauri-net-link",
+ "fauri-online",
+ "jni 0.21.1",
+ "libloading 0.8.9",
+]
+
+[[package]]
+name = "fauri-pack"
+version = "0.1.0"
+dependencies = [
+ "fauri-content-packs",
+]
+
+[[package]]
+name = "fauri-physics-avian"
+version = "0.1.0"
+dependencies = [
+ "avian3d",
+ "bevy",
+ "fauri-scene",
+]
+
+[[package]]
+name = "fauri-physics-core"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "fauri-scene",
+]
+
+[[package]]
+name = "fauri-scene"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "jackdaw_bsn",
+ "jackdaw_prefab",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "fauri-shader-api"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+]
+
+[[package]]
+name = "fauri-shell-desktop"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "fauri-app-screens",
+ "fauri-assets-core",
+ "fauri-graphics-core",
+ "fauri-graphics-native",
+ "fauri-input-core",
+ "fauri-input-desktop",
+ "jackdaw_runtime",
+]
+
+[[package]]
+name = "fauri-shell-xr"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "bevy",
+ "bevy_mod_openxr",
+ "bevy_mod_xr",
+ "fauri-graphics-core",
+ "fauri-graphics-xr",
+ "fauri-graphics-xr-hands",
+ "fauri-input-core",
+ "fauri-input-xr",
+ "fauri-input-xr-meta",
+ "fauri-ui-core",
+ "jni-sys 0.3.1",
+ "libc",
+ "openxr",
+]
+
+[[package]]
+name = "fauri-ui-core"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "fauri-graphics-native",
+ "fauri-input-core",
+ "fauri-shader-api",
+ "lyon_tessellation",
+ "ttf-parser",
+]
 
 [[package]]
 name = "fdeflate"
@@ -6080,7 +6080,7 @@ name = "render-bench"
 version = "0.1.0"
 dependencies = [
  "bevy",
- "eng-graphics-native",
+ "fauri-graphics-native",
 ]
 
 [[package]]

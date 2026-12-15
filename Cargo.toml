@@ -3,68 +3,68 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/eng-app-screens",
-    "crates/eng-assets-core",
-    "crates/eng-codec",
-    "crates/eng-content-packs",
-    "crates/eng-content-store",
-    "crates/eng-contract",
-    "crates/eng-graphics-core",
-    "crates/eng-graphics-edges",
-    "crates/eng-graphics-fx",
-    "crates/eng-graphics-native",
-    "crates/eng-input-core",
-    "crates/eng-input-desktop",
-    "crates/eng-material",
-    "crates/eng-module-host",
-    "crates/eng-net-lan",
-    "crates/eng-net-link",
-    "crates/eng-net-room",
-    "crates/eng-online",
-    "crates/eng-online-eos",
-    "crates/eng-physics-avian",
-    "crates/eng-physics-core",
-    "crates/eng-scene",
-    "crates/eng-shader-api",
-    "crates/eng-shell-desktop",
-    "crates/eng-ui-core",
+    "crates/fauri-app-screens",
+    "crates/fauri-assets-core",
+    "crates/fauri-codec",
+    "crates/fauri-content-packs",
+    "crates/fauri-content-store",
+    "crates/fauri-contract",
+    "crates/fauri-graphics-core",
+    "crates/fauri-graphics-edges",
+    "crates/fauri-graphics-fx",
+    "crates/fauri-graphics-native",
+    "crates/fauri-input-core",
+    "crates/fauri-input-desktop",
+    "crates/fauri-material",
+    "crates/fauri-module-host",
+    "crates/fauri-net-lan",
+    "crates/fauri-net-link",
+    "crates/fauri-net-room",
+    "crates/fauri-online",
+    "crates/fauri-online-eos",
+    "crates/fauri-physics-avian",
+    "crates/fauri-physics-core",
+    "crates/fauri-scene",
+    "crates/fauri-shader-api",
+    "crates/fauri-shell-desktop",
+    "crates/fauri-ui-core",
     "tools/pack",
     "tools/render-bench",
     "tools/eos-probe-android",
-    "xr/eng-input-xr",
-    "xr/eng-input-xr-meta",
-    "xr/eng-graphics-xr-hands",
-    "xr/eng-graphics-xr",
-    "xr/eng-shell-xr",
+    "xr/fauri-input-xr",
+    "xr/fauri-input-xr-meta",
+    "xr/fauri-graphics-xr-hands",
+    "xr/fauri-graphics-xr",
+    "xr/fauri-shell-xr",
 ]
 # What a plain `cargo build` here builds: everything but the OpenXR and Android crates, which
 # are built by name (`-p`) or through a game's XR application.
 default-members = [
-    "crates/eng-app-screens",
-    "crates/eng-assets-core",
-    "crates/eng-codec",
-    "crates/eng-content-packs",
-    "crates/eng-content-store",
-    "crates/eng-contract",
-    "crates/eng-graphics-core",
-    "crates/eng-graphics-edges",
-    "crates/eng-graphics-fx",
-    "crates/eng-graphics-native",
-    "crates/eng-input-core",
-    "crates/eng-input-desktop",
-    "crates/eng-material",
-    "crates/eng-module-host",
-    "crates/eng-net-lan",
-    "crates/eng-net-link",
-    "crates/eng-net-room",
-    "crates/eng-online",
-    "crates/eng-online-eos",
-    "crates/eng-physics-avian",
-    "crates/eng-physics-core",
-    "crates/eng-scene",
-    "crates/eng-shader-api",
-    "crates/eng-shell-desktop",
-    "crates/eng-ui-core",
+    "crates/fauri-app-screens",
+    "crates/fauri-assets-core",
+    "crates/fauri-codec",
+    "crates/fauri-content-packs",
+    "crates/fauri-content-store",
+    "crates/fauri-contract",
+    "crates/fauri-graphics-core",
+    "crates/fauri-graphics-edges",
+    "crates/fauri-graphics-fx",
+    "crates/fauri-graphics-native",
+    "crates/fauri-input-core",
+    "crates/fauri-input-desktop",
+    "crates/fauri-material",
+    "crates/fauri-module-host",
+    "crates/fauri-net-lan",
+    "crates/fauri-net-link",
+    "crates/fauri-net-room",
+    "crates/fauri-online",
+    "crates/fauri-online-eos",
+    "crates/fauri-physics-avian",
+    "crates/fauri-physics-core",
+    "crates/fauri-scene",
+    "crates/fauri-shader-api",
+    "crates/fauri-shell-desktop",
+    "crates/fauri-ui-core",
     "tools/pack",
     "tools/render-bench",
 ]
@@ -75,42 +75,42 @@ version = "0.1.0"
 edition = "2024"
 
 [workspace.dependencies]
-eng-app-screens = { path = "crates/eng-app-screens" }
-eng-assets-core = { path = "crates/eng-assets-core" }
-eng-contract = { path = "crates/eng-contract" }
-eng-codec = { path = "crates/eng-codec" }
-eng-content-packs = { path = "crates/eng-content-packs" }
-eng-content-store = { path = "crates/eng-content-store" }
-eng-graphics-core = { path = "crates/eng-graphics-core" }
-eng-graphics-edges = { path = "crates/eng-graphics-edges" }
-eng-graphics-fx = { path = "crates/eng-graphics-fx" }
-eng-graphics-native = { path = "crates/eng-graphics-native" }
-eng-input-core = { path = "crates/eng-input-core" }
-eng-input-desktop = { path = "crates/eng-input-desktop" }
-eng-material = { path = "crates/eng-material" }
-eng-module-host = { path = "crates/eng-module-host" }
-eng-net-lan = { path = "crates/eng-net-lan" }
-eng-net-link = { path = "crates/eng-net-link" }
-eng-net-room = { path = "crates/eng-net-room" }
-eng-online = { path = "crates/eng-online" }
-eng-online-eos = { path = "crates/eng-online-eos" }
-eng-physics-avian = { path = "crates/eng-physics-avian" }
-eng-physics-core = { path = "crates/eng-physics-core" }
-eng-scene = { path = "crates/eng-scene" }
-eng-shader-api = { path = "crates/eng-shader-api" }
-eng-shell-desktop = { path = "crates/eng-shell-desktop" }
-eng-ui-core = { path = "crates/eng-ui-core" }
-eng-graphics-xr = { path = "xr/eng-graphics-xr" }
-eng-graphics-xr-hands = { path = "xr/eng-graphics-xr-hands" }
-eng-input-xr = { path = "xr/eng-input-xr" }
-eng-input-xr-meta = { path = "xr/eng-input-xr-meta" }
-eng-shell-xr = { path = "xr/eng-shell-xr" }
+fauri-app-screens = { path = "crates/fauri-app-screens" }
+fauri-assets-core = { path = "crates/fauri-assets-core" }
+fauri-contract = { path = "crates/fauri-contract" }
+fauri-codec = { path = "crates/fauri-codec" }
+fauri-content-packs = { path = "crates/fauri-content-packs" }
+fauri-content-store = { path = "crates/fauri-content-store" }
+fauri-graphics-core = { path = "crates/fauri-graphics-core" }
+fauri-graphics-edges = { path = "crates/fauri-graphics-edges" }
+fauri-graphics-fx = { path = "crates/fauri-graphics-fx" }
+fauri-graphics-native = { path = "crates/fauri-graphics-native" }
+fauri-input-core = { path = "crates/fauri-input-core" }
+fauri-input-desktop = { path = "crates/fauri-input-desktop" }
+fauri-material = { path = "crates/fauri-material" }
+fauri-module-host = { path = "crates/fauri-module-host" }
+fauri-net-lan = { path = "crates/fauri-net-lan" }
+fauri-net-link = { path = "crates/fauri-net-link" }
+fauri-net-room = { path = "crates/fauri-net-room" }
+fauri-online = { path = "crates/fauri-online" }
+fauri-online-eos = { path = "crates/fauri-online-eos" }
+fauri-physics-avian = { path = "crates/fauri-physics-avian" }
+fauri-physics-core = { path = "crates/fauri-physics-core" }
+fauri-scene = { path = "crates/fauri-scene" }
+fauri-shader-api = { path = "crates/fauri-shader-api" }
+fauri-shell-desktop = { path = "crates/fauri-shell-desktop" }
+fauri-ui-core = { path = "crates/fauri-ui-core" }
+fauri-graphics-xr = { path = "xr/fauri-graphics-xr" }
+fauri-graphics-xr-hands = { path = "xr/fauri-graphics-xr-hands" }
+fauri-input-xr = { path = "xr/fauri-input-xr" }
+fauri-input-xr-meta = { path = "xr/fauri-input-xr-meta" }
+fauri-shell-xr = { path = "xr/fauri-shell-xr" }
 
 serde = { version = "1", features = ["derive"] }
 ron = "0.12"
 
 # Scenes / prefabs authored in the Jackdaw editor. The engine links only its .bsn parser and
-# prefab resolver (eng-scene); the editor runtime is the desktop shell's `editor` feature. The rc
+# prefab resolver (fauri-scene); the editor runtime is the desktop shell's `editor` feature. The rc
 # line is the last one on bevy 0.19; Jackdaw 0.20 needs bevy 0.20, which bevy_mod_openxr lacks.
 jackdaw_bsn = "=0.19.0-rc.10"
 jackdaw_prefab = "=0.19.0-rc.10"
@@ -147,7 +147,7 @@ bevy = { version = "0.19.1", default-features = false, features = [
 ] }
 bevy_mod_xr = "0.6"
 # The engine's copy of bevy_mod_openxr 0.6.0 with the changes the native Vulkan renderer
-# (eng-graphics-xr) needs: the acquired swapchain image index, Bevy's own XR cameras kept off,
+# (fauri-graphics-xr) needs: the acquired swapchain image index, Bevy's own XR cameras kept off,
 # foveation. A path dependency, not a patch: an application's workspace gets it with the
 # engine's crates and repeats nothing.
 bevy_mod_openxr = { version = "0.6", path = "vendor/bevy_mod_openxr" }

@@ -1,5 +1,5 @@
 //! Renderer benchmark: one GPU-heavy scene, drawn by Bevy's renderer or, built with the
-//! `native` feature, by the native Vulkan renderer (`eng-graphics-native`). Frames run without
+//! `native` feature, by the native Vulkan renderer (`fauri-graphics-native`). Frames run without
 //! vsync; after a warm-up the frame times are logged every 2 s and summed up at the end.
 //!
 //! ```text
@@ -83,8 +83,8 @@ fn main() -> AppExit {
         ..default()
     }));
     #[cfg(feature = "native")]
-    app.add_plugins(eng_graphics_native::NativeWindowPlugin {
-        settings: eng_graphics_native::NativeRenderSettings { samples: args.msaa, lighting: args.light, half_precision: !args.f32, near: 0.1, log_cpu_time: true, ..default() },
+    app.add_plugins(fauri_graphics_native::NativeWindowPlugin {
+        settings: fauri_graphics_native::NativeRenderSettings { samples: args.msaa, lighting: args.light, half_precision: !args.f32, near: 0.1, log_cpu_time: true, ..default() },
     });
     if args.profile {
         profile::plugin(&mut app);
@@ -115,7 +115,7 @@ fn spawn_camera(mut commands: Commands, args: Res<Args>, distance: Res<scene::Ca
     ));
     // Native: Bevy's camera only acquires and presents the window image; it sees no entity.
     #[cfg(feature = "native")]
-    camera.insert((eng_graphics_native::NativeView, Msaa::Off, bevy::camera::visibility::RenderLayers::layer(31)));
+    camera.insert((fauri_graphics_native::NativeView, Msaa::Off, bevy::camera::visibility::RenderLayers::layer(31)));
     let _ = &mut camera;
 }
 

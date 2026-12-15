@@ -1,5 +1,5 @@
 [package]
-name = "eng-pack"
+name = "fauri-pack"
 version.workspace = true
 edition.workspace = true
 publish = false
@@ -11,4 +11,4 @@ name = "pack"
 path = "src/main.rs"
 
 [dependencies]
-eng-content-packs.workspace = true
+fauri-content-packs.workspace = true
