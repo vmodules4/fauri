@@ -4,10 +4,10 @@
   OpenXR, pure native (no Java code), started by Android's NativeActivity.
 
   Copy it next to the game (e.g. <game>/android/AndroidManifest.xml) and replace:
-    {{APP_ID}}     Android package id, e.g. com.example.quest (build-quest.ps1 -AppId)
+    {{APP_ID}}     Android package id, e.g. com.example.quest (`app_id` in project.ron)
     {{VERSION}}    versionName; bump versionCode with every release that is installed over another
     {{LABEL}}      the name shown in the headset's library
-    {{LIB_NAME}}   the application library without "lib" and ".so" (build-quest.ps1 -Library)
+    {{LIB_NAME}}   the application library without "lib" and ".so" (the package, `_` for `-`)
   Drop what the game does not use: hand tracking, passthrough, the network permissions.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"

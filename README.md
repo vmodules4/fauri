@@ -18,9 +18,8 @@ engine/
   Cargo.toml    workspace движка: все крейты и инструменты ниже
   crates/       крейты без OpenXR, в том числе нативный рендер eng-graphics-native
   xr/           крейты OpenXR
-  vendor/       bevy_mod_openxr 0.6.0 с локальными доработками ([patch.crates-io])
-  tools/        pack, asset-import, render-bench, quest/ (сборка APK и замеры), eos-probe-android,
-                check-deps.ps1
+  vendor/       bevy_mod_openxr 0.6.0 с локальными доработками (path-зависимость)
+  tools/        pack, render-bench, eos-probe-android, check-deps.ps1
   docs/         xr-performance.md — журнал оптимизации рендера на Quest
 ```
 
@@ -32,8 +31,8 @@ engine/
   версию Bevy и набор его фич, версии Jackdaw и `bevy_mod_openxr`. Обычный `cargo build` в `engine/`
   собирает всё, кроме OpenXR и Android (`default-members`); их собирают по имени (`-p`).
   Сборку всех workspace корневой `.cargo/config.toml` направляет в общий `target/` репозитория,
-  чтобы Bevy не собирался для каждого заново; сборки под Android идут в `xr/target`
-  (`build-quest.ps1 -TargetDir`);
+  чтобы Bevy не собирался для каждого заново; сборки под Android идут в `target/android`
+  (`eng android build`);
 * **редактор** (`editor/Cargo.toml`): хаб, редактор и его интерфейс для игр `eng-editor-api`;
   зависит только от движка (см. `editor/README.md`);
 * **игра, десктоп** (`games/<игра>/Cargo.toml`): крейты игры, её десктоп-приложение, редактор, инструменты.
@@ -43,8 +42,10 @@ engine/
   `tonemapping_luts`, `ktx2`…) не должны влиять на десктоп-сборку и её `Cargo.lock`.
 
 Cargo берёт `[patch]`, профили и `Cargo.lock` только из того workspace, который собирается. Поэтому
-`[patch.crates-io]` на `bevy_mod_openxr` повторён в `games/<игра>/xr/Cargo.toml`, а версия Bevy в workspace игр
-должна совпадать с версией движка.
+движок не пользуется `[patch]`: свою копию `bevy_mod_openxr` он берёт path-зависимостью, и игре
+повторять нечего. Фичи Bevy задаёт движок, его крейты приносят их в любую игру; игра называет
+только свои (в XR — Android и форматы текстур). Версия Bevy в workspace игр должна совпадать с
+версией движка.
 
 Новый крейт движка: `version.workspace = true`, `edition.workspace = true`, запись в `members`
 (и в `default-members`, если он без OpenXR) и в `[workspace.dependencies]` в `engine/Cargo.toml`;
@@ -86,8 +87,10 @@ Cargo берёт `[patch]`, профили и `Cargo.lock` только из т�
 | | `eng-graphics-xr-hands` | модель руки, луч, курсор и их шейдеры (по одному файлу на API для обоих рендереров, встроены); в нативном рендере регистрирует сам |
 | | `eng-shell-xr` | OpenXR-сессия, eye-level, рендер по флагам отладки, ввод и руки, passthrough, запись паники, выход, профиль, bench |
 
-Инструменты: `engine/tools/pack` (пакет `eng-pack`), `engine/tools/asset-import`
-(`eng-asset-import`), `engine/tools/quest/` (скрипты PowerShell).
+Инструменты: `engine/tools/pack` (пакет `eng-pack`). Конвертер ассетов (`eng-asset-import`) и
+сборка APK (`eng android`) — в редакторе (`editor/tools/asset-import`, `editor/crates/eng-android`).
+Что движок даёт сборке Android: загрузчик OpenXR (`xr/eng-shell-xr/android/libs`, объявлен в
+`[package.metadata.eng] android-libs`) и шаблон манифеста (`xr/eng-shell-xr/android`).
 
 ## Граница engine ↔ игра
 
@@ -95,17 +98,22 @@ Cargo берёт `[patch]`, профили и `Cargo.lock` только из т�
 pwsh engine/tools/check-deps.ps1
 ```
 
-Падает (код 1), если (а) пакет `eng-*` зависит от крейта игры (любой вид зависимости, оба
-workspace, по `cargo metadata`), или (б) файл в `engine/` (кроме `engine/vendor`, `target` и самого
-скрипта) содержит слово игры: имена её крейтов, magic LAN-протокола, Android-пакет, название,
-имена её экранов. Единственное исключение — заголовок манифеста пакета, замороженный формат.
+Падает (код 1), если пакет движка зависит по пути от чего-то вне `engine/` (любой вид
+зависимости, по `cargo metadata`). Слов игр движок не знает: что крейты движка и редактора не
+называют игру, проверяет сама игра — `eng check-names` по словам из её `project.ron` (`names`).
 Запускать после каждой правки engine.
+
+Три имени первой игры остались в форматах, которые уже есть в выпущенных файлах, и не меняются:
+заголовок манифеста контент-пакета `m3-pack 1` (входит в хэш id каждого пакета), magic протокола
+раздачи пакетов `M3PK` (`eng-content-packs`) и заголовок файла руки `M3HAND1`
+(`eng-graphics-xr-hands`). Это имена форматов, а не знание об игре; сменить их — значит сломать
+пакеты и файлы, которые уже есть у игроков.
 
 Всё, что знает игру, приходит параметрами: имя приложения и свойство флагов (`XrShell`), magic и
 порты (`Discovery`, `StoreConfig`), префикс экспортов wasm (`eng-module-host`), экраны наборов
 ассетов (`add_asset_set::<T, S>(&[…])`), значения света и неба (`EnvironmentPlugin`), внешность
 эффектов (`FxLooks`), ключ и встроенный контент (`StoreConfig`), список импорта (`import.ron`),
-пакет и пути APK (`build-quest.ps1`).
+пакет и пути APK (`android` в `project.ron` игры, `eng android`).
 
 ## Как подключить новую игру
 
@@ -174,7 +182,7 @@ pub fn run() -> AppExit {
 ```
 
 Крейт приложения — `crate-type = ["cdylib", "rlib"]`, участник XR workspace игры (`games/<игра>/xr/Cargo.toml`). APK собирает
-`engine/tools/quest/build-quest.ps1` (см. ниже), манифест — из `AndroidManifest.template.xml`.
+`eng android build` редактора (см. ниже), манифест — из `xr/eng-shell-xr/android/AndroidManifest.template.xml`.
 Папку данных приложения даёт `eng_shell_xr::data_dir("<имя>")`. Игра, которая ищет хосты в LAN по UDP-широковещанию,
 зовёт `eng_shell_xr::hold_multicast_lock()`: на Android берётся `WifiManager.MulticastLock` (Wi-Fi
 шлема может отбрасывать чужие широковещательные пакеты; нужно разрешение
@@ -815,7 +823,7 @@ Add нарисован на шаре, правка шейдера видна с�
 * fixed foveated rendering Meta (`XR_FB_foveation` + `VK_EXT_fragment_density_map`) есть, но
   уровень по умолчанию задаёт игра (`XrShell::foveation_level`; у m3 выключен, `fov=1..4`
   включает): на уровне high он экономил ~0,1 мс. Это локальная доработка `bevy_mod_openxr` в
-  `engine/vendor` (`foveation.rs`; `[patch.crates-io]` в `engine/Cargo.toml` и в XR workspace игр);
+  `engine/vendor` (`foveation.rs`; path-зависимость в `engine/Cargo.toml`);
 * `StandardMaterial` (PBR как у Bevy: направленный и точечный свет, ambient, emission, текстуры,
   режимы альфы, скиновые меши), `Skybox` камеры и материалы со своими шейдерами — руки (3 прохода, скиннинг), курсор
   луча, контур наведения. Их WGSL — те же файлы на API шейдера, что рисуют их в Bevy,
@@ -823,7 +831,7 @@ Add нарисован на шаре, правка шейдера видна с�
   наведения).
 
 Игра, ассеты и сессия OpenXR остаются у Bevy; XR-камеры Bevy только несут позы и не рисуют.
-Замеры на Quest 3 (сцена m3, `bench-quest.ps1`, статичная доска, GPU зафиксирован на уровне 4,
+Замеры на Quest 3 (сцена m3, `bench-quest.ps1` (теперь `eng android bench`), статичная доска, GPU зафиксирован на уровне 4,
 545 МГц), возможности включаются по одной:
 
 | Настройки | Bevy | Нативный | Выигрыш |
@@ -866,11 +874,11 @@ PC VR переменной (`flags_env`) и читаются при старте
 * `cputime` — раз в 5 с время CPU за кадр: игровой мир, render-расписание по наборам систем,
   нативный рендер;
 * замеры: `benchpose` (вид держится в глазах места, которое просит игра — `ViewerSeat`, —
-  а без места в `XrShell::eyes`), `freeze=<с>`, `stages=a+b`, `quit=<с>` (их ставит `bench-quest.ps1`);
+  а без места в `XrShell::eyes`), `freeze=<с>`, `stages=a+b`, `quit=<с>` (их ставит `eng android bench`);
 * `devassets[=<папка>]` — файлы из папки читаются раньше своих (на Quest — `assets` во внешних
   файлах приложения, `/sdcard/Android/data/<пакет>/files/assets`), папка опрашивается дважды в
   секунду, и изменённые сцены, меши, материалы показываются заново без сборки APK
-  (`eng-shell-xr/src/dev_assets.rs`). Файлы туда кладёт `engine/tools/quest/push-assets.ps1`
+  (`eng-shell-xr/src/dev_assets.rs`). Файлы туда кладёт `eng android push`
   (изменённые по git или все, по USB или Wi-Fi; флаг ставит сам).
 
 ## Инструменты
@@ -888,11 +896,11 @@ cargo run --release --manifest-path engine/Cargo.toml -p eng-pack -- prune <кэ
 cargo run --release --manifest-path engine/Cargo.toml -p eng-pack -- fetch https://... <кэш> --pub <pack.pub>
 ```
 
-### `engine/tools/asset-import` — арт из Unity-проекта
+### Конвертер `asset-import` (в редакторе) — арт из Unity-проекта
 
 ```
-cargo run --release --manifest-path engine/Cargo.toml -p eng-asset-import -- <import.ron> <Unity-проект> <каталог ассетов>
-cargo run --release --manifest-path engine/Cargo.toml -p eng-asset-import --bin hand -- <Unity-проект> [каталог] [--dump]
+cargo run --release --manifest-path editor/Cargo.toml -p eng-asset-import -- <import.ron> <Unity-проект> <каталог ассетов>
+cargo run --release --manifest-path editor/Cargo.toml -p eng-asset-import --bin hand -- <Unity-проект> [каталог] [--dump]
 ```
 
 FBX → `.glb` (по файлу на узел и слот материала, список — в `<ассеты>/models/MANIFEST.txt`),
@@ -984,31 +992,15 @@ rotation_degrees, vertical_offset, saturation))`. Координаты: Unity л
 `hand` переводит модель руки Meta Interaction SDK в свой формат скинового меша (в пространстве
 OpenXR, 26 суставов) прямо в `engine/xr/eng-graphics-xr-hands/src/assets`.
 
-### `engine/tools/quest/` — APK для Quest и замеры GPU
+### APK для Quest и замеры GPU — в редакторе
 
-`build-quest.ps1` собирает библиотеку приложения под `aarch64-linux-android`, упаковывает её с
-OpenXR loader (`libs/arm64-v8a/libopenxr_loader.so` 1.1.54, взят из пакета Unity OpenXR) и
-ассетами в корне `assets/` APK, выравнивает и подписывает:
-
-```
-pwsh engine/tools/quest/build-quest.ps1 -Workspace my/xr/Cargo.toml [-TargetDir xr/target] -Package my-xr [-Library my_xr] `
-    -AppId com.example.quest -AndroidManifest my/android/AndroidManifest.xml -Assets my/assets `
-    -Keystore my/android/debug.keystore -Out dist/My-quest.apk [-NativeLibs <dir>[,<dir>...]] [-Dex <classes.dex>] [-ExtraAssets <dir>] [-Install] [-Debug] [-Fast]
-```
-
-SDK / NDK / JDK берутся из `ANDROID_HOME` / `ANDROID_NDK_HOME` / `JAVA_HOME`, а если их нет — из
-Unity-редактора с Android Build Support. Нужен `rustup target add aarch64-linux-android`. NDK из
-пути с пробелами подключается через junction `<xr>/target/ndk`. Отсутствующий keystore создаётся
-как debug-ключ. Приложение чисто нативное (`NativeActivity`, без Java); манифест —
-по образцу `AndroidManifest.template.xml` (что менять — в комментарии в его начале).
-
-`bench-quest.ps1 -AppId <пакет> -FlagsProperty <свойство> [-Flags ...] [-Seconds 30] [-Log ...]` —
-GPU за кадр на подключённом шлеме, который никто не носит: держит датчик приближения «надетым»,
-ставит флаги (плюс `benchpose`), пишет logcat, `bench-quest.py` печатает по этапам `stages=`
-FPS, stale, время GPU (медиана и максимум), загрузку, уровень и частоту GPU. Шлем должен лежать
-лицом к освещённой комнате: без трекинга приложение закрывает системный диалог.
-
-Обычно эти скрипты зовёт обёртка игры (`games/m3/build-quest.ps1`, `games/m3/bench-quest.ps1`).
+APK собирает, отправляет на шлем ассеты и снимает GPU за кадр команда редактора `eng android`
+(`editor/crates/eng-android`, см. `editor/README.md`) по описанию сборок в `project.ron` игры.
+От движка ей нужно только то, что лежит при его крейтах: загрузчик OpenXR
+(`xr/eng-shell-xr/android/libs/arm64-v8a/libopenxr_loader.so` 1.1.54, из пакета Unity OpenXR;
+крейт объявляет папку в `[package.metadata.eng] android-libs`) и образец манифеста
+`xr/eng-shell-xr/android/AndroidManifest.template.xml` (что менять — в комментарии в его начале).
+Приложение чисто нативное (`NativeActivity`); Java-код появляется только с EOS.
 
 ### `engine/tools/check-deps.ps1`
 

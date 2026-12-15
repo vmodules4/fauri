@@ -4,6 +4,12 @@ description = "XR application shell: OpenXR session, eye-level tracking origin, 
 version.workspace = true
 edition.workspace = true
 
+# The Khronos OpenXR loader an Android application of this shell carries beside its own library
+# (android/libs/<abi>/libopenxr_loader.so): `eng android build` puts the libraries of every
+# crate the application links that names a folder here into the APK.
+[package.metadata.eng]
+android-libs = "android/libs"
+
 [dependencies]
 bevy = { workspace = true }
 bevy_mod_xr = { workspace = true }

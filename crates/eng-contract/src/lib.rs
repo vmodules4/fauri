@@ -9,6 +9,17 @@
 /// client of another version is refused, with a reason, instead of misunderstood.
 pub const SESSION_VERSION: u32 = 2;
 
+/// The engine's version (its workspace's). A project names the one it is made for
+/// (`engine: Some("0.1")` in `project.ron`); the hub and `eng` built with another major.minor
+/// say so instead of failing somewhere later.
+pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Whether a project made for `wanted` (`major.minor`) goes with this engine.
+pub fn engine_fits(wanted: &str) -> bool {
+    let major_minor = |text: &str| text.split('.').take(2).map(str::to_owned).collect::<Vec<_>>();
+    major_minor(wanted) == major_minor(ENGINE_VERSION)
+}
+
 /// The material's custom property (glTF extras) holding its shader nodes, written by the
 /// add-on (`nodes.py`) for the converter.
 pub const NODES_KEY: &str = "eng_nodes";

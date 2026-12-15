@@ -29,7 +29,6 @@ members = [
     "crates/eng-shell-desktop",
     "crates/eng-ui-core",
     "tools/pack",
-    "tools/asset-import",
     "tools/render-bench",
     "tools/eos-probe-android",
     "xr/eng-input-xr",
@@ -67,7 +66,6 @@ default-members = [
     "crates/eng-shell-desktop",
     "crates/eng-ui-core",
     "tools/pack",
-    "tools/asset-import",
     "tools/render-bench",
 ]
 exclude = ["vendor"]
@@ -148,7 +146,11 @@ bevy = { version = "0.19.1", default-features = false, features = [
     "audio",
 ] }
 bevy_mod_xr = "0.6"
-bevy_mod_openxr = "0.6"
+# The engine's copy of bevy_mod_openxr 0.6.0 with the changes the native Vulkan renderer
+# (eng-graphics-xr) needs: the acquired swapchain image index, Bevy's own XR cameras kept off,
+# foveation. A path dependency, not a patch: an application's workspace gets it with the
+# engine's crates and repeats nothing.
+bevy_mod_openxr = { version = "0.6", path = "vendor/bevy_mod_openxr" }
 
 # Fast-ish debug builds: optimise dependencies, keep our own crates quick to compile.
 [profile.dev]
@@ -163,10 +165,3 @@ opt-level = 3
 [profile.release]
 opt-level = 3
 lto = "thin"
-
-# A copy of bevy_mod_openxr 0.6.0 with the changes the native Vulkan renderer (eng-graphics-xr)
-# needs: the acquired swapchain image index, Bevy's own XR cameras kept off, foveation.
-# Cargo applies a patch only from the workspace being built, so an application's workspace
-# (`games/*/xr`) repeats it.
-[patch.crates-io]
-bevy_mod_openxr = { path = "vendor/bevy_mod_openxr" }
