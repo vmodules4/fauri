@@ -9,7 +9,9 @@
 //! * The material's parameters are its Value and RGB nodes, named by their labels: changing
 //!   one changes the material's file, not the shader.
 //! * Its textures are the images of its Image Texture nodes, four at most; an image outside
-//!   the assets folder is copied to `textures/`.
+//!   the assets folder is copied to `textures/`. One inside it is made by this source too, as
+//!   it is: often the import itself put it there (a material that was a Principled BSDF), and a
+//!   file no source makes any more is deleted.
 //! * How it is blended follows from its surface (`surface`): opaque, blended or added.
 //! * A node this cannot draw stops the import, named as its maker named it.
 
@@ -78,12 +80,13 @@ pub fn convert(name: &str, json: &str, writer: &mut Writer, assets: &Path, base:
     Ok(MaterialRef::Custom(super::shader_material::MATERIAL.into(), file))
 }
 
-/// The image as a path below the assets folder: its own when it lies there, else a copy of it
-/// under `textures/`.
+/// The image as a path below the assets folder: its own when it lies there (kept as one of this
+/// source's files), else a copy of it under `textures/`.
 fn image(path: &Path, assets: &Path, writer: &mut Writer) -> Result<String, String> {
     let file = path.display();
     let below = |root: &Path, path: &Path| path.strip_prefix(root).ok().map(|rest| rest.to_string_lossy().replace('\\', "/"));
     if let Some(found) = below(assets, path).or_else(|| below(&assets.canonicalize().ok()?, &path.canonicalize().ok()?)) {
+        writer.outputs.output(&found, true, Vec::new)?;
         return Ok(found);
     }
     let bytes = std::fs::read(path).map_err(|error| format!("image {file}: {error}"))?;

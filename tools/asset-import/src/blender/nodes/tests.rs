@@ -4,7 +4,7 @@
 
 use serde_json::{Value, json};
 
-use super::generate;
+use super::{convert, generate};
 use super::surface::Blend;
 
 const FLAME: &str = include_str!("test_flame.json");
@@ -137,4 +137,19 @@ fn a_node_it_cannot_draw_is_named() {
     .err()
     .unwrap();
     assert_eq!(ramp, "node \"Ramp\" has 3 colour stops: two are supported");
+}
+
+/// An image already below the assets folder - often put there by an earlier import of the same
+/// file - is one of this source's files, so the session does not delete it as no longer made.
+#[test]
+fn an_image_inside_the_assets_is_made_too() {
+    let game = std::env::temp_dir().join(format!("eng-nodes-image-{}", std::process::id()));
+    let assets = game.join("assets");
+    std::fs::create_dir_all(assets.join("textures")).unwrap();
+    std::fs::write(assets.join("textures/noise.png"), b"png").unwrap();
+    let mut writer = crate::writer::Writer::new(&assets);
+    convert("flame", FLAME, &mut writer, &assets, &game).unwrap();
+    assert!(writer.outputs.made().contains("textures/noise.png"), "{:?}", writer.outputs.made());
+    assert_eq!(std::fs::read(assets.join("textures/noise.png")).unwrap(), b"png");
+    std::fs::remove_dir_all(&game).unwrap();
 }
