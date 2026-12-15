@@ -34,6 +34,11 @@ pub const FRAMES_PER_SECOND: u32 = 24;
 pub const LOOKS_LIBRARY: &str = "art/looks.blend";
 pub const SHADER_PREFIX: &str = "shader::";
 
+/// The game's library of shared materials, below the game's folder: a material that more than
+/// one `.blend` uses lives there once and is linked into each (the add-on's `shared.py`), so
+/// the material files the converter makes of them are the same whichever source makes them.
+pub const MATERIALS_LIBRARY: &str = "art/materials.blend";
+
 /// The text of `contract.py`.
 pub fn python() -> String {
     let text = |name: &str, value: &str| format!("{name} = {value:?}\n");
@@ -48,5 +53,6 @@ pub fn python() -> String {
     out += &format!("FRAMES_PER_SECOND = {FRAMES_PER_SECOND}\n");
     out += &text("LOOKS_LIBRARY", LOOKS_LIBRARY);
     out += &text("SHADER_PREFIX", SHADER_PREFIX);
+    out += &text("MATERIALS_LIBRARY", MATERIALS_LIBRARY);
     out
 }
