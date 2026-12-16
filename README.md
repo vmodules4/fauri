@@ -154,6 +154,9 @@ python engine/tools/work_folder.py work https://github.com/vmodules4/fauri.git h
 
 Do not commit a `Cargo.lock` built inside that folder.
 
+CI runs on Windows for every push. To try Linux or macOS, press **Actions > CI > Run workflow**
+and tick them.
+
 Longer notes, in Russian for now: `docs/notes-ru.md`.
 
 ## Licence

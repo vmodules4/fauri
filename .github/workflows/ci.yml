@@ -1,11 +1,27 @@
 name: CI
 
+# A push builds and tests on Windows. The button (Actions > CI > Run workflow) can also do it on
+# Linux and macOS, which nobody has built the engine on yet.
 on:
   push:
     branches: [main]
     paths-ignore: ['**.md', 'docs/**']
   pull_request:
     paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+    inputs:
+      windows:
+        description: Windows
+        type: boolean
+        default: true
+      linux:
+        description: Linux (experimental)
+        type: boolean
+        default: false
+      macos:
+        description: macOS (experimental)
+        type: boolean
+        default: false
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -15,12 +31,40 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      systems: ${{ steps.plan.outputs.systems }}
+    steps:
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          WINDOWS: ${{ inputs.windows }}
+          LINUX: ${{ inputs.linux }}
+          MACOS: ${{ inputs.macos }}
+        run: |
+          list=""
+          add() { list="${list:+$list,}\"$1\""; }
+          if [ "$EVENT" != workflow_dispatch ] || [ "$WINDOWS" = true ]; then add windows-latest; fi
+          if [ "$LINUX" = true ]; then add ubuntu-latest; fi
+          if [ "$MACOS" = true ]; then add macos-latest; fi
+          echo "systems=[$list]" >> "$GITHUB_OUTPUT"
+
   test:
-    runs-on: windows-latest
+    needs: plan
+    if: needs.plan.outputs.systems != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.plan.outputs.systems) }}
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      # The engine depends on no game, on no editor and on nothing in closed/.
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libx11-dev libxi-dev libxcursor-dev libxrandr-dev
+      # The engine depends on no game and on no editor.
       - run: pwsh tools/check-deps.ps1
       - run: cargo test --locked
