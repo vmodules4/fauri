@@ -24,7 +24,8 @@ on:
         default: false
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # The button does not cancel a push's run, nor the other way round.
+  group: ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 env:
