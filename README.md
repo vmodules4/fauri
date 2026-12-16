@@ -26,9 +26,9 @@ That gives you a spinning cube you can click, a `quest/` folder for the headset 
 ```toml
 [dependencies]
 bevy = { version = "0.19.1", default-features = false }
-fauri-shell-desktop = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.0" }
-fauri-input-desktop = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.0" }
-fauri-input-core    = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.0" }
+fauri-shell-desktop = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.1" }
+fauri-input-desktop = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.1" }
+fauri-input-core    = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.1" }
 ```
 
 ```rust
