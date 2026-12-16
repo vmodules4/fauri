@@ -17,3 +17,8 @@ naga = { version = "29", features = ["wgsl-in", "spv-out"] }
 # Material shaders are composed as Bevy composes them (`#import fauri`); the version Bevy uses.
 naga_oil = { version = "0.22", default-features = false }
 bytemuck = { version = "1", features = ["derive"] }
+
+# wgpu has no Vulkan on Apple systems unless asked: there it runs over MoltenVK. Without this
+# the renderer does not compile on macOS (Bevy's own renderer uses Metal either way).
+[target.'cfg(target_vendor = "apple")'.dependencies]
+wgpu = { version = "29", features = ["vulkan-portability"] }
