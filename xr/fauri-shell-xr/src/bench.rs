@@ -1,4 +1,4 @@
-//! Repeatable GPU measurements on the headset, with nobody wearing it (see `engine/tools/quest/bench-quest.ps1`).
+//! Repeatable GPU measurements on the headset, with nobody wearing it (`fauri android bench`).
 //!
 //! * `benchpose` - the view is held where a player's eyes are (the game's `ViewerSeat`, else
 //!   `XrShell::eyes`), whatever way the headset lying on the desk faces.

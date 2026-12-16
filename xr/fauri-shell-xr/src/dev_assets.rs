@@ -1,6 +1,6 @@
 //! `devassets`: a folder of asset files read before the application's own (on Quest, the APK's)
 //! and watched, so changed scenes, meshes and materials show without building the app again.
-//! `engine/tools/quest/push-assets.ps1` copies the changed files there; the scenes on screen are
+//! `fauri android push` copies the changed files there; the scenes on screen are
 //! spawned again as their files change (`fauri-scene`).
 //!
 //! The folder is `devassets=<path>`, else on Android `assets` in the app's external files

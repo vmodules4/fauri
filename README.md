@@ -140,8 +140,7 @@ private for now:
 ## Working on the engine
 
 ```
-cargo test
-pwsh tools/check-deps.ps1     # the engine must not depend on a game or the editor
+cargo test                    # also checks that the engine depends on no game and no editor
 ```
 
 To change the engine and a game together, clone them side by side and let Cargo use the local

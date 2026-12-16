@@ -1,4 +1,4 @@
-# The engine: a Cargo workspace of its own. It knows no game and no editor (tools/check-deps.ps1);
+# The engine: a Cargo workspace of its own. It knows no game and no editor (the `boundary` test of `fauri-contract`);
 # they depend on these crates by git tag.
 [workspace]
 resolver = "2"
