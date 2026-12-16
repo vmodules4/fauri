@@ -11,7 +11,8 @@ fauri-shader-api = { workspace = true }
 # The same versions wgpu 29 / wgpu-hal 29 use, so their raw handles are these types.
 wgpu = "29"
 ash = "0.38"
-gpu-allocator = { version = "0.28", default-features = false, features = ["vulkan"] }
+# `std` by name: on Windows another crate turns it on, on macOS nobody does and it does not build.
+gpu-allocator = { version = "0.28", default-features = false, features = ["vulkan", "std"] }
 naga = { version = "29", features = ["wgsl-in", "spv-out"] }
 # Material shaders are composed as Bevy composes them (`#import fauri`); the version Bevy uses.
 naga_oil = { version = "0.22", default-features = false }
